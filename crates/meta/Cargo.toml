@@ -1,0 +1,18 @@
+[package]
+name = "rl-meta"
+description = "Prism meta formats: OneSix/Mojang version files, libraries, rules, natives, LaunchProfile assembly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-instance.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

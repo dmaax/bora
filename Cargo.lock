@@ -393,6 +393,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rl-meta"
+version = "0.1.0"
+dependencies = [
+ "rl-instance",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "rl-mock-mcauth"
 version = "0.1.0"
 dependencies = [
