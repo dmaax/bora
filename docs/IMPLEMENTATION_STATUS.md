@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 (after M12) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-01 (after M13) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -263,6 +263,27 @@ LDR-01…05 → IT (oracle launch argv had covered them partially since M5; the
 e2e runs complete the evidence). Not covered by e2e yet: LiteLoader, beta
 versions, legacy Forge 1.12- (coremod-heavy packs).
 
+## M13 — Game log parsing and crash detection (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `rl_launch::logparse` — `MessageLevel` (names, `fromName`, `takeFromLine` for the in-JVM helper's `!![LEVEL]!` prefix, `takeFromLauncherLine`), `guess_level` (log4j `[thread/LEVEL]` regexp, old Forge markers, Exception/Caused by, `overwriting existing`, indentation continues the previous level) | `MessageLevel.h/.cpp`, `logs/LogParser.cpp` | unit, ported from Prism's `XmlLogs_test` cases |
+| `LogParser` — line-at-a-time state machine: complete log4j `Event` extraction (attributes, milliseconds timestamp, CDATA **content** without markers, entity decoding in character data), partial-event buffering across lines, the `<log4j:eventually`/`>`w<` anti-regression scan path, missing-`logger`/`timestamp`/`message` errors with Prism's exact strings | `logs/LogParser.cpp` | unit ports of `parseEventTimestamp`/`parseAngleBrackets` + fixture test `crates/launch/tests/xml_logs.rs` against Prism's own `tests/testdata/TestLogs`: vanilla 1.21.5 (25 entries) and TerraFirmaGreg (945/869) — **level sequences identical to Prism's expected-levels files, all 4 cases** |
+| CLI console output: one `LogParser` per stdout/stderr (`LaunchTask::parseXmlLogs`), entries rendered as `[HH:mm:ss] [thread/LEVEL] [logger]: msg` (local time), plain lines through `takeFromLine`/`guess_level` with the shared previous-level state, `[Log4j Parse Error]` on parse failure | `LaunchTask::onLogLine/parseXmlLogs` | e2e: real vanilla 1.21.4 game output parsed in `game.log` |
+| Crash detection: signal or non-zero exit → `Process crashed.`/`Process exited with code N.` then `Game crashed.` fails the launch (Post-Launch step skipped, finalizeSteps still run) | `LoggedProcess::on_exit`, `LauncherPartLaunch::onState`, `LaunchTask::emitFailed` | smoke: fakejava exiting 255 → exact Prism messages, `rl` exit 1 |
+
+Notes:
+- Prism's 12.0.0 copy of `XmlLogs_test::parseEventTimestamp` omits the second
+  event's `<log4j:Message>` line (fixed on their develop branch). The real
+  `LogParser.cpp` (compiled and run with Qt as the oracle) rejects such an
+  event with "Missing required attribute: message" — our port does the same;
+  our test uses the corrected input.
+- `takeFromLauncherLine` expects the launcher log's `0.000 LEVEL: ` format
+  (no `:` inside the timestamp); a `12:34:56.789` prefix stops the scan on the
+  first colon and yields Unknown, exactly like the C++.
+- Still missing for LOG-06: crash-report scanning/marking (runtime UI state in
+  Prism) — hence P.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -271,9 +292,8 @@ versions, legacy Forge 1.12- (coremod-heavy packs).
 
 ## Next steps (in order)
 
-1. Log level parsing (`MessageLevel::guessLevel`), crash detection (`InstanceTask`
-   post-launch monitoring) and `ScanModFolders` — the remaining launch-pipeline
-   pieces; then UI spike S-UI-1 (Slint vs egui).
+1. UI spike S-UI-1 (Slint vs egui) — the launch pipeline now has everything a
+   console-first UI needs (instances, settings, launch, live parsed logs).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,

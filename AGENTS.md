@@ -122,10 +122,11 @@ See `docs/IMPLEMENTATION_STATUS.md` → "Next steps" and the latest milestone. A
 2026-12-01: core formats, meta/profile assembly, dependency resolution, launch
 command construction, download engine, game file update, post-launch state
 materialisation (uuid, full settings write, JavaSignature), jar modding, the
-pre-load/pre-launch/post-exit commands and the loader E2E matrix (vanilla,
-Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu) are done
-and verified against Prism. Not started: UI, Microsoft auth flow, mods/resource
-packs, mod platforms, modpacks, Java management, console/log UI, updater,
-packaging.
+pre-load/pre-launch/post-exit commands, the loader E2E matrix (vanilla,
+Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu) and the
+game-log parsing layer (log4j XML + level guessing, validated against Prism's
+own test data) are done and verified against Prism. Not started: UI, Microsoft
+auth flow, mods/resource packs, mod platforms, modpacks, Java management,
+updater, packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

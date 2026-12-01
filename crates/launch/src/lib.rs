@@ -13,6 +13,7 @@ pub mod cmdline;
 pub mod env;
 pub mod jarmods;
 pub mod java_version;
+pub mod logparse;
 pub mod runtime;
 pub mod session;
 pub mod target;

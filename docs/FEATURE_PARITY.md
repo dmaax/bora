@@ -240,12 +240,12 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Feature | Prism source | Parity test | Status |
 |---|---|---|---|---|
-| LOG-01 | Live console with level colouring (Launcher/Message/Debug/Info/Warning/Error/Fatal/StdOut/StdErr), log4j XML event parsing | `launch/LaunchTask.cpp`, `logs/LogParser.cpp` | fixture (`XmlLogs_test`, `tests/testdata/TestLogs`) | NI |
-| LOG-02 | Level guessing from plain text lines | `MessageLevel.cpp`, `MinecraftInstance::guessLevel` | fixture | NI |
+| LOG-01 | Live console with level colouring (Launcher/Message/Debug/Info/Warning/Error/Fatal/StdOut/StdErr), log4j XML event parsing | `launch/LaunchTask.cpp`, `logs/LogParser.cpp` | fixture (`XmlLogs_test`, `tests/testdata/TestLogs`) | IT |
+| LOG-02 | Level guessing from plain text lines | `MessageLevel.cpp`, `logs/LogParser.cpp::guessLevel` | fixture | IT |
 | LOG-03 | Search, wrap, pause/autoscroll, copy, save, clear, upload (paste) | `ui/pages/instance/LogPage.cpp` | e2e (UI) | NI |
 | LOG-04 | Max lines + overflow stop (`ConsoleMaxLines`, `ConsoleOverflowStop`), font settings | `Application.cpp` | unit | NI |
 | LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | NI |
-| LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | NI |
+| LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | P |
 | LOG-07 | Other logs page: browse `logs/`, `crash-reports/`, gzipped logs, delete, upload | `ui/pages/instance/OtherLogsPage.cpp` | fixture (`GZip_test`) | NI |
 | LOG-08 | Launcher's own logs (`logs/PrismLauncher-*.log` rotation) | `Application.cpp` | unit | NI |
 

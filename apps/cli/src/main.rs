@@ -21,6 +21,7 @@ use rl_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
 use rl_gamefiles::run::Updater;
 use rl_instance::pack::PackProfileFile;
 use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
+use rl_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
 use rl_launch::runtime::{self, GameOutput};
 use rl_launch::session::offline_uuid;
 use rl_launch::{AuthSession, Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
@@ -401,11 +402,45 @@ async fn launch(args: Args) -> Result<i32> {
         }
     };
     log(format!("Minecraft process ID: {}", process.pid.unwrap_or_default()));
+    // LaunchTask::onLogLine(s): stdout and stderr each get their own log4j
+    // parser; plain lines keep their level guess state in one shared console
+    // model (`previousLevel`).
     let printer = tokio::spawn(async move {
+        let mut stdout_parser = LogParser::new();
+        let mut stderr_parser = LogParser::new();
+        let mut last = MessageLevel::Unknown;
         while let Some(line) = output.recv().await {
-            match line {
-                GameOutput::Stdout(l) => println!("{l}"),
-                GameOutput::Stderr(l) => eprintln!("{l}"),
+            let (parser, to_stderr) = match line {
+                GameOutput::Stdout(l) => {
+                    stdout_parser.append_line(&l);
+                    (&mut stdout_parser, false)
+                }
+                GameOutput::Stderr(l) => {
+                    stderr_parser.append_line(&l);
+                    (&mut stderr_parser, true)
+                }
+            };
+            match parser.parse_available() {
+                Ok(items) => {
+                    for item in items {
+                        match item {
+                            ParsedItem::Entry(e) => {
+                                last = e.level;
+                                let text = e.format();
+                                if to_stderr { eprintln!("{text}") } else { println!("{text}") }
+                            }
+                            ParsedItem::Plain(mut msg) => {
+                                let mut level = MessageLevel::take_from_line(&mut msg);
+                                if level == MessageLevel::Unknown {
+                                    level = guess_level(&msg, last);
+                                }
+                                last = level;
+                                if to_stderr { eprintln!("{msg}") } else { println!("{msg}") }
+                            }
+                        }
+                    }
+                }
+                Err(e) => eprintln!("[Log4j Parse Error] Failed to parse log4j log event: {e}"),
             }
         }
     });
@@ -418,6 +453,13 @@ async fn launch(args: Args) -> Result<i32> {
         }
     };
     let _ = printer.await;
+    // LoggedProcess::on_exit: "Process exited with code %1." for a normal exit,
+    // "Process crashed." when the process died to a signal (no exit code).
+    let code = status.code();
+    match code {
+        Some(c) => log(format!("Process exited with code {c}.")),
+        None => log("Process crashed."),
+    }
     // setMinecraftRunning(false): play-time bookkeeping at process exit, same
     // gate as above.
     if record_game_time {
@@ -426,9 +468,12 @@ async fn launch(args: Args) -> Result<i32> {
         inst.set("totalTimePlayed", total + played, &mut global)?;
         inst.set("lastTimePlayed", played, &mut global)?;
     }
-    // Post-Launch command (LaunchCommand "Post-Launch", after the game exited).
+    // LauncherPartLaunch::onState(Finished/Crashed): a non-zero exit code (or a
+    // signal) fails the launch task — the Post-Launch step then never runs,
+    // while finalizeSteps (natives, jar mods) still do.
+    let crashed = code.is_none_or(|c| c != 0);
     let mut command_error = None;
-    if !early_settings.post_exit_command.is_empty() {
+    if !crashed && !early_settings.post_exit_command.is_empty() {
         match runtime::run_launch_command("Post-Launch", &early_settings.post_exit_command, &command_env, &game_root).await {
             Ok(lines) => lines.iter().for_each(log),
             Err(e) => command_error = Some(e),
@@ -442,7 +487,9 @@ async fn launch(args: Args) -> Result<i32> {
     if let Some(e) = command_error {
         bail!("{e}");
     }
-    let code = status.code().unwrap_or(1);
-    log(format!("Process exited with code {code}."));
-    Ok(code)
+    if crashed {
+        // LaunchTask::emitFailed marks the instance crashed ("Game crashed.").
+        bail!("Game crashed.");
+    }
+    Ok(code.unwrap_or(0))
 }
