@@ -81,6 +81,23 @@ More findings (to reproduce in the launch pipeline):
   uses the jar-modded `minecraft.jar`.
 - Forge ≥1.13 and NeoForge launch through `io.github.zekerzhayard.forgewrapper.installer.Main`.
 
+### M4 — `rl-meta`: version files and LaunchProfile (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `Version` comparison | `Version.cpp` | Prism `Version_test` cases + all FlexVer vectors (`tests/fixtures/prism-src/Version`) |
+| `GradleSpecifier` | `GradleSpecifier.h` | Prism `GradleSpecifier_test` cases |
+| `RuntimeContext`, `Rule` | `RuntimeContext.h`, `Rule.cpp` | unit (incl. `os` without `name` = global rule) |
+| `Library` parse/resolve, storage paths, natives `${arch}`, local hint, planned downloads | `Library.cpp`, `MojangVersionFormat.cpp`, `OneSixVersionFormat.cpp` | Prism `Library_test` cases (legacy, local override, natives, `test_onenine_*`) |
+| `VersionFile` parse + `applyTo` | `OneSixVersionFormat.cpp`, `VersionFile.cpp` | via oracle test |
+| `LaunchProfile` + `getLibraryFiles` | `LaunchProfile.cpp`, `MinecraftInstance` | **oracle**: for all 12 scenarios the classpath (incl. jar-modded `minecraft.jar`, LiteLoader, ForgeWrapper, the x86_64 + aarch_64 netty quirk), main/applet class, traits (as set), tweakers, `+jvmArgs` and asset index equal what Prism 12.0.0 launched with |
+| Instance → profile (patches vs meta files, disabled components) | `PackProfile`/`Component` | oracle (meta-file path only; no patch scenario yet) |
+
+Fixtures now also contain the exact meta version files each scenario resolved
+(`tests/fixtures/prism-12/*/meta/`). Not yet ported: meta *index* files
+(`index.json`, `<uid>/index.json`), `ComponentUpdateTask` dependency resolution,
+native extraction (`ExtractNatives`), jar-mod building (`ModMinecraftJar`).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -89,10 +106,10 @@ More findings (to reproduce in the launch pipeline):
 
 ## Next steps (in order)
 
-1. `meta` crate: OneSix/Mojang version-file parsing, GradleSpecifier, rules, natives,
-   LaunchProfile assembly — target: reproduce every captured classpath and launch
-   script (traits compared as a set).
-2. Launch argument/script/env builder in `launch`, checked against all 12 scenarios.
+1. Launch argument/script/env builder in `launch`, checked byte-for-byte against all
+   12 scenarios (argv, stdin script, environment, pre/post command env).
+2. Meta index client + `ComponentUpdateTask` (dependency resolution): oracle target is
+   turning each scenario's `before/mmc-pack.json` into Prism's `after/mmc-pack.json`.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
