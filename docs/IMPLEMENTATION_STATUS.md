@@ -98,6 +98,28 @@ Fixtures now also contain the exact meta version files each scenario resolved
 (`index.json`, `<uid>/index.json`), `ComponentUpdateTask` dependency resolution,
 native extraction (`ExtractNatives`), jar-mod building (`ModMinecraftJar`).
 
+### M5 — `rl-launch`: launch command construction (2026-12-01)
+
+Pure functions, no spawning: `java_arguments`, `extra_arguments`,
+`minecraft_arguments` (token replacement), `launch_script`, `game_command`
+(classpath + helper jars + natives path + entry point), `process_invocation`
+(wrapper), `env::{clean_environment, variables, create_environment,
+create_launch_environment}`, `cmdline::{split_args, expand_variables, process}`,
+`JavaVersion`, `MinecraftTarget::parse`, `AuthSession`/offline UUID. Filesystem
+probes go through a `HostFs` trait.
+
+| Test | Result |
+|---|---|
+| **Oracle, 12 scenarios**: full argv, stdin launch script (traits as a set, plus Prism's trailing `launch` line), game environment, pre-launch and post-exit command environments | **Pass** — byte-identical |
+| Mutation check (wrong launcher version / inverted PermGen rule) | Test fails as expected (not vacuous) |
+| Offline UUID | Equal to `java.util.UUID.nameUUIDFromBytes` on a real JVM |
+| `splitArgs`, `expandVariables`, `CleanEnviroment`, `QDir::absolutePath`, `MinecraftTarget::parse` (incl. quint16 truncation), `JavaVersion` | unit |
+
+Not covered by an oracle yet: `LaunchMaximized` (needs screen size), MangoHud /
+discrete GPU / Zink env, native library overrides, agents, online fixes
+(`--add-opens`, `NewLaunchLegacy.jar` for modern versions), demo and offline
+sessions, macOS/Windows-specific arguments, server SRV lookup.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -106,8 +128,8 @@ native extraction (`ExtractNatives`), jar-mod building (`ModMinecraftJar`).
 
 ## Next steps (in order)
 
-1. Launch argument/script/env builder in `launch`, checked byte-for-byte against all
-   12 scenarios (argv, stdin script, environment, pre/post command env).
+1. Oracle scenarios for the remaining launch options (maximized, performance env,
+   native overrides, online fixes, offline/demo account, custom patches, agents).
 2. Meta index client + `ComponentUpdateTask` (dependency resolution): oracle target is
    turning each scenario's `before/mmc-pack.json` into Prism's `after/mmc-pack.json`.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
