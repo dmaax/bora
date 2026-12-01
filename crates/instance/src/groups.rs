@@ -40,7 +40,7 @@ pub enum LoadSource {
 impl GroupList {
     pub fn group_of(&self, instance_id: &str) -> Option<&str> {
         // Prism's index is id -> group, filled in iteration order; a later group wins.
-        self.groups.iter().filter(|(_, g)| g.instances.contains(instance_id)).map(|(n, _)| n.as_str()).last()
+        self.groups.iter().filter(|(_, g)| g.instances.contains(instance_id)).map(|(n, _)| n.as_str()).next_back()
     }
 
     /// `loadGroupList` on file contents. Invalid files yield an empty list, like Prism.
