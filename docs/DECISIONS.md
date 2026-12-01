@@ -1,0 +1,93 @@
+# Decisions
+
+Format: ID · date · status (Proposed / Accepted / Superseded) · decision · why ·
+consequences. "Needs owner" marks decisions the project owner must confirm.
+
+---
+
+## D-001 · 2026-12-01 · Accepted — Reference version is Prism Launcher 12.0.0
+
+Source pinned at tag `12.0.0` (`9e44e92`) in `reference/PrismLauncher`. The oracle binary
+used by parity tests must be the same release. Upgrading the reference is an explicit
+decision with its own parity-test rerun.
+Evidence this matters: `PermGen` (global setting, instance override, `-XX:PermSize`)
+exists in 12.0.0 but was already removed on Prism's `main` branch; the catalog
+parity test caught it.
+
+## D-002 · 2026-12-01 · Accepted — Reuse Prism/MultiMC formats; no new instance format
+
+Compatibility outranks architectural taste (user instruction). All on-disk formats are
+Prism's (`DATA_MODEL.md`). Extra state we need goes into separate files Prism ignores.
+
+## D-003 · 2026-12-01 · Accepted — Feature parity is proven by automated oracle tests
+
+A feature is "implemented and tested" only when a parity test compares us against real
+Prism 12.0.0 behavior or Prism-derived fixtures (`TESTING.md`). UI presence is not
+evidence (user instruction).
+
+## D-004 · 2026-12-01 · Proposed — UI toolkit: Slint primary, egui fallback, decided by spike S-UI-1
+
+Tauri is not assumed (user instruction). See `ARCHITECTURE.md` §4. Iced excluded on
+accessibility; Tauri excluded on webview footprint and WebKitGTK risk on Linux. The UI
+is the last layer, so this decision does not block Phase 3.
+
+## D-005 · 2026-12-01 · Proposed (Needs owner) — In-JVM launch helper stays Java
+
+Prism starts `java … org.prismlauncher.EntryPoint` and sends a launch script on stdin;
+the helper (≈2.9k lines of Java, GPL-3.0, `libraries/launcher`) handles standard
+launch, the legacy applet frame (pre-1.6), online fixes and skin fix. Code running
+*inside* the JVM cannot be Rust. Options:
+1. Vendor Prism's helper sources (GPL-3.0) and build them with `javac` → exact parity,
+   lets oracle tests compare argv/stdin byte-for-byte.
+2. Write our own helper speaking the same protocol.
+Proposal: **option 1** for now (parity first), behind a clearly separated `java/`
+directory; revisit only if licensing (D-006) changes.
+
+## D-006 · 2026-12-01 · Proposed (Needs owner) — Project license GPL-3.0-only
+
+We port Prism's logic closely, reuse its test data and (D-005) its Java helper. Prism
+is GPL-3.0; a faithful rewrite is very likely a derivative work. GPL-3.0 also keeps
+Slint's GPL option available. Requires owner confirmation.
+
+## D-007 · 2026-12-01 · Accepted — Never reuse Prism's API credentials
+
+Prism's build config contains its MSA client ID, CurseForge API key and Imgur client
+ID. They are registered to the Prism project; reusing them would impersonate Prism.
+Our credentials come from build-time env vars or the existing user overrides
+(`MSAClientIDOverride`, `FlameKeyOverride`, `ModrinthToken`, `TechnicClientID`). Without
+them the feature reports "not configured" instead of failing silently.
+**Owner action:** register an Azure app (and request Minecraft API access from Mojang,
+which new client IDs need) and obtain a CurseForge API key.
+
+## D-008 · 2026-12-01 · Accepted — Tokens are not stored in plaintext
+
+Prism stores MSA/XBL/MC tokens in plaintext `accounts.json`. We read it for import
+only; our copy stores tokens in the OS keychain and keeps the same JSON schema with
+references. Consequence: Prism cannot use accounts created by us — acceptable and
+documented in the migration preview.
+
+## D-009 · 2026-12-01 · Accepted — QSettings INI is reimplemented, not approximated
+
+`instance.cfg`/`prismlauncher.cfg` are written by Qt's QSettings. We implement its
+escaping, quoting, string-list, `@ByteArray`, `[General]` and group rules plus Prism's
+MultiMC legacy parser, and verify against the real Qt implementation (oracle). A
+generic INI crate would silently corrupt values containing `;`, `,`, `=`, quotes,
+backslashes, leading `@` or non-ASCII keys.
+
+## D-010 · 2026-12-01 · Accepted — Prism's meta server is the version source
+
+We consume `https://meta.prismlauncher.org/v1/` (overridable), exactly like Prism, so
+library lists, traits, Java requirements and loader patches are identical. Talking to
+Mojang/Fabric/Forge directly would diverge from Prism. Consequence: dependency on a
+Prism-run service; respect caching and be a good citizen (ETag, no aggressive polling).
+
+## D-011 · 2026-12-01 · Accepted — TLS via rustls, no OpenSSL
+
+The build host has no OpenSSL headers and rustls simplifies cross-platform builds.
+`reqwest` with `rustls-tls` + platform verifier.
+
+## D-012 · 2026-12-01 · Proposed (Needs owner) — Product name / branding
+
+The application must not present itself as "Prism Launcher" (trademark/impersonation).
+Working crate prefix: `rl-` ("rust launcher"). Final name and app ID needed before
+packaging, URL-scheme registration and data-dir naming.
