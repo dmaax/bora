@@ -14,4 +14,4 @@ pub mod store;
 
 pub use inifile::{IniError, IniFile, LoadedFormat};
 pub use rl_qsettings::{Flavor, Value};
-pub use store::{DynamicDefaults, GlobalSettings, InstanceSettings, SettingsError, SettingsFile, Var};
+pub use store::{create_instance_uuid, DynamicDefaults, GlobalSettings, InstanceSettings, SettingsError, SettingsFile, Var};

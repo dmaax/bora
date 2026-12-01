@@ -120,7 +120,8 @@ Launch-script `traits` order is random in Prism (QSet): compare as a set.
 
 See `docs/IMPLEMENTATION_STATUS.md` → "Next steps" and the latest milestone. As of
 2026-12-01: core formats, meta/profile assembly, dependency resolution, launch
-command construction, download engine and game file update are done and verified
+command construction, download engine, game file update and post-launch state
+materialisation (uuid, full settings write, JavaSignature) are done and verified
 against Prism; `rl` launches vanilla 1.21.4 to the title screen. Not started: UI,
 Microsoft auth flow, mods/resource packs, mod platforms, modpacks, Java management,
 console/log UI, updater, packaging.

@@ -168,6 +168,21 @@ async fn launch(args: Args) -> Result<i32> {
     let found = rl_instance::discovery::discover(&roots).into_iter().find(|d| d.id == args.instance).ok_or_else(|| anyhow!("instance '{}' not found in {roots:?}", args.instance))?;
     let inst_root = found.path.canonicalize()?;
     let mut inst = InstanceSettings::new(SettingsFile::load(&inst_root.join("instance.cfg"), Flavor::native())?);
+    // BaseInstance's constructor: a negative totalTimePlayed is reset, and
+    // every instance gets a uuid (`QUuid::createUuid().toString(Id128)`) on
+    // load, saved immediately.
+    if inst.get("totalTimePlayed", &global)?.to_int() < 0 {
+        inst.reset("totalTimePlayed", &mut global)?;
+    }
+    if inst.get("uuid", &global)?.to_qstring().is_empty() {
+        let uuid = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
+        inst.set("uuid", uuid, &mut global)?;
+    }
+    // LaunchController::launchInstance → BaseInstance::reloadSettings: every
+    // registered setting is re-set to its resolved value before the launch
+    // task is created, materialising inherited globals and defaults into
+    // instance.cfg (passthroughs into prismlauncher.cfg).
+    inst.reload(&mut global)?;
     let name = inst.get("name", &global)?.to_qstring();
     log(format!("instance: {name} ({})", inst_root.display()));
 
@@ -329,7 +344,13 @@ async fn launch(args: Args) -> Result<i32> {
     let script = rl_launch::launch_script(&c, Some(&session), target.as_ref());
     log(format!("Java arguments:\n  {}", rl_launch::java_arguments(&c).join(" ")));
 
-    inst.set("lastLaunchTime", now_ms(), &mut global)?;
+    // BaseInstance::setMinecraftRunning(true) — gated on RecordGameTime — runs
+    // when the launch script is handed to the game process (LauncherPartLaunch
+    // writing the final `launch` line).
+    let record_game_time = inst.get("RecordGameTime", &global)?.to_bool();
+    if record_game_time {
+        inst.set("lastLaunchTime", now_ms(), &mut global)?;
+    }
     let started = std::time::Instant::now();
     let (mut process, mut output) = runtime::spawn_game(&argv, &game_env, &game_root, &script).await.map_err(|e| anyhow!(e))?;
     log(format!("Minecraft process ID: {}", process.pid.unwrap_or_default()));
@@ -351,10 +372,13 @@ async fn launch(args: Args) -> Result<i32> {
     };
     let _ = printer.await;
     runtime::remove_natives(&instance.native_path());
-    let played = started.elapsed().as_secs() as i64;
-    inst.set("lastTimePlayed", played, &mut global)?;
-    let total = inst.get("totalTimePlayed", &global)?.to_int();
-    inst.set("totalTimePlayed", total + played, &mut global)?;
+    // setMinecraftRunning(false): play-time bookkeeping, same gate.
+    if record_game_time {
+        let played = started.elapsed().as_secs() as i64;
+        let total = inst.get("totalTimePlayed", &global)?.to_int();
+        inst.set("totalTimePlayed", total + played, &mut global)?;
+        inst.set("lastTimePlayed", played, &mut global)?;
+    }
     let code = status.code().unwrap_or(1);
     log(format!("Process exited with code {code}."));
     Ok(code)

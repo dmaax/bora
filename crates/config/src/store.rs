@@ -140,6 +140,38 @@ pub enum SettingsError {
     Unknown(String),
 }
 
+/// `Setting::set`'s change check: the value only reaches the file when it
+/// differs from what is stored (`if (value != currentValue) emit …`).
+///
+/// The stored side is the raw INI value of the first present synonym
+/// (`retrieve()`); an `@Invalid()` stored value acts like a missing one
+/// because `Setting::get` falls back to the default. We compare the values
+/// in the form QSettings would write them, which is exact for every type
+/// Prism stores in these files (string/bool/int round-trip identically) and
+/// decides only *whether* the key is written, never the bytes (a save always
+/// rewrites the whole file). A missing/invalid stored value with an invalid
+/// new value fires no change, matching `QVariant(invalid) == QVariant(invalid)`.
+fn setting_changed(new: &Var, stored: Option<&Value>) -> bool {
+    match stored {
+        None => new.is_valid(),
+        Some(v) if !v.is_valid() => new.is_valid(),
+        // `changeSetting`'s invalid path removes all synonyms.
+        Some(_) if !new.is_valid() => true,
+        Some(v) => *v != new.clone().into_ini(),
+    }
+}
+
+/// `BaseInstance::regenerateUuid` — `QUuid::createUuid().toString(QUuid::Id128)`:
+/// 32 lowercase hex characters, with the RFC 4122 v4 version/variant bits set
+/// (visible in the oracle fixtures, e.g. `…4b47b6…`).
+pub fn create_instance_uuid() -> Result<String, getrandom::Error> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant DCE
+    Ok(bytes.iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// `INISettingsObject`: an INI file plus save-on-change.
 #[derive(Debug)]
 pub struct SettingsFile {
@@ -241,9 +273,13 @@ impl GlobalSettings {
         })
     }
 
+    /// `Setting::set` — only writes when the stored value differs.
     pub fn set(&mut self, id: &str, value: impl Into<Var>) -> Result<(), SettingsError> {
         let def = Self::def(id)?;
-        self.file.change(def.keys, value.into().into_ini())?;
+        let value = value.into();
+        if setting_changed(&value, self.file.retrieve(def.keys).as_ref()) {
+            self.file.change(def.keys, value.into_ini())?;
+        }
         Ok(())
     }
 
@@ -339,14 +375,48 @@ impl InstanceSettings {
         let def = Self::def(id)?;
         let value = value.into();
         match &def.kind {
-            InstanceSettingKind::Local { keys, .. } => self.file.change(keys, value.into_ini())?,
-            InstanceSettingKind::Override { .. } => self.file.change(Self::keys_of(&def.kind), value.into_ini())?,
+            InstanceSettingKind::Local { keys, .. } => {
+                if setting_changed(&value, self.file.retrieve(keys).as_ref()) {
+                    self.file.change(keys, value.into_ini())?;
+                }
+            }
+            InstanceSettingKind::Override { .. } => {
+                let keys = Self::keys_of(&def.kind);
+                if setting_changed(&value, self.file.retrieve(keys).as_ref()) {
+                    self.file.change(keys, value.into_ini())?;
+                }
+            }
             InstanceSettingKind::Passthrough { global: g, gate } => {
+                // `PassthroughSetting::set`: own value while overriding (checked
+                // against the instance file), then `m_other->set` (checked
+                // against the global file inside `GlobalSettings::set`).
                 if gate.is_some_and(|gate| self.gate_on(gate, global)) {
-                    self.file.change(Self::keys_of(&def.kind), value.clone().into_ini())?;
+                    let keys = Self::keys_of(&def.kind);
+                    if setting_changed(&value, self.file.retrieve(keys).as_ref()) {
+                        self.file.change(keys, value.clone().into_ini())?;
+                    }
                 }
                 global.set(g, value)?;
             }
+        }
+        Ok(())
+    }
+
+    /// `BaseInstance::reloadSettings` — `SettingsObject::reload()` re-`set()`s
+    /// every registered setting to its resolved value. This materialises
+    /// inherited global values and defaults into `instance.cfg` (and, for
+    /// passthrough settings, into `prismlauncher.cfg`): what Prism does through
+    /// `LaunchController::launchInstance` before creating the launch task, and
+    /// the reason a freshly launched instance gains ~80 keys.
+    ///
+    /// Prism iterates its settings `QMap` (id order) while we use registration
+    /// order; the resulting files are identical because every save rewrites the
+    /// whole file and no materialised value feeds back into another setting's
+    /// resolution (gates keep their stored or default value either way).
+    pub fn reload(&mut self, global: &mut GlobalSettings) -> Result<(), SettingsError> {
+        for setting in catalog::INSTANCE {
+            let value = self.get(setting.id, global)?;
+            self.set(setting.id, value, global)?;
         }
         Ok(())
     }
@@ -455,5 +525,95 @@ mod tests {
         let text = std::fs::read_to_string(g.file.path()).unwrap();
         assert!(text.contains("SomeFutureKey=keep me"));
         assert!(text.contains("[UI]\nx=1"));
+    }
+
+    #[test]
+    fn set_with_unchanged_value_does_not_write() {
+        let (_d, mut g, _i) = setup("[General]\nConfigVersion=1.3\nLanguage=en_US\n", "");
+        let before = std::fs::read_to_string(g.file.path()).unwrap();
+        g.set("Language", "en_US").unwrap();
+        let after = std::fs::read_to_string(g.file.path()).unwrap();
+        assert_eq!(before, after);
+        // Same semantic value in a different representation is also unchanged
+        // (QSettings stores everything as strings).
+        let (_d, mut g, _i) = setup("[General]\nConfigVersion=1.3\nShowGameTime=true\n", "");
+        let before = std::fs::read_to_string(g.file.path()).unwrap();
+        g.set("ShowGameTime", true).unwrap();
+        assert_eq!(before, std::fs::read_to_string(g.file.path()).unwrap());
+    }
+
+    #[test]
+    fn reload_materialises_every_registered_setting() {
+        // A fresh instance (4 keys) over default globals, like the oracle
+        // `vanilla-1.21.4` scenario before launch.
+        let (_d, mut g, mut i) = setup("[General]\nJavaPath=/opt/rl/fakejava\n", "[General]\nname=Vanilla\n");
+        i.reload(&mut g).unwrap();
+        let text = std::fs::read_to_string(i.file.path()).unwrap();
+        // Inherited global override value materialised:
+        assert!(text.contains("JavaPath=/opt/rl/fakejava\n"));
+        // Override defaults materialised:
+        assert!(text.contains("OverrideJavaLocation=false\n"));
+        assert!(text.contains("PermGen=128\n"));
+        assert!(text.contains("Env={}\n"));
+        // Passthrough settings stay in the global file only, and their global
+        // defaults get materialised there:
+        assert!(!text.contains("JavaVersion"));
+        assert!(!text.contains("ConsoleMaxLines"));
+        assert!(!text.contains("ExportRecommendedRAM"));
+        let global_text = std::fs::read_to_string(g.file.path()).unwrap();
+        assert!(global_text.contains("ConsoleMaxLines=100000\n"));
+        assert!(global_text.contains("ConsoleOverflowStop=true\n"));
+    }
+
+    #[test]
+    fn reload_keeps_equal_synonym_and_local_values() {
+        // Stored value equal to the resolved one must not be rewritten, so a
+        // legacy synonym survives materialisation; a different local value
+        // under an enabled gate survives untouched.
+        let (_d, mut g, mut i) = setup(
+            "[General]\nConfigVersion=1.3\nMinecraftWinWidth=1280\n",
+            "[General]\nConfigVersion=1.3\nOverrideMemory=true\nMinMemAlloc=3072\nMaxMemAlloc=1024\nMCWindowWidth=1280\n",
+        );
+        i.reload(&mut g).unwrap();
+        let text = std::fs::read_to_string(i.file.path()).unwrap();
+        assert!(text.contains("MinMemAlloc=3072\n"));
+        assert!(text.contains("MaxMemAlloc=1024\n"));
+        assert!(text.contains("MCWindowWidth=1280\n"));
+        assert!(!text.contains("MinecraftWinWidth"));
+        // A synonym that differs from the resolved value is replaced by the
+        // primary key (changeSetting writes the primary and removes synonyms).
+        let (_d, mut g, mut i) = setup(
+            "[General]\nConfigVersion=1.3\nMinecraftWinWidth=854\n",
+            "[General]\nConfigVersion=1.3\nMCWindowWidth=1280\n",
+        );
+        i.reload(&mut g).unwrap();
+        let text = std::fs::read_to_string(i.file.path()).unwrap();
+        assert!(text.contains("MinecraftWinWidth=854\n"));
+        assert!(!text.contains("MCWindowWidth"));
+    }
+
+    #[test]
+    fn reload_passthrough_gate_on_propagates_local_to_global() {
+        let (_d, mut g, mut i) = setup(
+            "[General]\nConfigVersion=1.3\n",
+            "[General]\nConfigVersion=1.3\nOverrideJavaLocation=true\nJavaVersion=21.0.5\n",
+        );
+        i.reload(&mut g).unwrap();
+        let global_text = std::fs::read_to_string(g.file.path()).unwrap();
+        assert!(global_text.contains("JavaVersion=21.0.5\n"));
+        let inst_text = std::fs::read_to_string(i.file.path()).unwrap();
+        assert!(inst_text.contains("JavaVersion=21.0.5\n"));
+    }
+
+    #[test]
+    fn create_instance_uuid_matches_quuid_id128_shape() {
+        for _ in 0..16 {
+            let u = create_instance_uuid().unwrap();
+            assert_eq!(u.len(), 32);
+            assert!(u.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()));
+            assert_eq!(&u[12..13], "4"); // version 4 nibble
+            let variant = u.as_bytes()[16];
+            assert!(variant == b'8' || variant == b'9' || variant == b'a' || variant == b'b');
+        }
     }
 }

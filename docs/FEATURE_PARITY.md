@@ -40,7 +40,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | CFG-02 | `prismlauncher.cfg` read/write in QSettings INI format, `ConfigVersion=1.3` | `settings/INIFile.cpp` | C! | oracle (byte + semantic) | IT |
 | CFG-03 | Legacy MultiMC INI (no `ConfigVersion`): `#` comments, `\n \t \# \\` escapes, migration 1.1/1.2 → 1.3 (unquote, ByteArray→base64, `linkedInstances`/`Env` → JSON) | `settings/INIFile.cpp` | C! | fixture (`tests/INIFile_test.cpp` cases) | IT |
 | CFG-04 | Setting synonyms (e.g. `MinecraftWinWidth`/`MCWindowWidth`): read first present, write primary, delete synonyms | `settings/INISettingsObject.cpp` | C! | fixture | IU |
-| CFG-05 | Override settings (instance value used only while gate `Override*` is true) and passthrough settings | `settings/OverrideSetting.cpp`, `PassthroughSetting.cpp` | C! | unit + oracle | IU |
+| CFG-05 | Override settings (instance value used only while gate `Override*` is true) and passthrough settings | `settings/OverrideSetting.cpp`, `PassthroughSetting.cpp` | C! | unit + oracle | IT |
 | CFG-06 | Full global settings catalog (~120 keys, defaults per platform) | `Application.cpp:640-915` | C! | fixture (catalog diff vs source) | P |
 | CFG-07 | Value conversion semantics identical to `QVariant(QString)` → bool/int/double | Qt | C! | unit | IU |
 | CFG-08 | QSettings string-list and `@ByteArray`/`@Invalid` encodings, `%XX`/`%UXXXX` key escaping, `[General]` section, `/`-grouped keys | Qt `qsettings.cpp` | C! | oracle | IT |
@@ -52,7 +52,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
 | INST-01 | Discover instances in `InstanceDir` (+ `AdditionalInstanceDirs` JSON list), one folder per instance with `instance.cfg` | `InstanceList.cpp` | C! | fixture | IU |
-| INST-02 | `instance.cfg` per-instance settings (name, iconKey, notes, times played, uuid, linkedInstances, shortcuts, ManagedPack*, Profiler, overrides…) | `BaseInstance.cpp:70-140`, `minecraft/MinecraftInstance.cpp:185-280` | C! | oracle | NI |
+| INST-02 | `instance.cfg` per-instance settings (name, iconKey, notes, times played, uuid, linkedInstances, shortcuts, ManagedPack*, Profiler, overrides…) | `BaseInstance.cpp:70-140`, `minecraft/MinecraftInstance.cpp:185-280` | C! | oracle | IT |
 | INST-03 | Instance types: `OneSix` (current), legacy `Legacy`/`Nostalgia` migration behavior | `InstanceList.cpp` | C! | fixture | IU |
 | INST-04 | Groups: `instgroups.json` v1 (`groups{name:{hidden,instances[]}}`, `ungrouped.hidden`), legacy location in instance dir | `InstanceList.cpp:750-900` | C! | oracle | IU |
 | INST-05 | Create vanilla instance (name, group, icon, MC version, optional loader) | `minecraft/VanillaInstanceCreationTask.cpp`, `ui/pages/modplatform/CustomPage.cpp` | C! | oracle (resulting dir tree) | NI |

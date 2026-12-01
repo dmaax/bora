@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 (after M9) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-01 (after M10) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -11,7 +11,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 |---|---|---|
 | 1 Research | **Done** | `FEATURE_PARITY.md`, `DATA_MODEL.md`; deeper reads per area as work reaches it (tag 12.0.0). |
 | 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
-| 3 Core | **~30%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files (M1–M9). Missing: auth, Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
+| 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: auth, Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
 | 4 UI | Not started | |
 | 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
@@ -187,6 +187,33 @@ Known gaps: Microsoft accounts (offline only), jar mods (`ModMinecraftJar`),
 auto Java download, pre-launch/post-exit/pre-load commands are not executed yet,
 no log level parsing, no crash detection, legacy/loader E2E runs not done.
 
+### M10 — Post-launch instance state materialisation (2026-12-01)
+
+Prism's `LaunchController::launchInstance` calls `BaseInstance::reloadSettings`
+before creating the launch task; `SettingsObject::reload()` re-`set()`s every
+registered setting to its resolved value, and `Setting::set` only writes when
+the stored value differs. Together with the constructor-assigned `uuid` this
+is why an `instance.cfg` that starts with 4 keys has 83 after one launch —
+including values inherited from the globals (`JavaPath` with
+`OverrideJavaLocation=false`) and, for passthrough settings, writes into
+`prismlauncher.cfg` instead (`Java*`, `ConsoleMaxLines`).
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `Setting::set` changed check (write only when the stored value differs; `@Invalid` acts as absent; invalid new value removes the keys) | `settings/Setting.cpp`, `INISettingsObject.cpp` | unit (unchanged string/bool/int values, synonym cleanup, no-op saves) |
+| `InstanceSettings::reload` + `GlobalSettings`/`InstanceSettings` set gating | `SettingsObject::reload`, `LaunchController.cpp:374`, `BaseInstance.cpp` | **oracle**: replaying uuid assignment + `reload` + the three play-time keys on every scenario's `before` instance reproduces the real Prism's `after` `instance.cfg` **byte-identically (21/21)**; mutation (reload no-op) → 21 failures |
+| `uuid` assignment on load (`QUuid::createUuid().toString(Id128)`: 32 lowercase hex, v4 bits) | `BaseInstance.cpp:89-96, 275-280` | shape checked against every fixture uuid; unit test for ours |
+| CLI: negative `totalTimePlayed` reset, uuid, `reload()` at launch start, play-time writes gated on `RecordGameTime` (`setMinecraftRunning`) | `BaseInstance.cpp` constructor + `setMinecraftRunning`, `LauncherPartLaunch.cpp:220` | offline smoke launch through `fakejava` reproduces the fixture `instance.cfg` (modulo uuid/times) and materialises `ConsoleMaxLines`/`ConsoleOverflowStop`/`JavaSignature` into the global cfg |
+
+The passthrough semantics were already implemented in M1; this milestone adds
+the `reload` driver, the `Setting::set` changed check and the CLI wiring, and
+proves all of it against the oracle fixtures (CFG-05, INST-02 now IT).
+
+Known gaps: settings Prism writes through UI-only paths (rename dialog's
+folder renaming, icon picker, managed-pack dialogs) are not wired; those
+belong to their own features. `JavaSignature` is written globally when the
+Java location override is off, exactly like Prism.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -197,7 +224,6 @@ no log level parsing, no crash detection, legacy/loader E2E runs not done.
 
 1. E2E for Fabric/Forge/NeoForge/Quilt and a legacy version (Java 8 in the e2e
    image); pre/post commands; `ModMinecraftJar`; log levels and crash detection.
-3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
-4. `meta`: index client + OneSix/Mojang version parsing using Prism's
+2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-5. UI spike S-UI-1 (Slint vs egui) in parallel once `instance` can list real data.
+3. UI spike S-UI-1 (Slint vs egui) in parallel once `instance` can list real data.
