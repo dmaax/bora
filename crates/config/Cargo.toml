@@ -1,0 +1,19 @@
+[package]
+name = "rl-config"
+description = "Prism Launcher compatible settings: INIFile semantics, setting catalogs, overrides"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-qsettings.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+base64.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
