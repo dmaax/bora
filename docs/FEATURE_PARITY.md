@@ -65,7 +65,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
 | INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | NI |
-| INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | NI |
+| INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
 | INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | NI |
 | INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | NI |
 | INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | NI |
@@ -79,7 +79,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
 | VER-01 | `mmc-pack.json` formatVersion 1: ordered components (`uid`, `version`, `important`, `dependencyOnly`, `disabled`, `cachedName`, `cachedVersion`, `cachedRequires`, `cachedConflicts`, `cachedVolatile`) | `minecraft/PackProfile.cpp` | C! | oracle (round-trip) | IT |
-| VER-02 | Custom patches `patches/<uid>.json` (OneSix format), custom jar mods, override of meta components | `minecraft/PackProfile.cpp`, `OneSixVersionFormat.cpp` | C! | fixture | IU |
+| VER-02 | Custom patches `patches/<uid>.json` (OneSix format), custom jar mods, override of meta components | `minecraft/PackProfile.cpp`, `OneSixVersionFormat.cpp` | C! | fixture | IT |
 | VER-03 | Meta index client: `meta.prismlauncher.org/v1/` `index.json` → `<uid>/index.json` → `<uid>/<ver>.json`, sha256 verification, offline cache, `MetaURLOverride` | `meta/*` | C! | contract + fixture (`tests/testdata/MetaComponentParse`) | NI |
 | VER-04 | OneSix version file parsing (`+libraries`, `-libraries`, `+tweakers`, `+traits`, `+jvmArgs`, `+agents`, `mainJar`, `mavenFiles`, `jarMods`, `requires`, `conflicts`, `runtimes`, `compatibleJavaMajors`, `compatibleJavaName`, rules, natives, `MMC-hint`, `MMC-absoluteUrl`…) | `minecraft/OneSixVersionFormat.cpp`, `MojangVersionFormat.cpp` | C! | fixture (`MojangVersionFormat_test`, `Library_test`) | IT |
 | VER-05 | Dependency resolution & update of components (`ComponentUpdateTask`): requires/equals/suggests, conflicts, volatile deps, removal of orphan dependency-only components | `minecraft/ComponentUpdateTask.cpp` | C! | oracle (resolved `mmc-pack.json`) | NI |
@@ -227,14 +227,14 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | LAUNCH-09 | JVM args: `-Duser.language=en`, custom args first, macOS dock/`-XstartOnFirstThread`, Windows heapdump hack, `-DLWJGL_DISABLE_XRANDR`, `-Xms/-Xmx` (swapped if min>max), `-XX:PermSize` when the Java version requires PermGen (12.0.0 only; removed on Prism main), `--add-opens` for online fixes, native lib overrides (`-Dorg.lwjgl.*.libname`), `-Djava.library.path`, classpath (+NewLaunch jars), entry point `org.prismlauncher.EntryPoint` | `MinecraftInstance::javaArguments`, `LauncherPartLaunch.cpp` | **oracle (exact argv)** | IT |
 | LAUNCH-10 | Launch script on stdin (`mainClass`, `appletClass`, `serverAddress`, `worldName`, `param …`, `windowTitle`, `windowParams`, `launcherBrand`, `instanceName`, `userName`, `sessionId`, `traits`, `onlineFixes`, `launcher standard|legacy`) | `MinecraftInstance::createLaunchScript` | **oracle (exact stdin)** | IT |
 | LAUNCH-11 | MC argument token substitution (`${auth_*}`, `${game_directory}`, `${assets_root}`, `${assets_index_name}`, `${game_assets}`, `${version_name}`, `${version_type}`, `${user_properties}`, `${user_type}`, `${library_directory}`, `${classpath_separator}`), `--tweakClass`, quick-play flags | `MinecraftInstance::processMinecraftArgs` | oracle | IT |
-| LAUNCH-12 | Environment: clean env (strip `JAVA_ARGS`, `CLASSPATH`, `JAVA_HOME`…), instance vars, `Env` JSON, MangoHud `LD_PRELOAD`, discrete GPU (switcheroo/DRI_PRIME/NV), Zink, Steam DYLD on macOS | `MinecraftInstance::createLaunchEnvironment`, `java/JavaUtils.cpp CleanEnviroment` | **oracle (exact env)** | IU |
+| LAUNCH-12 | Environment: clean env (strip `JAVA_ARGS`, `CLASSPATH`, `JAVA_HOME`…), instance vars, `Env` JSON, MangoHud `LD_PRELOAD`, discrete GPU (switcheroo/DRI_PRIME/NV), Zink, Steam DYLD on macOS | `MinecraftInstance::createLaunchEnvironment`, `java/JavaUtils.cpp CleanEnviroment` | **oracle (exact env)** | IT |
 | LAUNCH-13 | Wrapper command (resolved via PATH), Feral GameMode request | `LauncherPartLaunch.cpp` | oracle | IU |
 | LAUNCH-14 | In-JVM launcher part (standard / legacy applet frame / online fixes, skin fix) | `libraries/launcher` (Java) | e2e (legacy 1.2.5, alpha) | NI |
 | LAUNCH-15 | Multiple concurrent running instances, kill instance, detach | `launch/LaunchTask.cpp`, `LaunchController.cpp` | e2e | NI |
 | LAUNCH-16 | CLI: `-d/--dir`, `-l/--launch`, `-s/--server`, `-w/--world`, `-a/--profile`, `-o/--offline`, `--alive`, `--show-window`, `-I/--import`, `--show`; single-instance IPC forwarding (LocalPeer) | `Application.cpp:300-380`, `libraries/LocalPeer` | oracle | NI |
 | LAUNCH-17 | Close launcher after launch / quit after game stop | `launch/steps/QuitAfterGameStop.cpp` | e2e | NI |
 | LAUNCH-18 | Profilers (JProfiler, JVisualVM) external tools | `tools/*`, `ui/pages/global/ExternalToolsPage.cpp` | unit | NI |
-| LAUNCH-19 | Launch offline / launch demo / launch with specific account menus | `LaunchController.cpp`, `ui/MainWindow.cpp` | oracle | NI |
+| LAUNCH-19 | Launch offline / launch demo / launch with specific account menus | `LaunchController.cpp`, `ui/MainWindow.cpp` | oracle | IU |
 
 ## 12. Console & logs
 

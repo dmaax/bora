@@ -115,10 +115,19 @@ probes go through a `HostFs` trait.
 | Offline UUID | Equal to `java.util.UUID.nameUUIDFromBytes` on a real JVM |
 | `splitArgs`, `expandVariables`, `CleanEnviroment`, `QDir::absolutePath`, `MinecraftTarget::parse` (incl. quint16 truncation), `JavaVersion` | unit |
 
-Not covered by an oracle yet: `LaunchMaximized` (needs screen size), MangoHud /
-discrete GPU / Zink env, native library overrides, agents, online fixes
-(`--add-opens`, `NewLaunchLegacy.jar` for modern versions), demo and offline
-sessions, macOS/Windows-specific arguments, server SRV lookup.
+Follow-up scenarios (21 total now) added and passing: `maximized` (offscreen screen
+reports 800x800 available), `maximized-legacy` (`windowParams maximized`),
+`performance` (Zink overrides the discrete-GPU fallback's GLX vendor; MangoHud is a
+no-op without detected support), `native-overrides` (existing custom GLFW path used,
+missing OpenAL path ignored), `online-fixes` (Java 21 + IgnoreJavaCompatibility →
+`--add-opens`, `onlineFixes true`), `offline-mode` (`--offline Steve` → `sessionId -`),
+`offline-account` (Offline account → `token:0:<offline uuid>`, user type `offline`),
+`custom-patch` (patch component: `+jvmArgs` tokens incl. unknown → empty, local
+agent `-javaagent:…=foo=bar`, `+tweakers`, `+traits`, local libs, osx-only lib
+filtered), `dot-minecraft` (`.minecraft` game root).
+
+Still not covered: demo mode (Prism asks via a dialog), macOS/Windows arguments,
+server SRV lookup, MangoHud with a real library, switcheroo GPU env.
 
 ## Blockers / owner decisions
 
@@ -128,9 +137,7 @@ sessions, macOS/Windows-specific arguments, server SRV lookup.
 
 ## Next steps (in order)
 
-1. Oracle scenarios for the remaining launch options (maximized, performance env,
-   native overrides, online fixes, offline/demo account, custom patches, agents).
-2. Meta index client + `ComponentUpdateTask` (dependency resolution): oracle target is
+1. Meta index client + `ComponentUpdateTask` (dependency resolution): oracle target is
    turning each scenario's `before/mmc-pack.json` into Prism's `after/mmc-pack.json`.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
