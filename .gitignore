@@ -3,3 +3,4 @@
 /oracle/
 /tests/parity/out/
 *.swp
+/tests/e2e/out/
