@@ -1,0 +1,508 @@
+{
+    "entries": [
+        {
+            "base": "asset_indexes",
+            "current_age": 0,
+            "last_changed_timestamp": 1796150132761,
+            "last_refresh": 1796150132,
+            "max_age": 1209600,
+            "md5sum": "837546708c50e9fa4614edb5a44d4d5f",
+            "path": "1.12.json",
+            "remote_changed_timestamp": "Wed, 07 Jun 2023 12:41:29 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC23743D9D",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118270,
+            "md5sum": "a42f1f5bfa4e6f123ddcab3de7e0ff81",
+            "path": "com/google/code/gson/gson/2.8.0/gson-2.8.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:26 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3A4B8F57",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118339,
+            "md5sum": "ddc91fd850fa6177c91aab5d4e4d1fa6",
+            "path": "com/google/guava/guava/21.0/guava-21.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:04 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC24B84DC0",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117801,
+            "md5sum": "aec124acf7b3c1c6ed41a6270a4452b8",
+            "path": "com/ibm/icu/icu4j-core-mojang/51.2/icu4j-core-mojang-51.2.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:28 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC13C02CF7",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118435,
+            "md5sum": "321723be87583ff5f427a37d74081370",
+            "path": "com/mojang/authlib/1.5.25/authlib-1.5.25.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:22:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DA1CDDE8F7DC67",
+            "eternal": true,
+            "last_changed_timestamp": 1796150132616,
+            "md5sum": "8c0443868b9e46c77d39db61c755679d",
+            "path": "com/mojang/minecraft/1.12.2/minecraft-1.12.2-client.jar",
+            "remote_changed_timestamp": "Tue, 12 Apr 2022 23:41:04 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC287B09C5",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117347,
+            "md5sum": "4ade1d942adf9f69fc5ec0cd5e8e5693",
+            "path": "com/mojang/patchy/1.3.9/patchy-1.3.9.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:34 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3BA60A60",
+            "eternal": true,
+            "last_changed_timestamp": 1796150121072,
+            "md5sum": "e80b7704409e98daa919a3d9dac63d69",
+            "path": "com/mojang/realms/1.10.22/realms-1.10.22.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:06 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2AD03AB2",
+            "eternal": true,
+            "last_changed_timestamp": 1796150123817,
+            "md5sum": "752d8e0bf3daa793df081c2c4205c953",
+            "path": "com/mojang/text2speech/1.10.3/text2speech-1.10.3-natives-linux.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:38 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1684634D",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119074,
+            "md5sum": "40b91200489368d4593257b483ec8f7a",
+            "path": "com/mojang/text2speech/1.10.3/text2speech-1.10.3.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:04 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3037412C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117757,
+            "md5sum": "0d622e2ac4368b5a33d540a9e4819e0c",
+            "path": "com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:47 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4443CE2C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117747,
+            "md5sum": "f6a93b7eb8083e4ced92e7e253657057",
+            "path": "com/paulscode/codecwav/20101023/codecwav-20101023.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:21 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1F3ADC34",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117803,
+            "md5sum": "247b45f9d2f0071ad543c14d0ff31d5c",
+            "path": "com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:19 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC14F96961",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117805,
+            "md5sum": "93730cef2e75762c5a1431c6d7a0c78e",
+            "path": "com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:01 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC48540292",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117810,
+            "md5sum": "6d9d7d6c163caf74984465694d3566e7",
+            "path": "com/paulscode/soundsystem/20120107/soundsystem-20120107.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:27 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119834,
+            "md5sum": "541440ca0819ebada47d6d1a8b3ee9e1",
+            "path": "com/typesafe/akka/akka-actor_2.11/2.3.3/akka-actor_2.11-2.3.3.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:19:01 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119549,
+            "md5sum": "3aaf3c6e76a68e732c17d4a7e9877d81",
+            "path": "com/typesafe/config/1.2.1/config-1.2.1.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2F25843C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118283,
+            "md5sum": "353cf6a2bdba09595ccfa073b78c7fcb",
+            "path": "commons-codec/commons-codec/1.10/commons-codec-1.10.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:45 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC40BE873E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118264,
+            "md5sum": "e2d74794fba570ec2115fb9d5b05dc9b",
+            "path": "commons-io/commons-io/2.5/commons-io-2.5.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:15 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3EA4CFEA",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118667,
+            "md5sum": "92eb5aabc1b47287de53d45c086a435c",
+            "path": "commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:11 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1AE9B063",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118429,
+            "md5sum": "2f4a891dffdb1259e4b10f1f090224e2",
+            "path": "io/netty/netty-all/4.1.9.Final/netty-all-4.1.9.Final.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:11 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2D64B546",
+            "eternal": true,
+            "last_changed_timestamp": 1796150124424,
+            "md5sum": "35fc1f3aaab7a782873be02319a53828",
+            "path": "it/unimi/dsi/fastutil/7.1.0/fastutil-7.1.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:42 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC323B50C9",
+            "eternal": true,
+            "last_changed_timestamp": 1796150123508,
+            "md5sum": "e5d2b7f46c4800a32f62ce75676a5710",
+            "path": "java3d/vecmath/1.5.2/vecmath-1.5.2.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC15EFB32E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150123430,
+            "md5sum": "a3e3c3186e41c4a1a3027ba2bb23cdc6",
+            "path": "lzma/lzma/0.0.1/lzma-0.0.1.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:03 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2C3BCA3D",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117698,
+            "md5sum": "34d3537524a6c8c134e840e7be601569",
+            "path": "net/java/dev/jna/jna/4.4.0/jna-4.4.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4C181DFE",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117695,
+            "md5sum": "c5057d6dc3a531708e4a91249fadda3f",
+            "path": "net/java/dev/jna/platform/3.4.0/platform-3.4.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:34 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1C3CB295",
+            "eternal": true,
+            "last_changed_timestamp": 1796150123442,
+            "md5sum": "12f3021e9cab2beece3c191138955a56",
+            "path": "net/java/jinput/jinput-platform/2.0.5/jinput-platform-2.0.5-natives-linux.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:14 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3797AA7B",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117400,
+            "md5sum": "cc07d371f79dc4ed2239e1101ae06313",
+            "path": "net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC20D9342E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117349,
+            "md5sum": "f60976b19661c849c5c87433045a9885",
+            "path": "net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:21 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4E8D0750",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119699,
+            "md5sum": "934b2d91c7c5be4a49577c9e6b40e8da",
+            "path": "net/minecraft/launchwrapper/1.12/launchwrapper-1.12.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:38 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122160,
+            "md5sum": "fda01cd3cae80c2c6348ac3fc26e0af8",
+            "path": "net/minecraftforge/forge/1.12.2-14.23.5.2859/forge-1.12.2-14.23.5.2859-universal.jar",
+            "remote_changed_timestamp": "Sat, 11 Dec 2021 14:49:29 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2138362F",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117750,
+            "md5sum": "0a5ec84e23df9d7cfb4063bc55f2744c",
+            "path": "net/sf/jopt-simple/jopt-simple/5.0.3/jopt-simple-5.0.3.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:22 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3A8D70A5",
+            "eternal": true,
+            "last_changed_timestamp": 1796150124029,
+            "md5sum": "8fc4d4e0129244f9fd39650c5f30feb2",
+            "path": "net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:04 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4366AE0A",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118623,
+            "md5sum": "d862e30ff6b5d78264677dcd6507abb8",
+            "path": "org/apache/commons/commons-compress/1.8.1/commons-compress-1.8.1.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:19 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4DB16D96",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118183,
+            "md5sum": "780b5a8b72eebe6d0dbff1c11b5658fa",
+            "path": "org/apache/commons/commons-lang3/3.5/commons-lang3-3.5.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:36 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1B33CDE3",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118657,
+            "md5sum": "88cc3123fce88d61b7c2cdbfc33542c5",
+            "path": "org/apache/httpcomponents/httpclient/4.3.3/httpclient-4.3.3.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:12 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3E3AFA19",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118862,
+            "md5sum": "ee3d34dce4a30c7d3002cadf8c9172c1",
+            "path": "org/apache/httpcomponents/httpcore/4.3.2/httpcore-4.3.2.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:11 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"dfd5f2d81aba31583ee87fe16c7b78f8\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150118875,
+            "md5sum": "dfd5f2d81aba31583ee87fe16c7b78f8",
+            "path": "org/apache/logging/log4j/log4j-api/2.17.1/log4j-api-2.17.1.jar",
+            "remote_changed_timestamp": "Mon, 27 Dec 2021 23:30:20 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"8d2f5c52700336dae846b2c3ecde7a6e\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119216,
+            "md5sum": "8d2f5c52700336dae846b2c3ecde7a6e",
+            "path": "org/apache/logging/log4j/log4j-core/2.17.1/log4j-core-2.17.1.jar",
+            "remote_changed_timestamp": "Mon, 27 Dec 2021 23:30:54 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122373,
+            "md5sum": "7741ebf29690ee7d9dde9cf4376347fc",
+            "path": "org/apache/maven/maven-artifact/3.5.3/maven-artifact-3.5.3.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119379,
+            "md5sum": "4c20d2879ed2bd75a0771ce29e89f6b0",
+            "path": "org/jline/jline/3.5.1/jline-3.5.1.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:19:03 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4063CA66",
+            "eternal": true,
+            "last_changed_timestamp": 1796150123718,
+            "md5sum": "45ce0cbbb00bfabf374f3ae2c5544b53",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:14 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC32F3FE52",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117473,
+            "md5sum": "6e55ddca0cb6375facfecf1c769b7d77",
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:52 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2D24A871",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117396,
+            "md5sum": "b5c4665943f749a0bba6a6da53a45674",
+            "path": "org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:42 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119236,
+            "md5sum": "fe5f20404ccdee9769ef05dc4b47ba98",
+            "path": "org/ow2/asm/asm-debug-all/5.2/asm-debug-all-5.2.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:55 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119808,
+            "md5sum": "004d7007abbcee858d3ca2c3ccbcbaab",
+            "path": "org/scala-lang/plugins/scala-continuations-library_2.11/1.0.2_mc/scala-continuations-library_2.11-1.0.2_mc.jar",
+            "remote_changed_timestamp": "Mon, 24 Feb 2020 22:37:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119933,
+            "md5sum": "359c4a6743a082c689039482eed78670",
+            "path": "org/scala-lang/plugins/scala-continuations-plugin_2.11.1/1.0.2_mc/scala-continuations-plugin_2.11.1-1.0.2_mc.jar",
+            "remote_changed_timestamp": "Mon, 24 Feb 2020 22:37:42 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150119640,
+            "md5sum": "f5e79398daa1806f8b17311a3c782723",
+            "path": "org/scala-lang/scala-actors-migration_2.11/1.1.0/scala-actors-migration_2.11-1.1.0.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122996,
+            "md5sum": "06030143bf86ca896fb6ccfd679b5760",
+            "path": "org/scala-lang/scala-compiler/2.11.1/scala-compiler-2.11.1.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122304,
+            "md5sum": "1d88f665219e6006c5dd82d71c525c0f",
+            "path": "org/scala-lang/scala-library/2.11.1/scala-library-2.11.1.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150120280,
+            "md5sum": "4e694499c965af4a02599c99d4f0b196",
+            "path": "org/scala-lang/scala-parser-combinators_2.11/1.0.1/scala-parser-combinators_2.11-1.0.1.jar",
+            "remote_changed_timestamp": "Wed, 21 May 2014 02:12:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122301,
+            "md5sum": "7878fac044e4e4b576bb35a77ccc34fc",
+            "path": "org/scala-lang/scala-reflect/2.11.1/scala-reflect-2.11.1.jar",
+            "remote_changed_timestamp": "Thu, 15 Jun 2023 02:18:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150121597,
+            "md5sum": "1009d69e4948045383f2a7a334348af5",
+            "path": "org/scala-lang/scala-swing_2.11/1.0.1/scala-swing_2.11-1.0.1.jar",
+            "remote_changed_timestamp": "Wed, 21 May 2014 02:12:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150122028,
+            "md5sum": "c2d7e66495afe14545c31b21e99879ef",
+            "path": "org/scala-lang/scala-xml_2.11/1.0.2/scala-xml_2.11-1.0.2.jar",
+            "remote_changed_timestamp": "Wed, 21 May 2014 02:12:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1A65037E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150117341,
+            "md5sum": "4f992d3ac0aa70a8647460494c95e261",
+            "path": "oshi-project/oshi-core/1.1/oshi-core-1.1.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:10 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 0,
+            "etag": "W/\"6b0efef9-997\"",
+            "last_changed_timestamp": 1796150117181,
+            "last_refresh": 1796150117,
+            "max_age": 600,
+            "md5sum": "91df449d7bb2d01aa1ca27a7b08c9895",
+            "path": "index.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "translations",
+            "current_age": 265,
+            "etag": "W/\"6b0d9ea3-59ca\"",
+            "last_changed_timestamp": 1796150116678,
+            "last_refresh": 1796150116,
+            "max_age": 600,
+            "md5sum": "447b4dc1f2ea7c2c492dc9abceae245e",
+            "path": "index_v2.json",
+            "remote_changed_timestamp": "Mon, 30 Nov 2026 16:04:51 GMT"
+        }
+    ],
+    "version": "1"
+}

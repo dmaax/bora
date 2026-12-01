@@ -49,7 +49,7 @@ def main(out: Path, dest: Path, scenario: Path):
                      "body": r["body"], "status": r["status"]})
     (dest / "auth-requests.json").write_text(json.dumps(auth, indent=2) + "\n")
     data = out / "data"
-    files = ["prismlauncher.cfg", "accounts.json"]
+    files = ["prismlauncher.cfg", "accounts.json", "metacache"]
     inst_dirs = [p for p in (data / "instances").iterdir() if p.is_dir()]
     for inst in inst_dirs:
         for f in ("instance.cfg", "mmc-pack.json"):

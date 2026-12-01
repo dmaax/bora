@@ -1,0 +1,184 @@
+{
+    "entries": [
+        {
+            "base": "asset_indexes",
+            "current_age": 0,
+            "last_changed_timestamp": 1796150188207,
+            "last_refresh": 1796150188,
+            "max_age": 1209600,
+            "md5sum": "1280fca7d8238ffb145997efb71c803d",
+            "path": "pre-1.6.json",
+            "remote_changed_timestamp": "Tue, 12 Apr 2022 23:37:33 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df201-164c5\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150187087,
+            "md5sum": "da881ecb205a2213d877ec3cb75af9da",
+            "path": "argo-small-3.2.jar",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:53 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df202-34640\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150187178,
+            "md5sum": "d21c2a06a4e6b175aa01e328f38a1182",
+            "path": "asm-all-4.1.jar",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:54 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df202-235f51\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150188011,
+            "md5sum": "c08b58e03da7d469b0e7df6f4dd99712",
+            "path": "bcprov-jdk15on-148.jar",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:54 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df202-312bc\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150187114,
+            "md5sum": "270d9775872cc9fa773389812cab91fe",
+            "path": "deobfuscation_data_1.5.2.zip",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:54 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df202-216754\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150187372,
+            "md5sum": "493650b8a20c4d590ec4e0db3f88a1ff",
+            "path": "guava-14.0-rc3.jar",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:54 GMT"
+        },
+        {
+            "base": "fmllibs",
+            "etag": "\"6a6df201-6c8f90\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150188127,
+            "md5sum": "9f68a66a83e62a5b555a2e10c1d04922",
+            "path": "scala-library.jar",
+            "remote_changed_timestamp": "Sat, 01 Aug 2026 13:17:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DA1CDDFE2B6B4C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150186301,
+            "md5sum": "6897c3287fb971c9f362eb3ab20f5ddd",
+            "path": "com/mojang/minecraft/1.5.2/minecraft-1.5.2-client.jar",
+            "remote_changed_timestamp": "Tue, 12 Apr 2022 23:41:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC1C3CB295",
+            "eternal": true,
+            "last_changed_timestamp": 1796150185600,
+            "md5sum": "12f3021e9cab2beece3c191138955a56",
+            "path": "net/java/jinput/jinput-platform/2.0.5/jinput-platform-2.0.5-natives-linux.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:14 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3797AA7B",
+            "eternal": true,
+            "last_changed_timestamp": 1796150185720,
+            "md5sum": "cc07d371f79dc4ed2239e1101ae06313",
+            "path": "net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC20D9342E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150185617,
+            "md5sum": "f60976b19661c849c5c87433045a9885",
+            "path": "net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:21 GMT"
+        },
+        {
+            "base": "libraries",
+            "eternal": true,
+            "last_changed_timestamp": 1796150186913,
+            "md5sum": "8889a0e9fa22a71f4dfa63aab16c495b",
+            "path": "net/minecraftforge/forge/1.5.2-7.8.1.738/forge-1.5.2-7.8.1.738-universal.jar",
+            "remote_changed_timestamp": "Mon, 17 Jun 2013 09:36:26 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4063CA66",
+            "eternal": true,
+            "last_changed_timestamp": 1796150186109,
+            "md5sum": "45ce0cbbb00bfabf374f3ae2c5544b53",
+            "path": "org/lwjgl/lwjgl/lwjgl-platform/2.9.4-nightly-20150209/lwjgl-platform-2.9.4-nightly-20150209-natives-linux.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:14 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC32F3FE52",
+            "eternal": true,
+            "last_changed_timestamp": 1796150186182,
+            "md5sum": "6e55ddca0cb6375facfecf1c769b7d77",
+            "path": "org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:52 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC2D24A871",
+            "eternal": true,
+            "last_changed_timestamp": 1796150185706,
+            "md5sum": "b5c4665943f749a0bba6a6da53a45674",
+            "path": "org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:42 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 68,
+            "etag": "W/\"6b0efef9-997\"",
+            "last_changed_timestamp": 1796150185266,
+            "last_refresh": 1796150185,
+            "max_age": 600,
+            "md5sum": "91df449d7bb2d01aa1ca27a7b08c9895",
+            "path": "index.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 0,
+            "etag": "W/\"6b0efef9-4f4\"",
+            "last_changed_timestamp": 1796150185442,
+            "last_refresh": 1796150185,
+            "max_age": 600,
+            "md5sum": "806a0c045fa021ec20c3cfd82344c540",
+            "path": "net.minecraft/1.5.2.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 0,
+            "etag": "W/\"6b0efef9-30e\"",
+            "last_changed_timestamp": 1796150185456,
+            "last_refresh": 1796150185,
+            "max_age": 600,
+            "md5sum": "4504215539e41a028060c35fe946a700",
+            "path": "net.minecraftforge/7.8.1.738.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "translations",
+            "current_age": 333,
+            "etag": "W/\"6b0d9ea3-59ca\"",
+            "last_changed_timestamp": 1796150184904,
+            "last_refresh": 1796150184,
+            "max_age": 600,
+            "md5sum": "447b4dc1f2ea7c2c492dc9abceae245e",
+            "path": "index_v2.json",
+            "remote_changed_timestamp": "Mon, 30 Nov 2026 16:04:51 GMT"
+        }
+    ],
+    "version": "1"
+}

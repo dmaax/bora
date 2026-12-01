@@ -1,0 +1,16 @@
+{
+    "entries": [
+        {
+            "base": "translations",
+            "current_age": 503,
+            "etag": "W/\"6b0d9ea3-59ca\"",
+            "last_changed_timestamp": 1796152192046,
+            "last_refresh": 1796152192,
+            "max_age": 600,
+            "md5sum": "447b4dc1f2ea7c2c492dc9abceae245e",
+            "path": "index_v2.json",
+            "remote_changed_timestamp": "Mon, 30 Nov 2026 16:04:51 GMT"
+        }
+    ],
+    "version": "1"
+}

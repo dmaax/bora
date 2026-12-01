@@ -1,0 +1,662 @@
+{
+    "entries": [
+        {
+            "base": "asset_indexes",
+            "current_age": 0,
+            "last_changed_timestamp": 1796150171596,
+            "last_refresh": 1796150171,
+            "max_age": 1209600,
+            "md5sum": "a05afdfa8a75da6654d20d00fcc9caab",
+            "path": "17.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 13:09:34 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32D36F9A464B",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163843,
+            "md5sum": "75676ac6c1a3c4b0938f73e03eef8cad",
+            "path": "com/github/oshi/oshi-core/6.4.10/oshi-core-6.4.10.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 11:51:27 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624C0D8CD1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163830,
+            "md5sum": "df6097815738cb31fc56391553210843",
+            "path": "com/google/code/gson/gson/2.10.1/gson-2.10.1.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC22845B8D",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163844,
+            "md5sum": "091883993ef5bfa91da01dcc8fc52236",
+            "path": "com/google/guava/failureaccess/1.0.1/failureaccess-1.0.1.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:24 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624BDE1F6E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164456,
+            "md5sum": "5fe031b3b35ed56182478811a931d617",
+            "path": "com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624BBD2ED1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166407,
+            "md5sum": "23a23de561dd4f83e13d46e7273a35de",
+            "path": "com/ibm/icu/icu4j/73.2/icu4j-73.2.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC595231621B68",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164106,
+            "md5sum": "8d5cc32d757f204ed369e6b27ff99469",
+            "path": "com/mojang/authlib/6.0.54/authlib-6.0.54.jar",
+            "remote_changed_timestamp": "Wed, 10 Apr 2024 11:34:33 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4634A6BF",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164093,
+            "md5sum": "fc1420e3182dd32b4df9933f810ebebb",
+            "path": "com/mojang/blocklist/1.0.10/blocklist-1.0.10.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:24 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DCB6E7544D8099",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164200,
+            "md5sum": "a755b426eb7942bb74b46a95b02f1de4",
+            "path": "com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar",
+            "remote_changed_timestamp": "Wed, 07 Aug 2024 13:46:24 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC6E7281CD0C4C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164317,
+            "md5sum": "d932ac637b6d83e6c45a8f269fe81e3b",
+            "path": "com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar",
+            "remote_changed_timestamp": "Tue, 07 May 2024 08:48:46 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32D8DCFEAA0F",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164372,
+            "md5sum": "d01ea99740509a58222a426cc36f5456",
+            "path": "com/mojang/logging/1.2.7/logging-1.2.7.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 12:30:18 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DCB7A74F8D4DDF",
+            "eternal": true,
+            "last_changed_timestamp": 1796150171494,
+            "md5sum": "0b90a83eb9910468c60152f6594b9271",
+            "path": "com/mojang/minecraft/1.21.1/minecraft-1.21.1-client.jar",
+            "remote_changed_timestamp": "Thu, 08 Aug 2024 12:40:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4DC28215",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164373,
+            "md5sum": "ff905bf0aacf501149a13880a2d6742d",
+            "path": "com/mojang/patchy/2.2.10/patchy-2.2.10.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:37 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DB5528647B683F",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164505,
+            "md5sum": "f5b05e8db22e2e0668b786e11ac9d3ce",
+            "path": "com/mojang/text2speech/1.17.9/text2speech-1.17.9.jar",
+            "remote_changed_timestamp": "Mon, 15 May 2023 09:40:17 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624CED6B57",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164665,
+            "md5sum": "6e26920fa7228891980890cce06b718c",
+            "path": "commons-codec/commons-codec/1.16.0/commons-codec-1.16.0.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:55 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C1458F5330",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164845,
+            "md5sum": "84351f7991a0e6722f00e96a4ccc376f",
+            "path": "commons-io/commons-io/2.15.1/commons-io-2.15.1.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 09:41:25 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC437FD7A4",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164740,
+            "md5sum": "040b4b4d8eac886f6b4a2a3bd2f31b00",
+            "path": "commons-logging/commons-logging/1.2/commons-logging-1.2.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:19 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624DD2EE53",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164811,
+            "md5sum": "dd92171035f73671187d7b9f4bab466b",
+            "path": "io/netty/netty-buffer/4.1.97.Final/netty-buffer-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624E02A9D0",
+            "eternal": true,
+            "last_changed_timestamp": 1796150164883,
+            "md5sum": "aa46c70ffdf48e421e8139a2a5ef452a",
+            "path": "io/netty/netty-codec/4.1.97.Final/netty-codec-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624D136449",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165012,
+            "md5sum": "764a6c7a71718d4472250aaceff85199",
+            "path": "io/netty/netty-common/4.1.97.Final/netty-common-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:55 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624E1CE4AE",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165133,
+            "md5sum": "d8c1f0f03557c6b811c6781e84f7df09",
+            "path": "io/netty/netty-handler/4.1.97.Final/netty-handler-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624DA1104C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165072,
+            "md5sum": "d7efcf0f736048a170bedbf5d52de366",
+            "path": "io/netty/netty-resolver/4.1.97.Final/netty-resolver-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624D5A9BE3",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165194,
+            "md5sum": "be03cdf7e86624fa23bbbc1469d7b699",
+            "path": "io/netty/netty-transport-classes-epoll/4.1.97.Final/netty-transport-classes-epoll-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624E77C86C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165220,
+            "md5sum": "64770a7130a5b55ba9f907c9a3cd747c",
+            "path": "io/netty/netty-transport-native-epoll/4.1.97.Final/netty-transport-native-epoll-4.1.97.Final-linux-aarch_64.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624E4A7D92",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165287,
+            "md5sum": "97bdbcb1d2bbe59508650de89d1a55e3",
+            "path": "io/netty/netty-transport-native-epoll/4.1.97.Final/netty-transport-native-epoll-4.1.97.Final-linux-x86_64.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624D37D6D0",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165403,
+            "md5sum": "8e4202feb40bc15c17577034852c74cb",
+            "path": "io/netty/netty-transport-native-unix-common/4.1.97.Final/netty-transport-native-unix-common-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:55 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624E91671E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165481,
+            "md5sum": "bd95f799cb2b783f198e3b387c6fc856",
+            "path": "io/netty/netty-transport/4.1.97.Final/netty-transport-4.1.97.Final.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:58 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624F8F507E",
+            "eternal": true,
+            "last_changed_timestamp": 1796150169423,
+            "md5sum": "b14a620f5d2a052f5b59d0ae02bc8f2a",
+            "path": "it/unimi/dsi/fastutil/8.5.12/fastutil-8.5.12.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"66b4d8ee-a093d\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167109,
+            "md5sum": "850be48a3406b9efdf8e64b1c2db97f8",
+            "path": "net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar",
+            "remote_changed_timestamp": "Thu, 08 Aug 2024 14:40:46 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a8eb997-177c08\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167481,
+            "md5sum": "9e33b145b2a46fbc70daf532e3705066",
+            "path": "net/fabricmc/sponge-mixin/0.17.4+mixin.0.8.7/sponge-mixin-0.17.4+mixin.0.8.7.jar",
+            "remote_changed_timestamp": "Wed, 26 Aug 2026 10:01:59 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32D36F592812",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166135,
+            "md5sum": "3bc3f09a698e6ad250dd093f64fbb8a7",
+            "path": "net/java/dev/jna/jna-platform/5.14.0/jna-platform-5.14.0.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 11:51:26 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32D36F21F388",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166290,
+            "md5sum": "8b3cc652920435ad9f801e6d9b2a3497",
+            "path": "net/java/dev/jna/jna/5.14.0/jna-5.14.0.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 11:51:26 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4420E1F8",
+            "eternal": true,
+            "last_changed_timestamp": 1796150165712,
+            "md5sum": "eb0d9dffe9b0eddead68fe678be76c49",
+            "path": "net/sf/jopt-simple/jopt-simple/5.0.4/jopt-simple-5.0.4.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:20 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C14520EA11",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166308,
+            "md5sum": "cbc0bb8eca12b747ca21bf998d736e60",
+            "path": "org/apache/commons/commons-compress/1.26.0/commons-compress-1.26.0.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 09:41:24 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C14574F141",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166309,
+            "md5sum": "4e5c3f5e6b0b965ef241d7d72ac8971f",
+            "path": "org/apache/commons/commons-lang3/3.14.0/commons-lang3-3.14.0.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 09:41:25 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC3582D46C",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166532,
+            "md5sum": "40d6b9075fbd28fa10292a45a0db9457",
+            "path": "org/apache/httpcomponents/httpclient/4.5.13/httpclient-4.5.13.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:23:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DBA8624587D567",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166721,
+            "md5sum": "28d2cd9bf8789fd2ec774fb88436ebd1",
+            "path": "org/apache/httpcomponents/httpcore/4.4.16/httpcore-4.4.16.jar",
+            "remote_changed_timestamp": "Tue, 29 Aug 2023 07:33:42 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C41C641AC9",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166776,
+            "md5sum": "27db0eb89ae965179480df00d8d1cf03",
+            "path": "org/apache/logging/log4j/log4j-api/2.22.1/log4j-api-2.22.1.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 10:01:45 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C41C1F7AB1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167155,
+            "md5sum": "b5987ee449d4be4244e2e214683c45af",
+            "path": "org/apache/logging/log4j/log4j-core/2.22.1/log4j-core-2.22.1.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 10:01:44 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C41C6F15AD",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166705,
+            "md5sum": "82cc94f378ffb853efe084ee9bf4c463",
+            "path": "org/apache/logging/log4j/log4j-slf4j2-impl/2.22.1/log4j-slf4j2-impl-2.22.1.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 10:01:45 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC3A103D72187B",
+            "eternal": true,
+            "last_changed_timestamp": 1796150166840,
+            "md5sum": "4794379b6074b962bb4cab21bfdb8d9c",
+            "path": "org/jcraft/jorbis/0.0.17/jorbis-0.0.17.jar",
+            "remote_changed_timestamp": "Fri, 01 Mar 2024 16:54:20 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DAB7EC4ACEB767",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167366,
+            "md5sum": "406b22ecc091923bbd37ecf8141a9576",
+            "path": "org/joml/joml/1.10.5/joml-1.10.5.jar",
+            "remote_changed_timestamp": "Thu, 27 Oct 2022 07:24:32 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C44385BF",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163488,
+            "md5sum": "7da8d8e06e7315c6c877ae5e542407b6",
+            "path": "org/lwjgl/lwjgl-freetype-natives-linux/3.3.3/lwjgl-freetype-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C4FB9761",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163386,
+            "md5sum": "4506c5f102d10aab0dae80214579352c",
+            "path": "org/lwjgl/lwjgl-freetype/3.3.3/lwjgl-freetype-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:52 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C52734E1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163324,
+            "md5sum": "9b31da2f80cbbdc6d76b72c8ac2cf943",
+            "path": "org/lwjgl/lwjgl-glfw-natives-linux/3.3.3/lwjgl-glfw-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:52 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C5BF8E23",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163322,
+            "md5sum": "41c1287c1219fd0b67e8d51879f4c812",
+            "path": "org/lwjgl/lwjgl-glfw/3.3.3/lwjgl-glfw-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C6B5B12A",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163378,
+            "md5sum": "a3867865fad43f2ccb6b20dea405b3c8",
+            "path": "org/lwjgl/lwjgl-jemalloc-natives-linux/3.3.3/lwjgl-jemalloc-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:55 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C69FBB55",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163294,
+            "md5sum": "a8ffc7d8a0d54981f1d7b5c2a40acf01",
+            "path": "org/lwjgl/lwjgl-jemalloc/3.3.3/lwjgl-jemalloc-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:54 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C3F808CE",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163462,
+            "md5sum": "be04104b73f6154ceb5fdfa651e07e84",
+            "path": "org/lwjgl/lwjgl-natives-linux/3.3.3/lwjgl-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C329B354",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163537,
+            "md5sum": "82bec56d8f88b000b29550c5946bada4",
+            "path": "org/lwjgl/lwjgl-openal-natives-linux/3.3.3/lwjgl-openal-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:49 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C30519A1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163547,
+            "md5sum": "3ae8606b16891af57eb08ed5a6f78ed8",
+            "path": "org/lwjgl/lwjgl-openal/3.3.3/lwjgl-openal-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:48 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C68A13A2",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163554,
+            "md5sum": "de05e5c258591d07d294a9c16096a383",
+            "path": "org/lwjgl/lwjgl-opengl-natives-linux/3.3.3/lwjgl-opengl-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:54 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C5FAB9C7",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163633,
+            "md5sum": "d5a85fe9c675ff040197e2e2dd694fc1",
+            "path": "org/lwjgl/lwjgl-opengl/3.3.3/lwjgl-opengl-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:53 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C7BFCE76",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163653,
+            "md5sum": "23a604402c5e9527ecce65e66086308a",
+            "path": "org/lwjgl/lwjgl-stb-natives-linux/3.3.3/lwjgl-stb-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C74FDEE5",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163663,
+            "md5sum": "11b824be2cd8532eb6ef063ada6a75bd",
+            "path": "org/lwjgl/lwjgl-stb/3.3.3/lwjgl-stb-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:56 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C822EEA1",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163667,
+            "md5sum": "36797f4097de3e127cefc1ed5aa09f02",
+            "path": "org/lwjgl/lwjgl-tinyfd-natives-linux/3.3.3/lwjgl-tinyfd-natives-linux-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C82D9B79",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163669,
+            "md5sum": "c687eaba9debbc609df72ab45f4e1164",
+            "path": "org/lwjgl/lwjgl-tinyfd/3.3.3/lwjgl-tinyfd-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:57 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC4CD0C40748DB",
+            "eternal": true,
+            "last_changed_timestamp": 1796150163735,
+            "md5sum": "d89fce0be944d8cffd1f82c6546509bf",
+            "path": "org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar",
+            "remote_changed_timestamp": "Mon, 25 Mar 2024 13:37:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC1CC20CCAC2F0",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167378,
+            "md5sum": "936a927700aa8fc3b75d21d7571171f6",
+            "path": "org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar",
+            "remote_changed_timestamp": "Wed, 24 Jan 2024 09:51:34 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a1857dc-8944\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167329,
+            "md5sum": "6dd9011ec87f65e4b2e14e938c4118e4",
+            "path": "org/ow2/asm/asm-analysis/9.10.1/asm-analysis-9.10.1.jar",
+            "remote_changed_timestamp": "Thu, 28 May 2026 14:57:32 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a1857e4-12458\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167431,
+            "md5sum": "8eee0b1bdd046baf472eb83dd5e6bb44",
+            "path": "org/ow2/asm/asm-commons/9.10.1/asm-commons-9.10.1.jar",
+            "remote_changed_timestamp": "Thu, 28 May 2026 14:57:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a1857de-caf6\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167437,
+            "md5sum": "62541e1dc62331408ef31317555bf4fa",
+            "path": "org/ow2/asm/asm-tree/9.10.1/asm-tree-9.10.1.jar",
+            "remote_changed_timestamp": "Thu, 28 May 2026 14:57:34 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a1857ee-1758c\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167500,
+            "md5sum": "d0892ecb209867805e7d2418e5dc6c42",
+            "path": "org/ow2/asm/asm-util/9.10.1/asm-util-9.10.1.jar",
+            "remote_changed_timestamp": "Thu, 28 May 2026 14:57:50 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "\"6a1857d6-1ecc7\"",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167237,
+            "md5sum": "9cb72080438acf27f2607002e1444a7b",
+            "path": "org/ow2/asm/asm/9.10.1/asm-9.10.1.jar",
+            "remote_changed_timestamp": "Thu, 28 May 2026 14:57:26 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "unverified:0545505bf3582359ec2bcafb14435a0621bca583",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167513,
+            "md5sum": "3d0c0e42557f1765d24e26dfab84c76f",
+            "path": "org/quiltmc/quilt-config/1.3.3/quilt-config-1.3.3.jar",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 04:02:17 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "unverified:c7705a5fca3d4e85a8c8a1fc0c6c5758c0a0325c",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167321,
+            "md5sum": "47783c9a809c7dc7e69919e820f24688",
+            "path": "org/quiltmc/quilt-json5/1.0.4+final/quilt-json5-1.0.4+final.jar",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 01:42:40 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "unverified:6d9a96b5d366ea2d7c008a182c5148080dadfacb",
+            "eternal": true,
+            "last_changed_timestamp": 1796150168020,
+            "md5sum": "aaeb1f488387779f7d7ab1a8559a0c06",
+            "path": "org/quiltmc/quilt-loader/0.30.2/quilt-loader-0.30.2.jar",
+            "remote_changed_timestamp": "Mon, 30 Nov 2026 19:39:21 GMT"
+        },
+        {
+            "base": "libraries",
+            "etag": "0x8DC32C41BCB2571",
+            "eternal": true,
+            "last_changed_timestamp": 1796150167089,
+            "md5sum": "45630e54b0f0ac2b3c80462515ad8fda",
+            "path": "org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar",
+            "remote_changed_timestamp": "Wed, 21 Feb 2024 10:01:44 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 46,
+            "etag": "W/\"6b0efef9-997\"",
+            "last_changed_timestamp": 1796150162894,
+            "last_refresh": 1796150162,
+            "max_age": 600,
+            "md5sum": "91df449d7bb2d01aa1ca27a7b08c9895",
+            "path": "index.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 0,
+            "etag": "W/\"6b0efef9-61e\"",
+            "last_changed_timestamp": 1796150163198,
+            "last_refresh": 1796150163,
+            "max_age": 600,
+            "md5sum": "ea18713cce6de48de4854f11a29b654f",
+            "path": "org.quiltmc.quilt-loader/0.30.2.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "meta",
+            "current_age": 0,
+            "etag": "W/\"6b0efef9-1e787\"",
+            "last_changed_timestamp": 1796150163045,
+            "last_refresh": 1796150163,
+            "max_age": 600,
+            "md5sum": "7fcd4b46cde814900cceaba0342c0a62",
+            "path": "org.quiltmc.quilt-loader/index.json",
+            "remote_changed_timestamp": "Tue, 01 Dec 2026 17:08:09 GMT"
+        },
+        {
+            "base": "translations",
+            "current_age": 311,
+            "etag": "W/\"6b0d9ea3-59ca\"",
+            "last_changed_timestamp": 1796150162526,
+            "last_refresh": 1796150162,
+            "max_age": 600,
+            "md5sum": "447b4dc1f2ea7c2c492dc9abceae245e",
+            "path": "index_v2.json",
+            "remote_changed_timestamp": "Mon, 30 Nov 2026 16:04:51 GMT"
+        }
+    ],
+    "version": "1"
+}
