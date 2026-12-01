@@ -31,7 +31,7 @@ Tauri is not assumed (user instruction). See `ARCHITECTURE.md` §4. Iced exclude
 accessibility; Tauri excluded on webview footprint and WebKitGTK risk on Linux. The UI
 is the last layer, so this decision does not block Phase 3.
 
-## D-005 · 2026-12-01 · Proposed (Needs owner) — In-JVM launch helper stays Java
+## D-005 · 2026-12-01 · Accepted (owner, 2026-12-01) — In-JVM launch helper stays Java
 
 Prism starts `java … org.prismlauncher.EntryPoint` and sends a launch script on stdin;
 the helper (≈2.9k lines of Java, GPL-3.0, `libraries/launcher`) handles standard
@@ -40,14 +40,14 @@ launch, the legacy applet frame (pre-1.6), online fixes and skin fix. Code runni
 1. Vendor Prism's helper sources (GPL-3.0) and build them with `javac` → exact parity,
    lets oracle tests compare argv/stdin byte-for-byte.
 2. Write our own helper speaking the same protocol.
-Proposal: **option 1** for now (parity first), behind a clearly separated `java/`
+Decision: **option 1** (parity first), behind a clearly separated `java/`
 directory; revisit only if licensing (D-006) changes.
 
-## D-006 · 2026-12-01 · Proposed (Needs owner) — Project license GPL-3.0-only
+## D-006 · 2026-12-01 · Accepted (owner, 2026-12-01) — Project license GPL-3.0-only
 
 We port Prism's logic closely, reuse its test data and (D-005) its Java helper. Prism
 is GPL-3.0; a faithful rewrite is very likely a derivative work. GPL-3.0 also keeps
-Slint's GPL option available. Requires owner confirmation.
+Slint's GPL option available.
 
 ## D-007 · 2026-12-01 · Accepted — Never reuse Prism's API credentials
 
@@ -91,3 +91,21 @@ The build host has no OpenSSL headers and rustls simplifies cross-platform build
 The application must not present itself as "Prism Launcher" (trademark/impersonation).
 Working crate prefix: `rl-` ("rust launcher"). Final name and app ID needed before
 packaging, URL-scheme registration and data-dir naming.
+Candidates proposed 2026-12-01 (optics theme, nod to Prism without reusing it; no
+Minecraft-launcher repo on GitHub nor crate on crates.io with these names at the
+time of checking — trademark search still required): **Caustic**, **Parallax**,
+**Dichroic**, **Facet**. Rejected because already used by Minecraft launchers:
+Refract, Ferrite, Kiln, Spectra, Lumen.
+
+## D-013 · 2026-12-01 · Accepted — Oracle runs in a container with mocked Microsoft auth
+
+Prism refuses to launch in Normal mode without an MSA account that is *Online*, and
+in Offline mode it downloads nothing. To observe its full pipeline (meta, library and
+asset downloads, `ClaimAccount`, real token substitution) the oracle runs Prism
+12.0.0 in Docker (`tests/parity/oracle.Dockerfile`) with `--add-host` routing only
+`login.microsoftonline.com`, `login.live.com`, `user.auth.xboxlive.com`,
+`xsts.auth.xboxlive.com` and `api.minecraftservices.com` to `tools/mock-mcauth`,
+whose throwaway CA is installed in the container trust store. Every other host is
+real. The mock account carries Prism's MSA client ID string because Prism compares
+it locally before a silent refresh; no request ever reaches Microsoft (D-007 holds).
+The same mock serves our own auth contract tests.
