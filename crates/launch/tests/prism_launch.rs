@@ -13,9 +13,13 @@ use rl_meta::{instance_profile, LaunchProfile, RuntimeContext};
 
 const DATA: &str = "/work/data";
 
-/// Maps the container's /work/data onto a fixture directory.
+/// Maps the container's /work/data onto a fixture directory; directory existence
+/// inside the instance comes from the captured instance tree, host files outside
+/// the data dir from `scenario.json`.
 struct ScenarioFs {
     scenario: PathBuf,
+    tree: BTreeSet<String>,
+    host_files: BTreeSet<String>,
 }
 
 impl ScenarioFs {
@@ -26,11 +30,11 @@ impl ScenarioFs {
 
 impl HostFs for ScenarioFs {
     fn exists(&self, p: &Path) -> bool {
-        // The game dir Prism created is `minecraft/` (not `.minecraft/`).
-        if p.ends_with("instances/inst/minecraft") {
-            return true;
+        if let Ok(rel) = p.strip_prefix(DATA) {
+            let rel = rel.display().to_string();
+            return self.tree.contains(&format!("{rel}/")) || self.tree.iter().any(|l| l.starts_with(&format!("{rel} "))) || self.map(p).is_some_and(|m| m.exists());
         }
-        self.map(p).is_some_and(|m| m.exists())
+        self.host_files.contains(&p.display().to_string())
     }
     fn read(&self, p: &Path) -> Option<Vec<u8>> {
         std::fs::read(self.map(p)?).ok()
@@ -86,20 +90,36 @@ fn launches_match_prism() {
             data_root: PathBuf::from(DATA),
             has_lwjgl2,
         };
-        let fs = ScenarioFs { scenario: scenario.clone() };
+        let meta: serde_json::Value = serde_json::from_slice(&std::fs::read(scenario.join("scenario.json")).unwrap()).unwrap();
+        let strs = |v: &serde_json::Value| -> Vec<String> { v.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_owned()).collect() };
+        let tree: BTreeSet<String> = std::fs::read_to_string(scenario.join("instance-tree.txt")).unwrap().lines().map(str::to_owned).collect();
+        let fs = ScenarioFs { scenario: scenario.clone(), tree, host_files: strs(&meta["host_files"]).into_iter().collect() };
+        let screen = meta["screen_available_size"].as_array().unwrap();
         let host = HostFacts {
             platform: Platform::Linux,
             xrandr_available: false,
+            // No native GLFW/OpenAL/SDL were detected in the container (dlopen failed).
             detected_openal: String::new(),
             detected_glfw: String::new(),
             detected_sdl: String::new(),
-            screen_available_size: None,
+            screen_available_size: Some((screen[0].as_i64().unwrap(), screen[1].as_i64().unwrap())),
             fs: &fs,
         };
         let branding = Branding { name: "PrismLauncher".into(), display_name: "Prism Launcher".into(), version: "12.0.0".into() };
         let c = LaunchContext { instance: &instance, settings: &settings, profile: &built.profile, runtime: &ctx, host: &host, branding: &branding };
 
-        let session = AuthSession::for_account("msa", "mock-minecraft-access-token", "c0ffee00c0ffee00c0ffee00c0ffee00", "MockPlayer", LaunchMode::Normal);
+        // Session as LaunchController builds it for this scenario's CLI arguments.
+        let args = strs(&meta["prism_args"]);
+        let arg = |flag: &str| args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone());
+        let session = match (arg("--profile").as_deref(), arg("--offline")) {
+            (Some("Steve"), _) => AuthSession::for_account("offline", "0", "5627dd98e6be3c21b8a8e92344183641", "Steve", LaunchMode::Normal),
+            (_, Some(offline_name)) => {
+                let mut s = AuthSession::for_account("msa", "mock-minecraft-access-token", "c0ffee00c0ffee00c0ffee00c0ffee00", "MockPlayer", LaunchMode::Offline);
+                s.make_offline(&offline_name);
+                s
+            }
+            _ => AuthSession::for_account("msa", "mock-minecraft-access-token", "c0ffee00c0ffee00c0ffee00c0ffee00", "MockPlayer", LaunchMode::Normal),
+        };
         // createLaunchTask: JoinServerOnLaunch -> address, else world.
         let target = settings.join_server_on_launch.then(|| {
             if !settings.join_server_on_launch_address.is_empty() {

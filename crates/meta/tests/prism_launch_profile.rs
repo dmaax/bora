@@ -83,7 +83,9 @@ fn launch_profiles_match_prism() {
 
         // Component JVM args (+jvmArgs) must appear, in order, in Prism's argv.
         let mut pos = 0;
-        for a in &p.addn_jvm_arguments {
+        // Arguments with ${tokens} are substituted by rl-launch (checked exactly in
+        // crates/launch/tests/prism_launch.rs); here only literal ones are located.
+        for a in p.addn_jvm_arguments.iter().filter(|a| !a.contains("${")) {
             match cap.argv[pos..cp_idx].iter().position(|x| x == a) {
                 Some(i) => pos += i + 1,
                 None => failures.push(format!("{name}: +jvmArg {a} missing or out of order")),
