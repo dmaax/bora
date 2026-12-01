@@ -1,0 +1,15 @@
+[package]
+name = "rl-instance"
+description = "Prism/MultiMC instance data: mmc-pack.json components, groups, discovery"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-qtjson.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
