@@ -91,7 +91,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | P |
 | VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | IT |
 | VER-13 | Legacy FML libs (≤1.5.2) from `files.prismlauncher.org/fmllibs/` | `minecraft/update/LegacyFMLLibrariesTask.cpp` | C! | e2e | IT |
-| VER-14 | Jar modding (`ModMinecraftJar`): build `minecraft.jar` from jar mods | `minecraft/launch/ModMinecraftJar.cpp` | C! | oracle (jar listing) | P |
+| VER-14 | Jar modding (`ModMinecraftJar`): build `minecraft.jar` from jar mods | `minecraft/launch/ModMinecraftJar.cpp` | C! | oracle (jar listing) | IT |
 | VER-15 | Native extraction to `natives/` with exclude rules; LWJGL `${arch}` handling | `minecraft/launch/ExtractNatives.cpp` | C! | oracle | IU |
 
 ## 4. Mod loaders
@@ -218,11 +218,11 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 |---|---|---|---|---|
 | LAUNCH-01 | Print header, create game folders (`server-resource-packs`, MCL-3732) | `CreateGameFolders.cpp` | oracle (console log) | IU |
 | LAUNCH-02 | Join-on-launch (server address / world), `MinecraftTarget::parse`, SRV lookup when port 25565 | `LookupServerAddress.cpp`, `MinecraftTarget.cpp` | oracle | P |
-| LAUNCH-03 | Pre-load / pre-launch / post-exit commands with variable substitution (`$INST_NAME`, `$INST_ID`, `$INST_DIR`, `$INST_MC_DIR`, `$INST_JAVA`, `$INST_JAVA_ARGS`) | `launch/steps/LaunchCommand.cpp` | oracle (env + argv) | IU |
+| LAUNCH-03 | Pre-load / pre-launch / post-exit commands with variable substitution (`$INST_NAME`, `$INST_ID`, `$INST_DIR`, `$INST_MC_DIR`, `$INST_JAVA`, `$INST_JAVA_ARGS`) | `launch/steps/LaunchCommand.cpp` | oracle (env dumps) + unit | IT |
 | LAUNCH-04 | Load & check meta (online/offline mode) | `MinecraftLoadAndCheck.cpp` | oracle | NI |
 | LAUNCH-05 | AutoInstallJava, CheckJava, VerifyJavaInstall | see JAVA-* | oracle | P |
 | LAUNCH-06 | ClaimAccount, update tasks (folders, libraries, legacy FML, assets) / EnsureOfflineLibraries | `minecraft/update/*` | oracle | IU |
-| LAUNCH-07 | ModMinecraftJar, ScanModFolders, EnsureAvailableMemory, PrintInstanceInfo | `minecraft/launch/*` | oracle (log text) | NI |
+| LAUNCH-07 | ModMinecraftJar (IT, see VER-14), ScanModFolders, EnsureAvailableMemory, PrintInstanceInfo | `minecraft/launch/*` | oracle (log text) | P |
 | LAUNCH-08 | ExtractNatives, ReconstructAssets | `minecraft/launch/*` | oracle (tree) | IU |
 | LAUNCH-09 | JVM args: `-Duser.language=en`, custom args first, macOS dock/`-XstartOnFirstThread`, Windows heapdump hack, `-DLWJGL_DISABLE_XRANDR`, `-Xms/-Xmx` (swapped if min>max), `-XX:PermSize` when the Java version requires PermGen (12.0.0 only; removed on Prism main), `--add-opens` for online fixes, native lib overrides (`-Dorg.lwjgl.*.libname`), `-Djava.library.path`, classpath (+NewLaunch jars), entry point `org.prismlauncher.EntryPoint` | `MinecraftInstance::javaArguments`, `LauncherPartLaunch.cpp` | **oracle (exact argv)** | IT |
 | LAUNCH-10 | Launch script on stdin (`mainClass`, `appletClass`, `serverAddress`, `worldName`, `param …`, `windowTitle`, `windowParams`, `launcherBrand`, `instanceName`, `userName`, `sessionId`, `traits`, `onlineFixes`, `launcher standard|legacy`) | `MinecraftInstance::createLaunchScript` | **oracle (exact stdin)** | IT |

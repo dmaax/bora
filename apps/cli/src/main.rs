@@ -20,7 +20,7 @@ use rl_gamefiles::meta_files::{MetaFiles, NetMode, DEFAULT_META_URL};
 use rl_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
 use rl_gamefiles::run::Updater;
 use rl_instance::pack::PackProfileFile;
-use rl_launch::env::{create_launch_environment, PerformanceHost};
+use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
 use rl_launch::runtime::{self, GameOutput};
 use rl_launch::session::offline_uuid;
 use rl_launch::{AuthSession, Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
@@ -210,6 +210,38 @@ async fn launch(args: Args) -> Result<i32> {
     let pack_path = inst_root.join("mmc-pack.json");
     let original = std::fs::read(&pack_path).context("reading mmc-pack.json")?;
     let mut pack = PackProfileFile::parse(&original)?;
+
+    // Everything the launch commands need. Prism captures their environment in
+    // `LaunchCommand`'s constructor — i.e. while `createLaunchTask` assembles
+    // the steps, before components are resolved and before CheckJava runs —
+    // so all three commands (pre-load, pre-launch, post-exit) see the same
+    // early environment, built from the stored settings only. (The component
+    // list itself is already loaded, like Prism's instance constructor does.)
+    let instance = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
+    let early_settings = LaunchSettings::from_settings(&inst, &global)?;
+    let early_runtime = RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: RuntimeContext::current_system().into() };
+    let early_profile = rl_meta::LaunchProfile::default();
+    let fs = RealFs;
+    let host = HostFacts {
+        platform: Platform::current(),
+        xrandr_available: find_executable("xrandr").is_some(),
+        detected_openal: String::new(),
+        detected_glfw: String::new(),
+        detected_sdl: String::new(),
+        screen_available_size: None,
+        fs: &fs,
+    };
+    let branding = Branding { name: NAME.into(), display_name: DISPLAY_NAME.into(), version: VERSION.into() };
+    let early_ctx = LaunchContext { instance: &instance, settings: &early_settings, profile: &early_profile, runtime: &early_runtime, host: &host, branding: &branding };
+    let raw: BTreeMap<String, String> = std::env::vars().collect();
+    let command_env = create_environment(&early_ctx, &raw);
+
+    // Pre-Load command (LaunchCommand "Pre-Load", before the metadata is loaded)
+    if !early_settings.pre_load_command.is_empty() {
+        for l in runtime::run_launch_command("Pre-Load", &early_settings.pre_load_command, &command_env, &game_root).await.map_err(|e| anyhow!(e))? {
+            log(l);
+        }
+    }
     let patches = inst_root.join("patches");
     let fetch = |uid: String, ver: String| {
         let meta = &meta;
@@ -284,6 +316,13 @@ async fn launch(args: Args) -> Result<i32> {
     {
         bail!("This instance is not compatible with Java version {}. Compatible majors: {:?}", stored!("JavaVersion"), profile.compatible_java_majors);
     }
+
+    // Pre-Launch command (LaunchCommand "Pre-Launch", after the Java checks)
+    if !early_settings.pre_launch_command.is_empty() {
+        for l in runtime::run_launch_command("Pre-Launch", &early_settings.pre_launch_command, &command_env, &game_root).await.map_err(|e| anyhow!(e))? {
+            log(l);
+        }
+    }
     if mode == NetMode::Online {
         let updater = Updater { job: job.clone(), cache: cache.clone(), cancel: CancellationToken::new() };
         log("Downloading required library files...");
@@ -300,12 +339,8 @@ async fn launch(args: Args) -> Result<i32> {
         }
         cache.lock().await.save()?;
     }
-    if !profile.jar_mods.is_empty() {
-        bail!("jar mods are not supported yet (ModMinecraftJar)");
-    }
 
     // Natives + assets
-    let instance = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: built.components.iter().any(|c| c.uid == "org.lwjgl") };
     let (_, natives) = profile.library_files(&ctx, &data, &instance.local_library_path(), &game_root.join("bin"), true);
     let java_major = rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major;
     runtime::extract_natives(&natives, &instance.native_path(), java_major >= 8).map_err(|e| anyhow!(e))?;
@@ -313,19 +348,19 @@ async fn launch(args: Args) -> Result<i32> {
         log("Failed to reconstruct Minecraft assets.");
     }
 
+    // ModMinecraftJar: build the jar-modded minecraft.jar. Placed with Prism's
+    // step (after the update tasks); the classpath above already points at
+    // <game>/bin/minecraft.jar when the profile has jar mods.
+    let mut bin_jar_built = false;
+    if !profile.jar_mods.is_empty() {
+        let jarmods = profile.jar_mod_files(&ctx, &data, &inst_root.join("jarmods"));
+        let source = profile.main_jar_file(&ctx, &data, &instance.local_library_path()).ok_or_else(|| anyhow!("no main jar to mod"))?;
+        rl_launch::jarmods::mod_minecraft_jar(&source, &game_root.join("bin"), &jarmods).map_err(|e| anyhow!("{e}"))?;
+        bin_jar_built = true;
+    }
+
     // Command line
     let settings = LaunchSettings::from_settings(&inst, &global)?;
-    let fs = RealFs;
-    let host = HostFacts {
-        platform: Platform::current(),
-        xrandr_available: find_executable("xrandr").is_some(),
-        detected_openal: String::new(),
-        detected_glfw: String::new(),
-        detected_sdl: String::new(),
-        screen_available_size: None,
-        fs: &fs,
-    };
-    let branding = Branding { name: NAME.into(), display_name: DISPLAY_NAME.into(), version: VERSION.into() };
     let c = LaunchContext { instance: &instance, settings: &settings, profile, runtime: &ctx, host: &host, branding: &branding };
     let uuid = offline_uuid(&args.offline_name);
     let session = AuthSession::for_account("offline", "0", &uuid, &args.offline_name, LaunchMode::Normal);
@@ -336,7 +371,6 @@ async fn launch(args: Args) -> Result<i32> {
             MinecraftTarget::parse(&settings.join_world_on_launch, true)
         }
     });
-    let raw: BTreeMap<String, String> = std::env::vars().collect();
     let game_env = create_launch_environment(&c, &raw, &PerformanceHost::default());
     let jars = helper_jars(args.jars.as_deref())?;
     let mut argv = rl_launch::process_invocation(&c, &jars, &game_env);
@@ -352,7 +386,16 @@ async fn launch(args: Args) -> Result<i32> {
         inst.set("lastLaunchTime", now_ms(), &mut global)?;
     }
     let started = std::time::Instant::now();
-    let (mut process, mut output) = runtime::spawn_game(&argv, &game_env, &game_root, &script).await.map_err(|e| anyhow!(e))?;
+    let (mut process, mut output) = match runtime::spawn_game(&argv, &game_env, &game_root, &script).await {
+        Ok(x) => x,
+        Err(e) => {
+            // finalizeSteps also runs when a step fails.
+            if bin_jar_built {
+                rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+            }
+            return Err(anyhow!("{e}"));
+        }
+    };
     log(format!("Minecraft process ID: {}", process.pid.unwrap_or_default()));
     let printer = tokio::spawn(async move {
         while let Some(line) = output.recv().await {
@@ -371,13 +414,29 @@ async fn launch(args: Args) -> Result<i32> {
         }
     };
     let _ = printer.await;
-    runtime::remove_natives(&instance.native_path());
-    // setMinecraftRunning(false): play-time bookkeeping, same gate.
+    // setMinecraftRunning(false): play-time bookkeeping at process exit, same
+    // gate as above.
     if record_game_time {
         let played = started.elapsed().as_secs() as i64;
         let total = inst.get("totalTimePlayed", &global)?.to_int();
         inst.set("totalTimePlayed", total + played, &mut global)?;
         inst.set("lastTimePlayed", played, &mut global)?;
+    }
+    // Post-Launch command (LaunchCommand "Post-Launch", after the game exited).
+    let mut command_error = None;
+    if !early_settings.post_exit_command.is_empty() {
+        match runtime::run_launch_command("Post-Launch", &early_settings.post_exit_command, &command_env, &game_root).await {
+            Ok(lines) => lines.iter().for_each(log),
+            Err(e) => command_error = Some(e),
+        }
+    }
+    // finalizeSteps: ExtractNatives::finalize, then ModMinecraftJar::finalize.
+    runtime::remove_natives(&instance.native_path());
+    if bin_jar_built {
+        rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+    }
+    if let Some(e) = command_error {
+        bail!("{e}");
     }
     let code = status.code().unwrap_or(1);
     log(format!("Process exited with code {code}."));

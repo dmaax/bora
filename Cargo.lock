@@ -1104,6 +1104,7 @@ name = "rl-fakejava"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -1134,6 +1135,7 @@ dependencies = [
 name = "rl-launch"
 version = "0.1.0"
 dependencies = [
+ "crc32fast",
  "hex",
  "md-5",
  "regex",

@@ -35,16 +35,24 @@ fn main() {
         }
     }
 
+    // The jar-modded minecraft.jar (ModMinecraftJar) only exists while the
+    // "game" runs — Prism deletes it again at launch finalization. Record its
+    // entries so the built jar can be compared against the oracle's.
+    let main_jar = if is_checker { None } else { main_jar_record(&argv) };
+
     if let Ok(out) = std::env::var("FAKEJAVA_OUT") {
         let env: serde_json::Map<String, serde_json::Value> =
             std::env::vars().map(|(k, v)| (k, serde_json::Value::String(v))).collect();
-        let record = serde_json::json!({
+        let mut record = serde_json::json!({
             "checker": is_checker,
             "argv": argv,
             "env": env,
             "cwd": std::env::current_dir().map(|p| p.display().to_string()).unwrap_or_default(),
             "stdin": stdin_text,
         });
+        if let Some(entries) = &main_jar {
+            record["main_jar"] = serde_json::json!(entries);
+        }
         if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(out) {
             let _ = writeln!(f, "{record}");
         }
@@ -53,5 +61,36 @@ fn main() {
     if !is_checker {
         let code: i32 = env_or("FAKEJAVA_EXIT_CODE", "0").parse().unwrap_or(0);
         std::process::exit(code);
+    }
+}
+
+/// `(name, size, crc32)` for every entry, in central-directory order.
+fn zip_entries(path: &str) -> Option<Vec<(String, u64, u32)>> {
+    use std::io::Read;
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+    let mut out = Vec::with_capacity(zip.len());
+    for i in 0..zip.len() {
+        let mut e = zip.by_index(i).ok()?;
+        let mut data = Vec::new();
+        e.read_to_end(&mut data).ok()?;
+        out.push((e.name().to_owned(), e.size(), e.crc32()));
+    }
+    Some(out)
+}
+
+fn main_jar_record(argv: &[String]) -> Option<Vec<(String, u64, u32)>> {
+    // The classpath arrives as a single argument; split it like the JVM would.
+    let path = argv
+        .iter()
+        .flat_map(|a| a.split(':'))
+        .find(|a| a.contains("bin/minecraft.jar"))?;
+    match zip_entries(path) {
+        Some(x) => Some(x),
+        None => {
+            // Debug aid: keep the jar Prism built for offline inspection.
+            let _ = std::fs::copy(path, "/work/main-jar-copy.bin");
+            eprintln!("fakejava: could not read {path}");
+            None
+        }
     }
 }

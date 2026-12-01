@@ -35,6 +35,7 @@ def main(out: Path, dest: Path, scenario: Path):
             "cwd": r["cwd"],
             "stdin": r["stdin"],
             "env": env_delta(r["env"], baseline),
+            "main_jar": r.get("main_jar"),
         } for r in launches],
         "prism_exit": (out / "prism.exit").read_text().strip(),
     }

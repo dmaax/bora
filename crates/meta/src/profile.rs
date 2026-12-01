@@ -156,6 +156,31 @@ impl LaunchProfile {
         self.minecraft_assets.clone().unwrap_or_else(|| AssetIndex { id: "legacy".into(), ..Default::default() })
     }
 
+    /// `MinecraftInstance::getJarMods()` — the files the jar-mod libraries resolve
+    /// to, with the instance `jarmods/` dir as the local-override path.
+    pub fn jar_mod_files(&self, ctx: &RuntimeContext, data_root: &Path, jarmods_dir: &Path) -> Vec<PathBuf> {
+        self.jar_mods
+            .iter()
+            .flat_map(|l| {
+                let mut f = ApplicableFiles::default();
+                l.applicable_files(ctx, data_root, Some(jarmods_dir), &mut f);
+                f.jar
+            })
+            .collect()
+    }
+
+    /// The unmodded main jar (`profile->getMainJar()`'s first applicable file).
+    pub fn main_jar_file(&self, ctx: &RuntimeContext, data_root: &Path, local_library_path: &Path) -> Option<PathBuf> {
+        self.main_jar
+            .as_ref()
+            .and_then(|m| {
+                let mut f = ApplicableFiles::default();
+                m.applicable_files(ctx, data_root, Some(local_library_path), &mut f);
+                f.jar.first().cloned()
+            })
+            .filter(|p| !p.as_os_str().is_empty())
+    }
+
     pub fn has_trait(&self, t: &str) -> bool {
         self.traits.contains(t)
     }

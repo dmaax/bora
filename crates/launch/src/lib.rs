@@ -11,6 +11,7 @@
 
 pub mod cmdline;
 pub mod env;
+pub mod jarmods;
 pub mod java_version;
 pub mod runtime;
 pub mod session;

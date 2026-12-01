@@ -7,11 +7,11 @@
                 "ownsMinecraft": true
             },
             "msa": {
-                "exp": 1796236584,
+                "exp": 1796242573,
                 "extra": {
                     "ext_expires_in": 86400
                 },
-                "iat": 1796150184,
+                "iat": 1796156173,
                 "refresh_token": "mock-msa-refresh-token",
                 "token": "mock-msa-access-token"
             },
@@ -30,24 +30,24 @@
             },
             "type": "MSA",
             "utoken": {
-                "exp": 1796236584,
+                "exp": 1796242573,
                 "extra": {
                     "uhs": "mockuhs"
                 },
-                "iat": 1796150184,
+                "iat": 1796156173,
                 "token": "mock-xbl-user-token"
             },
             "xrp-mc": {
-                "exp": 1796236584,
+                "exp": 1796242573,
                 "extra": {
                     "uhs": "mockuhs"
                 },
-                "iat": 1796150184,
+                "iat": 1796156173,
                 "token": "mock-xsts-token"
             },
             "ygg": {
-                "exp": 1796236585,
-                "iat": 1796150185,
+                "exp": 1796242573,
+                "iat": 1796156173,
                 "token": "mock-minecraft-access-token"
             }
         }

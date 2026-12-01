@@ -19,7 +19,9 @@ tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt",
 
 [dev-dependencies]
 rl-instance.workspace = true
+serde_json.workspace = true
 tempfile.workspace = true
+crc32fast = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "time"] }
 
 [lints]

@@ -182,8 +182,7 @@ pub struct GameProcess {
 
 /// `LauncherPartLaunch`: spawn `argv` with exactly `env`, write the launch script,
 /// then `launch\n` (`proceed()`), and stream stdout/stderr lines.
-pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &Path, script: &str) -> Result<(GameProcess, mpsc::UnboundedReceiver<GameOutput>), String> {
-    let (program, args) = argv.split_first().ok_or("empty command")?;
+pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &Path, script: &str) -> Result<(GameProcess, mpsc::UnboundedReceiver<GameOutput>), String> {    let (program, args) = argv.split_first().ok_or("empty command")?;
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("Could not launch Minecraft: {e}"))?;
@@ -213,6 +212,55 @@ pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &P
         s.flush().await.map_err(|e| e.to_string())?;
     }
     Ok((GameProcess { child, pid, stdin }, rx))
+}
+
+/// Port of `launch/steps/LaunchCommand.cpp` — the pre-load, pre-launch and
+/// post-exit commands. `env` is `createEnvironment`'s map, captured when the
+/// launch task was assembled (before components and Java are resolved);
+/// `cwd` is the game root.
+///
+/// Returns the process's output lines (Prism logs them through
+/// `LoggedProcess`); a non-zero exit (or a failure to start) aborts the launch
+/// with Prism's message.
+pub async fn run_launch_command(
+    phase: &str,
+    command: &str,
+    env: &BTreeMap<String, String>,
+    cwd: &Path,
+) -> Result<Vec<String>, String> {
+    // `LaunchCommand::executeTask`: substituteVariables, then program + args.
+    let args = crate::cmdline::process(command, env);
+    let (program, rest) = args.split_first().ok_or_else(|| format!("{phase} command is empty, skipping."))?;
+    let mut lines = vec![format!("Running {phase} command: {}", args.join(" "))];
+    let mut cmd = tokio::process::Command::new(program);
+    cmd.args(rest).env_clear().envs(env).current_dir(cwd);
+    let output = match cmd.output().await {
+        Ok(o) => o,
+        // LoggedProcess::on_error → LaunchCommand::onState(FailedToStart), where
+        // QProcess::exitCode() is still 0.
+        Err(e) => {
+            lines.push(format!("The process failed to start: {e}"));
+            return Err(format!("{phase} command failed with code 0.\n\n"));
+        }
+    };
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    lines.extend(stdout.lines().map(str::to_owned));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    lines.extend(stderr.lines().map(str::to_owned));
+    let code = output
+        .status
+        .code()
+        .or_else(|| {
+            use std::os::unix::process::ExitStatusExt;
+            output.status.signal()
+        })
+        .unwrap_or(0);
+    if code == 0 {
+        lines.push(format!("{phase} command ran successfully.\n"));
+        Ok(lines)
+    } else {
+        Err(format!("{phase} command failed with code {code}.\n\n"))
+    }
 }
 
 #[cfg(test)]
@@ -299,5 +347,29 @@ mod tests {
         assert!(lines.contains(&GameOutput::Stdout("got:mainClass A".into())));
         assert!(lines.contains(&GameOutput::Stdout("got:launch".into())));
         assert!(lines.contains(&GameOutput::Stderr("env:y".into())));
+    }
+
+    #[tokio::test]
+    async fn launch_command_captures_output_and_uses_env_and_cwd() {
+        let dir = tempfile::tempdir().unwrap();
+        let env = BTreeMap::from([
+            ("INST_DIR".to_string(), dir.path().display().to_string()),
+            ("PATH".to_string(), std::env::var("PATH").unwrap_or_default()),
+        ]);
+        // Variable substitution, environment passing and working directory.
+        let lines = run_launch_command("Pre-Launch", "sh -c 'echo in:${INST_DIR}; pwd'", &env, dir.path()).await.unwrap();
+        assert!(lines[0].starts_with("Running Pre-Launch command: sh -c "));
+        assert!(lines.contains(&format!("in:{}", dir.path().display())));
+        assert!(lines.contains(&dir.path().display().to_string()));
+        assert!(lines.last().unwrap().starts_with("Pre-Launch command ran successfully."));
+
+        // A failing command aborts the launch with Prism's message.
+        let err = run_launch_command("Pre-Launch", "false", &env, dir.path()).await.unwrap_err();
+        assert_eq!(err, "Pre-Launch command failed with code 1.\n\n");
+
+        // So does one that cannot start (LoggedProcess::FailedToStart; exit
+        // code is still the default 0).
+        let err = run_launch_command("Post-Launch", "no-such-program-xyz", &env, dir.path()).await.unwrap_err();
+        assert_eq!(err, "Post-Launch command failed with code 0.\n\n");
     }
 }

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 (after M10) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-01 (after M11) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -183,9 +183,9 @@ launch task, progress reporting to a UI.
 | `rl_launch::runtime` — `create_game_folders`, `java_signature`, `check_java`/`parse_java_check`, `extract_natives` (all entries like 12.0.0, `.jnilib`→`.dylib`, **path-traversal and symlink entries rejected**), `remove_natives`, `reconstruct_assets`, `spawn_game` (script + `launch` on stdin, stdout/stderr lines) | `CreateGameFolders`, `CheckJava`, `JavaChecker`, `ExtractNatives`, `ReconstructAssets`, `LauncherPartLaunch` | unit tests incl. a malicious native jar |
 | `apps/cli` — `rl [-d DIR] launch <id> --offline <name>`: data dir, settings, discovery, meta chain + resolution (saves `mmc-pack.json`), Java check writing `Java*` settings, compatibility check, library / FML / asset update, natives, assets, command, launch, play-time and `lastLaunchTime` | `createLaunchTask` | **E2E** (`tests/e2e/run.sh`): real OpenJDK 21 + Xvfb + Mesa launches vanilla 1.21.4 to the title screen (texture atlases created, screenshot captured) |
 
-Known gaps: Microsoft accounts (offline only), jar mods (`ModMinecraftJar`),
-auto Java download, pre-launch/post-exit/pre-load commands are not executed yet,
-no log level parsing, no crash detection, legacy/loader E2E runs not done.
+Known gaps: Microsoft accounts (offline only), auto Java download, no log
+level parsing, no crash detection, legacy/loader E2E runs not done. (Jar mods
+and pre/post commands: done in M11.)
 
 ### M10 — Post-launch instance state materialisation (2026-12-01)
 
@@ -213,6 +213,20 @@ Known gaps: settings Prism writes through UI-only paths (rename dialog's
 folder renaming, icon picker, managed-pack dialogs) are not wired; those
 belong to their own features. `JavaSignature` is written globally when the
 Java location override is off, exactly like Prism.
+
+## M11 — Jar mods and launch commands (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `rl_launch::jarmods::create_modded_jar` — reverse component order, `addedFiles` dedup, `.disabled` skipped, zip/single-file/folder mods, source jar merged last with the `META-INF` filter, target deleted on failure; `mod_minecraft_jar` (bin folder, stale jar removal) and `remove_modded_jar` (`finalize`) | `minecraft/launch/ModMinecraftJar.cpp`, `MMCZip.cpp::createModdedJar/mergeZipFiles`, `minecraft/mod/Resource.cpp` (type detection), Prism's error strings | unit (merge precedence, META-INF filter, disabled, folder/single-file, unknown type incl. missing files, stale rebuild, finalize removal, no-op without mods) |
+| **Oracle**: fakejava now records the entry list (name, size, crc32) of the `bin/minecraft.jar` Prism built while the "game" runs (Prism deletes the jar again at finalize); re-ran `forge-1.5.2` → fixture `launch.json` gained `main_jar` (3088 entries, META-INF from the mod itself survives) | — | `crates/launch/tests/modded_jar_vs_oracle.rs` (`--ignored`, needs `RL_ORACLE_CACHE`): our build from the same inputs (fixture meta + oracle-cache universal/client jars) is **identical in name, size, crc32 and order** |
+| `rl_launch::runtime::run_launch_command` — `substituteVariables`, program+args split, game-root cwd, output lines returned, Prism's success/failure messages | `launch/steps/LaunchCommand.cpp`, `LoggedProcess.cpp` | tokio unit test (variable substitution, env passing, cwd, success + both failure modes with Prism's exact strings) |
+| CLI: Pre-Load before meta load, Pre-Launch after the Java checks, Post-Launch after the game exits; all three share the environment captured at task-assembly time (stored settings, empty profile — matching `LaunchCommand`'s ctor); jar mods built after the update tasks and removed after game exit / spawn failure (`finalizeSteps` runs on failure too); play-time writes before the Post-Launch command, natives/jar removal after it (`finalizeSteps` order) | `MinecraftInstance::createLaunchTask` step order, `LaunchTask::finalizeSteps` | offline smoke: `tricky-settings` through fakejava with the commands redirected into the instance dir — captured prelaunch/postexit envs match the fixture byte-for-byte (all 10 keys incl. `INST_NAME` with quotes/commas/unicode, `INST_JAVA_ARGS` without meta `+jvmArgs`); `forge-1.5.2` smoke: FML jar-mod flags in the JVM args, jar built and cleaned up |
+
+The commands' env semantics (computed before components/Java are known) were
+already oracle-tested in M5; M11 adds the execution, the CLI step ordering,
+and the jar-mod builder with its oracle evidence (VER-14, LAUNCH-03 now IT;
+LDR-02 pending its E2E run).
 
 ## Blockers / owner decisions
 
