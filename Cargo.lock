@@ -369,6 +369,7 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "rl-qsettings",
+ "serde_json",
  "tempfile",
  "thiserror",
  "tracing",
@@ -387,6 +388,7 @@ version = "0.1.0"
 dependencies = [
  "rl-qtjson",
  "serde_json",
+ "tempfile",
  "thiserror",
 ]
 

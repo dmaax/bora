@@ -1,0 +1,6 @@
+instances/inst/instance.cfg 2037
+instances/inst/minecraft/
+instances/inst/minecraft/coremods/
+instances/inst/minecraft/mods/
+instances/inst/minecraft/server-resource-packs/
+instances/inst/mmc-pack.json 770

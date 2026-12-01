@@ -1,0 +1,36 @@
+{
+  "java_checks": [
+    [
+      "<JAVA>",
+      "-jar",
+      "<PRISM_SHARE>/JavaCheck.jar"
+    ]
+  ],
+  "launches": [
+    {
+      "argv": [
+        "<JAVA>",
+        "-Duser.language=en",
+        "-DLWJGL_DISABLE_XRANDR=true",
+        "-Xms512m",
+        "-Xmx4096m",
+        "-Djava.library.path=/work/data/instances/inst/natives",
+        "-cp",
+        "<PRISM_SHARE>/NewLaunch.jar:/work/data/libraries/net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar:/work/data/libraries/net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar:/work/data/libraries/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar:/work/data/libraries/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar:/work/data/libraries/com/mojang/netty/1.8.8/netty-1.8.8.jar:/work/data/libraries/com/mojang/realms/1.3.5/realms-1.3.5.jar:/work/data/libraries/org/apache/commons/commons-compress/1.8.1/commons-compress-1.8.1.jar:/work/data/libraries/org/apache/httpcomponents/httpclient/4.3.3/httpclient-4.3.3.jar:/work/data/libraries/commons-logging/commons-logging/1.1.3/commons-logging-1.1.3.jar:/work/data/libraries/org/apache/httpcomponents/httpcore/4.3.2/httpcore-4.3.2.jar:/work/data/libraries/java3d/vecmath/1.3.1/vecmath-1.3.1.jar:/work/data/libraries/net/sf/trove4j/trove4j/3.0.3/trove4j-3.0.3.jar:/work/data/libraries/com/ibm/icu/icu4j-core-mojang/51.2/icu4j-core-mojang-51.2.jar:/work/data/libraries/net/sf/jopt-simple/jopt-simple/4.5/jopt-simple-4.5.jar:/work/data/libraries/com/paulscode/codecjorbis/20101023/codecjorbis-20101023.jar:/work/data/libraries/com/paulscode/codecwav/20101023/codecwav-20101023.jar:/work/data/libraries/com/paulscode/libraryjavasound/20101123/libraryjavasound-20101123.jar:/work/data/libraries/com/paulscode/librarylwjglopenal/20100824/librarylwjglopenal-20100824.jar:/work/data/libraries/com/paulscode/soundsystem/20120107/soundsystem-20120107.jar:/work/data/libraries/io/netty/netty-all/4.0.10.Final/netty-all-4.0.10.Final.jar:/work/data/libraries/com/google/guava/guava/15.0/guava-15.0.jar:/work/data/libraries/org/apache/commons/commons-lang3/3.1/commons-lang3-3.1.jar:/work/data/libraries/commons-io/commons-io/2.4/commons-io-2.4.jar:/work/data/libraries/commons-codec/commons-codec/1.9/commons-codec-1.9.jar:/work/data/libraries/com/google/code/gson/gson/2.2.4/gson-2.2.4.jar:/work/data/libraries/com/mojang/authlib/1.5.21/authlib-1.5.21.jar:/work/data/libraries/org/apache/logging/log4j/log4j-api/2.0-beta9-fixed/log4j-api-2.0-beta9-fixed.jar:/work/data/libraries/org/apache/logging/log4j/log4j-core/2.0-beta9-fixed/log4j-core-2.0-beta9-fixed.jar:/work/data/libraries/tv/twitch/twitch/5.16/twitch-5.16.jar:/work/data/libraries/com/mojang/minecraft/1.7.10/minecraft-1.7.10-client.jar",
+        "org.prismlauncher.EntryPoint"
+      ],
+      "cwd": "/work/data/instances/inst/minecraft",
+      "stdin": "mainClass net.minecraft.client.main.Main\nparam --username\nparam MockPlayer\nparam --version\nparam 1.7.10\nparam --gameDir\nparam /work/data/instances/inst/minecraft\nparam --assetsDir\nparam /work/data/assets\nparam --assetIndex\nparam 1.7.10\nparam --uuid\nparam c0ffee00c0ffee00c0ffee00c0ffee00\nparam --accessToken\nparam mock-minecraft-access-token\nparam --userProperties\nparam {}\nparam --userType\nparam msa\nwindowTitle Prism Launcher: Vanilla 1.7.10\nwindowParams 854x480\nlauncherBrand PrismLauncher\nlauncherVersion 12.0.0\ninstanceName Vanilla 1.7.10\ninstanceIconKey Vanilla 1.7.10\ninstanceIconPath icon.png\nuserName MockPlayer\nsessionId token:mock-minecraft-access-token:c0ffee00c0ffee00c0ffee00c0ffee00\nlauncher standard\nlaunch\n",
+      "env": {
+        "INST_DIR": "/work/data/instances/inst",
+        "INST_ID": "inst",
+        "INST_JAVA": "<JAVA>",
+        "INST_JAVA_ARGS": "-Duser.language=en -DLWJGL_DISABLE_XRANDR=true -Xms512m -Xmx4096m",
+        "INST_MC_DIR": "/work/data/instances/inst/minecraft",
+        "INST_NAME": "Vanilla 1.7.10",
+        "NO_COLOR": "1"
+      }
+    }
+  ],
+  "prism_exit": "0"
+}
