@@ -11,10 +11,12 @@
 //! | [`instance_profile`] | `PackProfile`/`Component`: component order, patches vs meta files |
 
 pub mod gradle;
+pub mod index;
 pub mod instance_profile;
 pub mod json;
 pub mod library;
 pub mod profile;
+pub mod resolve;
 pub mod runtime;
 pub mod version;
 pub mod version_file;
