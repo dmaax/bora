@@ -1058,6 +1058,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rl-gamefiles"
+version = "0.1.0"
+dependencies = [
+ "rl-instance",
+ "rl-meta",
+ "rl-net",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "rl-instance"
 version = "0.1.0"
 dependencies = [

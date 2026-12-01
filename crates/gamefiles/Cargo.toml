@@ -1,0 +1,23 @@
+[package]
+name = "rl-gamefiles"
+description = "Game file update (meta, libraries, legacy FML libs, assets) compatible with Prism Launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-meta.workspace = true
+rl-net.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { version = "1", features = ["sync", "fs"] }
+tokio-util = "0.7"
+
+[dev-dependencies]
+rl-instance.workspace = true
+tempfile.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+
+[lints]
+workspace = true
