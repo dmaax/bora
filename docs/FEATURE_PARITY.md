@@ -199,15 +199,15 @@ meta) except where noted.
 
 | ID | Feature | Prism source | Parity test | Status |
 |---|---|---|---|---|
-| NET-01 | NetJob: concurrent downloads (`NumberOfConcurrentDownloads`), concurrent tasks (`NumberOfConcurrentTasks`) | `net/NetJob.cpp`, `tasks/ConcurrentTask.cpp` | unit (mock server) | NI |
-| NET-02 | Retries (`NetworkRetryLimit`), timeout (`RequestTimeout`), cancellation, aggregated progress | `net/NetRequest.cpp` | unit | NI |
-| NET-03 | Checksum validators (md5/sha1/sha256/sha512) | `net/ChecksumValidator.h` | unit | NI |
-| NET-04 | HTTP meta cache (`metacache/` + `metacache` index JSON with etag/last-modified/md5, stale handling) — shared with Prism data dir | `net/HttpMetaCache.cpp` | fixture + oracle | NI |
-| NET-05 | Proxy: None/Default(system)/SOCKS5/HTTP with auth | `ui/pages/global/ProxyPage.cpp`, `Application::updateProxySettings` | unit | NI |
-| NET-06 | User-Agent (`UserAgentOverride`), per-API headers | `net/ApiHeaderProxy.h` | unit | NI |
+| NET-01 | NetJob: concurrent downloads (`NumberOfConcurrentDownloads`), concurrent tasks (`NumberOfConcurrentTasks`) | `net/NetJob.cpp`, `tasks/ConcurrentTask.cpp` | unit (mock server) | IU |
+| NET-02 | Retries (`NetworkRetryLimit`), timeout (`RequestTimeout`), cancellation, aggregated progress | `net/NetRequest.cpp` | unit | IU |
+| NET-03 | Checksum validators (md5/sha1/sha256/sha512) | `net/ChecksumValidator.h` | unit | IT |
+| NET-04 | HTTP meta cache (`metacache/` + `metacache` index JSON with etag/last-modified/md5, stale handling) — shared with Prism data dir | `net/HttpMetaCache.cpp` | fixture + oracle | IT |
+| NET-05 | Proxy: None/Default(system)/SOCKS5/HTTP with auth | `ui/pages/global/ProxyPage.cpp`, `Application::updateProxySettings` | unit | P |
+| NET-06 | User-Agent (`UserAgentOverride`), per-API headers | `net/ApiHeaderProxy.h` | unit | IU |
 | NET-07 | Resource/meta URL overrides (`MetaURLOverride`, `ResourceURLOverride`, `LegacyFMLLibsURLOverride`) | `Application.cpp:870-890` | unit | NI |
 | NET-08 | Network failure dialog with per-file errors | `ui/dialogs/NetworkJobFailedDialog.cpp` | e2e (UI) | NI |
-| NET-09 | Resumable downloads (Range) where server supports it — **beyond Prism parity, required by GOAL** | — | unit | NI |
+| NET-09 | Resumable downloads (Range) where server supports it — **beyond Prism parity, required by GOAL** | — | unit | IU |
 | NET-10 | Paste upload of logs: mclo.gs (default), 0x0, paste.gg, hastebin, custom base (`PastebinType`, `PastebinURL`) | `net/PasteUpload.cpp` | contract | NI |
 
 ## 11. Launch pipeline

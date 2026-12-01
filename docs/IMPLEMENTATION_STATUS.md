@@ -143,6 +143,18 @@ Not yet: fetching/caching meta over HTTP (with sha256 check against the index), 
 UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedCompatible`,
 `…ImportantChanged`, `…Remove`).
 
+### M7 — `rl-net`: download engine and metacache (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `cache::MetaCache` — `metacache` index (version "1", sorted bases/paths, omitted empty strings, eternal vs age fields), `resolveEntry` staleness (missing file, ETag, mtime→md5, expiry), `updateEntry`, Prism's 15 bases | `net/HttpMetaCache.cpp` | **oracle**: the `metacache` Prism wrote in each of 21 scenarios reloads and re-saves byte-identically; unit tests for every staleness rule and lifetime header (`Cache-Control max-age`, `Expires`, `Age`, default 7 days, eternal) |
+| `job::NetJob` — concurrency limit, inactivity timeout, job retries (`NetworkRetryLimit`), 429 backoff / `Retry-After`, conditional requests + 304, cache hits, checksum validation before atomic rename, `AcceptLocalFiles`, cancellation, progress events, **resumable `Range` downloads** | `net/NetJob.cpp`, `net/Request.cpp`, `net/MetaCacheSink.cpp`, `net/FileSink.cpp` | integration tests against a scripted local HTTP server (7 tests); live smoke test against meta.prismlauncher.org (`--ignored`) |
+| `checksum` — MD5/SHA-1/SHA-256/SHA-512 | `net/ChecksumValidator.h` | known vectors |
+| Proxy (None / System / SOCKS5 / HTTP with auth) via reqwest + rustls | `Application::updateProxySettings` | builds only — not exercised against a proxy yet |
+
+Not yet: API header proxies (CurseForge key, Modrinth token), paste upload,
+`ProxyType` settings wiring, downloads for the game itself (next).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -151,9 +163,9 @@ UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedComp
 
 ## Next steps (in order)
 
-1. `net` crate: async download engine (concurrency limits, retries, timeouts,
-   checksums, Prism-compatible `metacache`), then meta fetching with sha256 checks and
-   library/asset downloads — oracle target: the files Prism downloaded per scenario.
+1. Game file update (`FoldersTask`, `LibrariesTask`, `LegacyFMLLibrariesTask`,
+   `AssetUpdateTask`, meta fetch with sha256 from the index) on top of `rl-net` —
+   oracle target: the set of files and metacache entries Prism produced per scenario.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
