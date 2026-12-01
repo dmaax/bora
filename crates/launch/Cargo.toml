@@ -1,0 +1,20 @@
+[package]
+name = "rl-launch"
+description = "Launch command construction compatible with Prism Launcher: JVM args, MC args, launch script, environment"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-meta.workspace = true
+rl-config.workspace = true
+regex = "1"
+serde_json.workspace = true
+md-5 = "0.10"
+
+[dev-dependencies]
+rl-instance.workspace = true
+
+[lints]
+workspace = true
