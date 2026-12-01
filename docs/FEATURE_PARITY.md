@@ -101,12 +101,12 @@ meta) except where noted.
 
 | ID | Feature | Meta uid | Parity test | Status |
 |---|---|---|---|---|
-| LDR-01 | Forge (modern, installer-processed in meta) | `net.minecraftforge` | e2e + oracle argv | NI |
-| LDR-02 | Legacy Forge (≤1.5.2 jar mods + FML libs) | `net.minecraftforge` | e2e | NI |
-| LDR-03 | NeoForge | `net.neoforged` | e2e + oracle argv | NI |
-| LDR-04 | Fabric (+ intermediary `net.fabricmc.intermediary`) | `net.fabricmc.fabric-loader` | e2e + oracle argv | NI |
-| LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | NI |
-| LDR-06 | LiteLoader | `com.mumfrey.liteloader` | oracle argv | NI |
+| LDR-01 | Forge (modern, installer-processed in meta) | `net.minecraftforge` | e2e + oracle argv | P |
+| LDR-02 | Legacy Forge (≤1.5.2 jar mods + FML libs) | `net.minecraftforge` | e2e | P |
+| LDR-03 | NeoForge | `net.neoforged` | e2e + oracle argv | P |
+| LDR-04 | Fabric (+ intermediary `net.fabricmc.intermediary`) | `net.fabricmc.fabric-loader` | e2e + oracle argv | P |
+| LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | P |
+| LDR-06 | LiteLoader | `com.mumfrey.liteloader` | oracle argv | P |
 | LDR-07 | "Install loader" dialog: list compatible loader versions for current MC, recommended marking | `ui/dialogs/InstallLoaderDialog.cpp` | e2e (UI) | NI |
 | LDR-08 | Loader detection for mod platform queries (`ModPlatform::ModLoaderType`), override per instance (`ModDownloadLoaders`) | `modplatform/ModIndex.cpp` | unit | NI |
 
@@ -312,9 +312,30 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 ## Counts
 
+Generated with `python3 scripts/parity_status.py --markdown` (do not edit by hand):
+
+<!-- parity-status:start -->
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
-| All | (see `IMPLEMENTATION_STATUS.md`) | 0 | 0 | 0 | all |
+| 1. Data directory, configuration and settings | 10 | 3 | 5 | 1 | 1 |
+| 2. Instance management | 22 | 1 | 3 | 1 | 17 |
+| 3. Components / version management (`mmc-pack.json`) | 15 | 7 | 3 | 2 | 3 |
+| 4. Mod loaders | 8 | 0 | 0 | 6 | 2 |
+| 5. Local resources (mods, packs, worlds) | 19 | 0 | 0 | 0 | 19 |
+| 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 0 | 6 |
+| 7. Modpacks | 15 | 0 | 0 | 0 | 15 |
+| 8. Accounts & authentication | 13 | 1 | 0 | 0 | 12 |
+| 9. Java management | 7 | 0 | 2 | 1 | 4 |
+| 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
+| 11. Launch pipeline | 19 | 4 | 6 | 4 | 5 |
+| 12. Console & logs | 8 | 0 | 0 | 0 | 8 |
+| 13. Global settings UI pages | 9 | 0 | 0 | 0 | 9 |
+| 14. Main window & misc UX | 11 | 0 | 0 | 0 | 11 |
+| 15. Updates | 4 | 0 | 0 | 0 | 4 |
+| 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
+| 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
+| **Total** | 186 | 18 | 24 | 16 | 128 |
+<!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism
 (and therefore in scope): FTB/legacy FTB/FTB-App import, worlds & servers pages,

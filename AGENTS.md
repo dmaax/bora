@@ -1,0 +1,128 @@
+# AGENTS.md — start here
+
+Onboarding for any AI agent (or human) continuing this project. Read this file
+fully, then the documents it points to, before changing anything.
+
+## 1. What this is
+
+A from-scratch **Rust rewrite of Prism Launcher** (Minecraft launcher) that must stay
+compatible with existing Prism/MultiMC data. Full brief: `GOAL.md` (owner's text,
+do not edit). Owner's extra instructions (2026-12-01):
+
+- Tauri is not a given — Slint, egui and Iced must be evaluated (see ARCHITECTURE §4).
+- Reuse Prism/MultiMC formats; never invent a new instance format.
+- Feature parity must be proven by automated comparison against the real Prism, not
+  by "a screen exists".
+
+The **reference is Prism Launcher 12.0.0** (tag `12.0.0`, commit `9e44e92`). Prism's
+`main` branch already differs (e.g. `PermGen`); always read the tagged source.
+
+## 2. Where the project state lives
+
+| File | Purpose | Update when |
+|---|---|---|
+| `docs/FEATURE_PARITY.md` | Every Prism feature (186 rows) with status IT / IU / P / NI and the test kind that proves it | a feature's status changes |
+| `docs/IMPLEMENTATION_STATUS.md` | Milestone log (M1…), oracle findings, known gaps, **next steps** | after every milestone |
+| `docs/DECISIONS.md` | Numbered decisions (D-001…) with rationale; "Needs owner" = open | any architectural/compat decision |
+| `docs/ARCHITECTURE.md` | Workspace layout, runtime model, UI toolkit evaluation | design changes |
+| `docs/DATA_MODEL.md` | Prism on-disk formats (INI, mmc-pack.json, metacache, …) | new format learned |
+| `docs/TESTING.md` | Test layers, oracle harness, E2E, pitfalls | harness changes |
+| git history | Conventional Commits, one logical change per commit | always |
+
+`python3 scripts/parity_status.py` prints the current status counts.
+
+## 3. Rules (non-negotiable)
+
+1. **Prism 12.0.0 is the specification.** When behaviour is unclear, read
+   `reference/PrismLauncher` (tag 12.0.0) — do not guess. Cite the source file in
+   code comments (`// port of minecraft/LaunchProfile.cpp`).
+2. **Status IT requires evidence from Prism**: an oracle test (real Prism output in
+   `tests/fixtures/prism-12/`) or Prism's own test data/expectations
+   (`tests/fixtures/prism-src/`). Our own output is never the expectation. Write
+   expectations *before* implementing when possible; when a test fails, first check
+   whether the expectation was invented (it happened several times — see history).
+3. **Byte compatibility** for files Prism reads: write them exactly like Qt does
+   (`rl-qsettings`, `rl-qtjson`). Unknown keys/files must survive our writes.
+4. **Deliberate divergences** from Prism (bugs we do not reproduce, safety
+   improvements) need a `D-xxx` entry and a test documenting them (e.g. D-014, D-015).
+5. **Never reuse Prism's API credentials** (MSA client ID, CurseForge key, Imgur) —
+   D-007. Auth is tested against `tools/mock-mcauth`.
+6. License is GPL-3.0-only (D-006). Code ported from Prism keeps that license.
+7. After each milestone: update `FEATURE_PARITY.md` statuses,
+   `IMPLEMENTATION_STATUS.md`, and commit with Conventional Commits
+   (`feat(scope): …`, `test(parity): …`, `docs: …`). Keep `cargo clippy --workspace
+   --all-targets` warning-free and `cargo test --workspace` green.
+
+## 4. Environment setup
+
+The project lives on the build host at `~/git-projects/prismlauncher-inspired`
+(Linux x86_64, Docker available).
+
+```sh
+# Rust (installed with rustup in the user's home)
+source ~/.cargo/env
+
+# Reference source (git-ignored): Prism 12.0.0 + Qt's qsettings.cpp
+git clone --depth 1 --branch 12.0.0 https://github.com/PrismLauncher/PrismLauncher.git reference/PrismLauncher
+mkdir -p reference/qt && curl -sSfL -o reference/qt/qsettings.cpp \
+  https://raw.githubusercontent.com/qt/qtbase/6.8/src/corelib/io/qsettings.cpp
+
+# Oracle binary (git-ignored): official AppImage, sha256 272c0a32…b6863
+mkdir -p oracle && cd oracle
+curl -sSfL -o PrismLauncher-12.0.0-x86_64.AppImage \
+  https://github.com/PrismLauncher/PrismLauncher/releases/download/12.0.0/PrismLauncher-Linux-x86_64.AppImage
+sha256sum PrismLauncher-12.0.0-x86_64.AppImage   # must match the GitHub release digest
+chmod +x PrismLauncher-12.0.0-x86_64.AppImage && ./PrismLauncher-12.0.0-x86_64.AppImage --appimage-extract
+mv squashfs-root prism-12.0.0 && cd ..
+
+# In-JVM helper + JavaCheck jars (Docker, JDK 8 image)
+java/build.sh          # -> target/java/{NewLaunch,NewLaunchLegacy,JavaCheck}.jar
+```
+
+## 5. Workspace map
+
+| Path | Role |
+|---|---|
+| `crates/qsettings` | Qt QSettings INI codec (byte-compatible, Unix/Windows flavors) |
+| `crates/config` | Prism `INIFile` (legacy MultiMC format, migrations), setting catalog, override/passthrough semantics |
+| `crates/qtjson` | JSON output identical to `QJsonDocument` |
+| `crates/paths` | Data-dir resolution (portable, `--dir`, env, platform defaults) |
+| `crates/instance` | `mmc-pack.json`, `instgroups.json`, instance discovery |
+| `crates/meta` | Version files, libraries, rules, `LaunchProfile`, dependency resolution, meta indexes |
+| `crates/net` | Download engine (reqwest + rustls) and Prism-compatible `metacache` |
+| `crates/gamefiles` | Meta chain loading, library / FML / asset planning and download |
+| `crates/launch` | JVM args, launch script, environments, Java check, natives, spawning |
+| `apps/cli` | `rl` binary: `rl [-d DIR] launch <id> --offline <name>` |
+| `java/` | Vendored Prism launch helper + JavaCheck (Java, GPL-3.0) |
+| `tools/fakejava`, `tools/mock-mcauth` | Oracle test doubles (fake JVM, mock Microsoft auth) |
+| `tests/parity` | Oracle harness (real Prism in Docker) and scenarios |
+| `tests/fixtures/prism-12` | Golden output captured from Prism, one dir per scenario |
+| `tests/e2e` | Real Minecraft launched by `rl` (Xvfb + Mesa) |
+
+## 6. Testing commands
+
+```sh
+cargo test --workspace                                   # unit + fixtures + oracle goldens (offline)
+cargo clippy --workspace --all-targets
+tests/parity/run-all.sh [scenario…]                      # rerun real Prism, refresh fixtures
+cargo test -p rl-net --test live_meta -- --ignored       # live: meta.prismlauncher.org
+RL_ORACLE_CACHE=$PWD/oracle/cache cargo test -p rl-gamefiles --test live_vs_oracle -- --ignored
+tests/e2e/run.sh tests/e2e/out/vanilla-1.21.4 1.21.4     # real game to title screen
+```
+
+Oracle pitfalls (details in `docs/TESTING.md` §3.1): Prism blocks forever on any
+modal dialog, so scenarios must avoid them — setup wizard settings, an MSA account
+that owns Minecraft and refreshes *online* (mock), a profile with `skin` and
+`capes`, and a Java major listed in `compatibleJavaMajors` (`java-version` file).
+Launch-script `traits` order is random in Prism (QSet): compare as a set.
+
+## 7. Current state and next steps
+
+See `docs/IMPLEMENTATION_STATUS.md` → "Next steps" and the latest milestone. As of
+2026-12-01: core formats, meta/profile assembly, dependency resolution, launch
+command construction, download engine and game file update are done and verified
+against Prism; `rl` launches vanilla 1.21.4 to the title screen. Not started: UI,
+Microsoft auth flow, mods/resource packs, mod platforms, modpacks, Java management,
+console/log UI, updater, packaging.
+
+Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-01 (after M9) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -9,13 +9,15 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 
 | Phase | State | Notes |
 |---|---|---|
-| 1 Research | **Done (first pass)** | `FEATURE_PARITY.md`, `DATA_MODEL.md`. Deeper reads still needed per area as implementation reaches it (always at tag 12.0.0). |
-| 2 Architecture | **In progress** | `ARCHITECTURE.md`, `DECISIONS.md`, `TESTING.md`; workspace with 2 crates compiles. UI toolkit pending spike S-UI-1. |
-| 3 Core | **Started** | Configuration layer (1/11 of the Phase-3 list). |
+| 1 Research | **Done** | `FEATURE_PARITY.md`, `DATA_MODEL.md`; deeper reads per area as work reaches it (tag 12.0.0). |
+| 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
+| 3 Core | **~30%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files (M1–M9). Missing: auth, Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
 | 4 UI | Not started | |
-| 5 Compatibility | **Harness working** | Prism 12.0.0 runs headless in Docker with mocked auth; first scenario (vanilla 1.21.4) captured as golden fixtures. |
+| 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
 | 7 Audit | Not started | |
+
+Status counts: run `python3 scripts/parity_status.py`.
 
 ## Milestone log
 
