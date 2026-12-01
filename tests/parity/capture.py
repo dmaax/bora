@@ -87,6 +87,20 @@ def main(out: Path, dest: Path, scenario: Path):
             if src.exists():
                 (dest / "meta" / c["uid"]).mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, dest / "meta" / c["uid"] / f'{c["version"]}.json')
+    # Legacy asset indexes (virtual / map_to_resources) decide ${game_assets}.
+    cache_root = Path(__file__).resolve().parents[2] / "oracle" / "cache"
+    if (dest / "assets").exists():
+        shutil.rmtree(dest / "assets")
+    mc = sorted((dest / "meta" / "net.minecraft").glob("*.json")) if (dest / "meta" / "net.minecraft").exists() else []
+    for m in mc:
+        meta = json.loads(m.read_text())
+        asset_id = (meta.get("assetIndex") or {}).get("id") or meta.get("assets")
+        idx = cache_root / "assets" / "indexes" / f"{asset_id}.json"
+        if asset_id and idx.exists():
+            data_idx = json.loads(idx.read_text())
+            if data_idx.get("virtual") or data_idx.get("map_to_resources"):
+                (dest / "assets" / "indexes").mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(idx, dest / "assets" / "indexes" / idx.name)
     if (dest / "before").exists():
         shutil.rmtree(dest / "before")
     shutil.copytree(scenario / "data", dest / "before")
