@@ -1,0 +1,18 @@
+[package]
+name = "rl-fakejava"
+description = "Test double for `java`: answers Prism's JavaCheck and records launch argv/env/cwd/stdin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "fakejava"
+path = "src/main.rs"
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true
