@@ -109,3 +109,15 @@ whose throwaway CA is installed in the container trust store. Every other host i
 real. The mock account carries Prism's MSA client ID string because Prism compares
 it locally before a silent refresh; no request ever reaches Microsoft (D-007 holds).
 The same mock serves our own auth contract tests.
+
+## D-014 · 2026-12-01 · Accepted — Do not reproduce Prism's offline resolution failure
+
+Oracle scenario `offline-mode` (`--offline <name>`) shows Prism 12.0.0 failing
+component resolution ("Some component metadata load tasks failed") although the meta
+files are cached: in offline mode `loadComponent` starts an asynchronous local load
+and immediately treats "not loaded yet" as failure. Prism then launches anyway with
+an unresolved profile — for 1.21.4 without LWJGL, which crashes the real game. We
+resolve offline from the local cache (same result as an online run, no network). The
+on-disk difference is only that our `mmc-pack.json` contains the resolved
+dependencies, which Prism reads normally. Tests compare this scenario against the
+online resolution of the same input.

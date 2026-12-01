@@ -129,6 +129,20 @@ filtered), `dot-minecraft` (`.minecraft` game root).
 Still not covered: demo mode (Prism asks via a dialog), macOS/Windows arguments,
 server SRV lookup, MangoHud with a real library, switcheroo GPU env.
 
+### M6 — Dependency resolution and meta indexes (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `rl_meta::resolve` — `ComponentUpdateTask` resolution (load files, `updateCachedData`, gather/compose requirements, trivial removals of volatile dependency-only components, add missing deps at the first dependee's index in uid order, change dependency-only versions, recurse) | `minecraft/ComponentUpdateTask.cpp`, `Component.cpp`, `PackProfile.cpp` | **oracle**: every scenario's input `mmc-pack.json` resolves to the byte-identical file Prism wrote (21/21; `offline-mode` compared to the online result, D-014). Mutation (append instead of insert) → 21 failures. |
+| `rl_meta::index` — `index.json`, `<uid>/index.json`, format version rules, newest-first ordering, `recommended`, `getRecommendedForParent`, `getLatestForParent`, `getLatest` | `meta/JsonFormat.cpp`, `meta/VersionList.cpp` | real index snapshot (`tests/fixtures/prism-meta-index`, gzip) parses; selections consistent with the oracle scenarios |
+
+Prism bug found by the oracle and deliberately not reproduced: offline-mode launches
+fail component resolution and start the game without LWJGL (D-014).
+
+Not yet: fetching/caching meta over HTTP (with sha256 check against the index), the
+UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedCompatible`,
+`…ImportantChanged`, `…Remove`).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -137,8 +151,9 @@ server SRV lookup, MangoHud with a real library, switcheroo GPU env.
 
 ## Next steps (in order)
 
-1. Meta index client + `ComponentUpdateTask` (dependency resolution): oracle target is
-   turning each scenario's `before/mmc-pack.json` into Prism's `after/mmc-pack.json`.
+1. `net` crate: async download engine (concurrency limits, retries, timeouts,
+   checksums, Prism-compatible `metacache`), then meta fetching with sha256 checks and
+   library/asset downloads — oracle target: the files Prism downloaded per scenario.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
