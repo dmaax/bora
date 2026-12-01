@@ -80,7 +80,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 |---|---|---|---|---|---|
 | VER-01 | `mmc-pack.json` formatVersion 1: ordered components (`uid`, `version`, `important`, `dependencyOnly`, `disabled`, `cachedName`, `cachedVersion`, `cachedRequires`, `cachedConflicts`, `cachedVolatile`) | `minecraft/PackProfile.cpp` | C! | oracle (round-trip) | IT |
 | VER-02 | Custom patches `patches/<uid>.json` (OneSix format), custom jar mods, override of meta components | `minecraft/PackProfile.cpp`, `OneSixVersionFormat.cpp` | C! | fixture | IT |
-| VER-03 | Meta index client: `meta.prismlauncher.org/v1/` `index.json` → `<uid>/index.json` → `<uid>/<ver>.json`, sha256 verification, offline cache, `MetaURLOverride` | `meta/*` | C! | contract + fixture (`tests/testdata/MetaComponentParse`) | P |
+| VER-03 | Meta index client: `meta.prismlauncher.org/v1/` `index.json` → `<uid>/index.json` → `<uid>/<ver>.json`, sha256 verification, offline cache, `MetaURLOverride` | `meta/*` | C! | contract + fixture (`tests/testdata/MetaComponentParse`) | IU |
 | VER-04 | OneSix version file parsing (`+libraries`, `-libraries`, `+tweakers`, `+traits`, `+jvmArgs`, `+agents`, `mainJar`, `mavenFiles`, `jarMods`, `requires`, `conflicts`, `runtimes`, `compatibleJavaMajors`, `compatibleJavaName`, rules, natives, `MMC-hint`, `MMC-absoluteUrl`…) | `minecraft/OneSixVersionFormat.cpp`, `MojangVersionFormat.cpp` | C! | fixture (`MojangVersionFormat_test`, `Library_test`) | IT |
 | VER-05 | Dependency resolution & update of components (`ComponentUpdateTask`): requires/equals/suggests, conflicts, volatile deps, removal of orphan dependency-only components | `minecraft/ComponentUpdateTask.cpp` | C! | oracle (resolved `mmc-pack.json`) | IT |
 | VER-06 | LaunchProfile assembly: apply components in order → main class, applet class, MC args, tweakers, libraries, natives, maven files, jar mods, traits, JVM args, agents, assets index, problems/severity | `minecraft/LaunchProfile.cpp`, `Component.cpp` | C! | oracle (launch argv) | IT |
@@ -88,9 +88,9 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-08 | Version list UI: filter by type (release/snapshot/old_alpha/old_beta/experiments), "latest", recommended | `ui/pages/instance/VersionPage.cpp`, `ui/dialogs/VersionSelectDialog.cpp` | | e2e (UI) | NI |
 | VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | NI |
 | VER-10 | "UseLatestMinecraftVersion" auto-update per type | `MinecraftInstance.cpp` | C! | unit | NI |
-| VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | NI |
-| VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | NI |
-| VER-13 | Legacy FML libs (≤1.5.2) from `files.prismlauncher.org/fmllibs/` | `minecraft/update/LegacyFMLLibrariesTask.cpp` | C! | e2e | NI |
+| VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | P |
+| VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | IT |
+| VER-13 | Legacy FML libs (≤1.5.2) from `files.prismlauncher.org/fmllibs/` | `minecraft/update/LegacyFMLLibrariesTask.cpp` | C! | e2e | IT |
 | VER-14 | Jar modding (`ModMinecraftJar`): build `minecraft.jar` from jar mods | `minecraft/launch/ModMinecraftJar.cpp` | C! | oracle (jar listing) | P |
 | VER-15 | Native extraction to `natives/` with exclude rules; LWJGL `${arch}` handling | `minecraft/launch/ExtractNatives.cpp` | C! | oracle | NI |
 
@@ -205,7 +205,7 @@ meta) except where noted.
 | NET-04 | HTTP meta cache (`metacache/` + `metacache` index JSON with etag/last-modified/md5, stale handling) — shared with Prism data dir | `net/HttpMetaCache.cpp` | fixture + oracle | IT |
 | NET-05 | Proxy: None/Default(system)/SOCKS5/HTTP with auth | `ui/pages/global/ProxyPage.cpp`, `Application::updateProxySettings` | unit | P |
 | NET-06 | User-Agent (`UserAgentOverride`), per-API headers | `net/ApiHeaderProxy.h` | unit | IU |
-| NET-07 | Resource/meta URL overrides (`MetaURLOverride`, `ResourceURLOverride`, `LegacyFMLLibsURLOverride`) | `Application.cpp:870-890` | unit | NI |
+| NET-07 | Resource/meta URL overrides (`MetaURLOverride`, `ResourceURLOverride`, `LegacyFMLLibsURLOverride`) | `Application.cpp:870-890` | unit | IU |
 | NET-08 | Network failure dialog with per-file errors | `ui/dialogs/NetworkJobFailedDialog.cpp` | e2e (UI) | NI |
 | NET-09 | Resumable downloads (Range) where server supports it — **beyond Prism parity, required by GOAL** | — | unit | IU |
 | NET-10 | Paste upload of logs: mclo.gs (default), 0x0, paste.gg, hastebin, custom base (`PastebinType`, `PastebinURL`) | `net/PasteUpload.cpp` | contract | NI |
@@ -221,7 +221,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | LAUNCH-03 | Pre-load / pre-launch / post-exit commands with variable substitution (`$INST_NAME`, `$INST_ID`, `$INST_DIR`, `$INST_MC_DIR`, `$INST_JAVA`, `$INST_JAVA_ARGS`) | `launch/steps/LaunchCommand.cpp` | oracle (env + argv) | IU |
 | LAUNCH-04 | Load & check meta (online/offline mode) | `MinecraftLoadAndCheck.cpp` | oracle | NI |
 | LAUNCH-05 | AutoInstallJava, CheckJava, VerifyJavaInstall | see JAVA-* | oracle | NI |
-| LAUNCH-06 | ClaimAccount, update tasks (folders, libraries, legacy FML, assets) / EnsureOfflineLibraries | `minecraft/update/*` | oracle | NI |
+| LAUNCH-06 | ClaimAccount, update tasks (folders, libraries, legacy FML, assets) / EnsureOfflineLibraries | `minecraft/update/*` | oracle | IU |
 | LAUNCH-07 | ModMinecraftJar, ScanModFolders, EnsureAvailableMemory, PrintInstanceInfo | `minecraft/launch/*` | oracle (log text) | NI |
 | LAUNCH-08 | ExtractNatives, ReconstructAssets | `minecraft/launch/*` | oracle (tree) | NI |
 | LAUNCH-09 | JVM args: `-Duser.language=en`, custom args first, macOS dock/`-XstartOnFirstThread`, Windows heapdump hack, `-DLWJGL_DISABLE_XRANDR`, `-Xms/-Xmx` (swapped if min>max), `-XX:PermSize` when the Java version requires PermGen (12.0.0 only; removed on Prism main), `--add-opens` for online fixes, native lib overrides (`-Dorg.lwjgl.*.libname`), `-Djava.library.path`, classpath (+NewLaunch jars), entry point `org.prismlauncher.EntryPoint` | `MinecraftInstance::javaArguments`, `LauncherPartLaunch.cpp` | **oracle (exact argv)** | IT |

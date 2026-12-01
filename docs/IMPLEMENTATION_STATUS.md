@@ -155,6 +155,24 @@ UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedComp
 Not yet: API header proxies (CurseForge key, Modrinth token), paste upload,
 `ProxyType` settings wiring, downloads for the game itself (next).
 
+### M8 — `rl-gamefiles`: game file update (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| `plan::plan_libraries` (libraries, natives, maven files, agents, main jar; jar mods from `jarmods/`; missing `local` artifacts reported) | `LibrariesTask`, `Library::getDownloads` | **oracle**: for all 20 scenarios that download, the planned set equals the `libraries` entries Prism recorded in its fresh metacache |
+| `plan::plan_fml_libs` + `fmllibs` table | `LegacyFMLLibrariesTask`, `VersionFilterData` | **oracle**: equals Prism's `fmllibs` entries (Forge 1.5.2) |
+| `plan::plan_asset_index`, `assets::{parse_index, plan_objects}` | `AssetUpdateTask`, `AssetsUtils` | **oracle** for the index id; unit test for objects (missing/size mismatch, duplicate hashes once) |
+| `run::Updater` (folders, eternal SHA-1-checked library cache entries, FML copy into `<game>/lib`, forced asset-index refresh, object downloads) | the four update tasks | end-to-end against a local server (files, metacache entries, no re-download on second run, local-missing is fatal) |
+| `meta_files::MetaFiles` (BaseEntity: local file if its SHA-256 matches, else download with SHA-256 + JSON validation; offline uses local only) | `meta/BaseEntity.cpp` | local server: chain index → list → version, offline reuse, tampered local file refetched, mismatching server file rejected and not kept |
+| **Live**: vanilla 1.21.4 libraries + asset index downloaded from the real Mojang servers | — | 71 libraries + index 19 **byte-identical** to the files Prism downloaded (`--ignored`, needs `RL_ORACLE_CACHE`) |
+
+Deliberate improvement (D-015): legacy FML libraries are SHA-1 verified (Prism has
+the hashes but does not check them).
+
+Not yet: asset reconstruction for legacy versions (`ReconstructAssets`, virtual
+/ `resources` copies), native extraction, jar-mod building, wiring the update into a
+launch task, progress reporting to a UI.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -163,9 +181,9 @@ Not yet: API header proxies (CurseForge key, Modrinth token), paste upload,
 
 ## Next steps (in order)
 
-1. Game file update (`FoldersTask`, `LibrariesTask`, `LegacyFMLLibrariesTask`,
-   `AssetUpdateTask`, meta fetch with sha256 from the index) on top of `rl-net` —
-   oracle target: the set of files and metacache entries Prism produced per scenario.
+1. Launch execution: `ExtractNatives`, `ReconstructAssets`, `ModMinecraftJar`, Java
+   check (`JavaSignature`), process spawning and supervision, log capture — first real
+   end-to-end: our launcher starts vanilla 1.21.4 with a real JVM, offline account.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.

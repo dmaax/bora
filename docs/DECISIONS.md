@@ -121,3 +121,10 @@ resolve offline from the local cache (same result as an online run, no network).
 on-disk difference is only that our `mmc-pack.json` contains the resolved
 dependencies, which Prism reads normally. Tests compare this scenario against the
 online resolution of the same input.
+
+## D-015 · 2026-12-01 · Accepted — Verify legacy FML library checksums
+
+Prism's `VersionFilterData` lists a SHA-1 for every legacy FML library but
+`LegacyFMLLibrariesTask` downloads them without a validator. We verify them. Same
+files and locations, so this cannot break compatibility; a corrupted or tampered
+download is rejected instead of being copied into the instance.
