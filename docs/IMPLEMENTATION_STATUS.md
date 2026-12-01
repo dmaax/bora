@@ -13,7 +13,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 | 2 Architecture | **In progress** | `ARCHITECTURE.md`, `DECISIONS.md`, `TESTING.md`; workspace with 2 crates compiles. UI toolkit pending spike S-UI-1. |
 | 3 Core | **Started** | Configuration layer (1/11 of the Phase-3 list). |
 | 4 UI | Not started | |
-| 5 Compatibility | Blocked | Needs the Prism 12.0.0 oracle binary (see Blockers). |
+| 5 Compatibility | **Harness working** | Prism 12.0.0 runs headless in Docker with mocked auth; first scenario (vanilla 1.21.4) captured as golden fixtures. |
 | 6 Production | Not started | |
 | 7 Audit | Not started | |
 
@@ -29,22 +29,41 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 | Setting catalog | `Application.cpp`, `BaseInstance.cpp`, `MinecraftInstance.cpp`, `tools/*` | All 135 global + 90 instance registrations transcribed | `crates/config/src/catalog.rs` | `tests/catalog_parity.rs` re-extracts registrations from the pinned source | Compares ids/synonyms/kinds, **not default values** yet. Startup fix-ups (PastebinURL migration, URL override reset) not yet implemented. |
 | Settings semantics | `SettingsObject`, `Setting`, `OverrideSetting`, `PassthroughSetting` | Implemented: synonyms, typed defaults, dynamic defaults, override gates, passthrough write-through, reset, batched saves | `crates/config/src/store.rs` | 6 tests | `QVariant` conversion edge cases (e.g. bool default `toInt`) follow Qt only for the kinds Prism uses. |
 
+### M2 — Oracle harness + first golden fixtures (2026-12-01)
+
+| Item | Status | Where |
+|---|---|---|
+| Prism 12.0.0 headless in Docker, mocked MSA/XBL/XSTS/MC services, real meta/libraries/assets (D-013) | Working | `tests/parity/`, `tools/mock-mcauth`, `tools/fakejava` |
+| Capture → golden fixtures (launch argv/cwd/stdin/env, Java checker call, auth requests, files Prism wrote) | Working | `tests/parity/capture.py`, `tests/fixtures/prism-12/vanilla-1.21.4/` |
+| Golden: Qt-written `instance.cfg` / `prismlauncher.cfg` re-saved byte-identically | **Pass** | `crates/config/tests/prism_golden.rs` |
+| Golden: Prism-written `mmc-pack.json` re-serialised byte-identically | **Pass** | `crates/instance/tests/prism_golden.rs` |
+| `rl-qtjson` (QJsonDocument Indented/Compact writer) | Implemented | `crates/qtjson` |
+| `rl-paths` (data-dir resolution incl. portable/env/Snap/Flatpak candidates) | Implemented, unit-tested | `crates/paths` |
+| `rl-instance::pack` (`mmc-pack.json` model incl. `cachedVolatile`/`volatile` quirk) | Implemented | `crates/instance` |
+
+Findings from the first oracle run (all must be reproduced):
+- After a launch Prism writes **every** instance setting into `instance.cfg`, including
+  values inherited from global settings (e.g. `JavaPath` with `OverrideJavaLocation=false`).
+- Prism 12 assigns a `uuid` (32 hex chars, no dashes) to every instance on load.
+- `JavaSignature` is a SHA-1 Prism stores after the Java check; algorithm still to port.
+- JVM args include the component's `+jvmArgs` from meta (`-XX:+UnlockDiagnosticVMOptions
+  -XX:-UseBASE64Intrinsics` for 1.21.4).
+- The classpath for 1.21.4 on x86_64 contains the `linux-aarch_64` netty native as well.
+- `sessionId` in the launch script is `token:<access token>:<profile id>`; `userType msa`.
+- A profile without `skin{id,url,variant}` makes Prism drop the whole account profile.
+
 ## Blockers / owner decisions
 
-1. **Oracle binary** — running the official Prism 12.0.0 AppImage (download +
-   `--appimage-extract` + headless runs) was blocked by the session's permission
-   classifier. Without it, oracle parity tests (TESTING.md §3) cannot run.
-2. D-005 (vendor Prism's Java launch helper), D-006 (GPL-3.0-only), D-007 (own MSA
-   client ID / CurseForge key), D-012 (product name) need owner confirmation.
+1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
+   provide later. Auth is fully testable meanwhile through `mock-mcauth`.
+2. D-012: product name — candidates in DECISIONS.md.
 
 ## Next steps (in order)
 
-1. Oracle harness skeleton (`tests/parity`, `fakejava`) + first oracle test:
-   instance.cfg read/write semantics through a launch.
-2. `paths` (data-dir resolution, `portable.txt`, config file fallbacks
-   `prismlauncher.cfg`/`polymc.cfg`/`multimc.cfg`).
-3. `instance`: discovery, `instgroups.json`, `mmc-pack.json` model (incl. the
-   `cachedVolatile`/`volatile` asymmetry), against fixtures from real Prism data.
+1. More oracle scenarios: tricky `instance.cfg` values (`;,="\#@`, unicode, Env JSON,
+   custom JVM args, wrapper/pre-launch commands, window/memory overrides), Fabric,
+   Quilt, Forge, NeoForge, 1.12.2, 1.7.10, legacy (≤1.5.2, alpha/beta).
+2. `instance`: discovery, `instgroups.json`, instance `uuid` assignment.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 5. UI spike S-UI-1 (Slint vs egui) in parallel once `instance` can list real data.

@@ -65,6 +65,30 @@ run headless with `QT_QPA_PLATFORM=offscreen`. The harness exploits that:
   diff the resulting instance trees (ignoring timestamps); export the same instance
   from both and diff archive listings + manifest JSON.
 
+### 3.1 How the oracle actually runs (D-013)
+
+```sh
+tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
+```
+
+- `oracle/prism-12.0.0/` — official AppImage 12.0.0 extracted with
+  `--appimage-extract` (sha256 `272c0a32…6b6863`, matches the GitHub release digest).
+- `tests/parity/oracle.Dockerfile` — Ubuntu 24.04 runtime, `QT_QPA_PLATFORM=offscreen`.
+- `tools/mock-mcauth` — HTTPS mock of MSA/XBL/XSTS/Minecraft Services; its throwaway
+  CA is installed in the container. `--add-host` sends only those hosts to it; meta,
+  libraries and assets come from the real servers and are cached in `oracle/cache/`.
+- `tests/parity/write-common.sh` — settings/accounts that keep Prism free of modal
+  dialogs. Pitfalls found the hard way:
+  * the setup wizard appears unless Language, themes, Java wizard/auto-Java flags are
+    set **and** an MSA account that owns Minecraft exists;
+  * Prism only launches in Normal mode if that account refreshes *Online*; otherwise it
+    launches offline and downloads nothing;
+  * a profile without `skin{id,url,variant}` and `capes[]` is silently dropped, so
+    `--profile <name>` finds nothing and Prism idles with no window.
+- Outputs in `tests/parity/out/<name>/`: `fakejava.jsonl` (checker calls + launch
+  argv/env/cwd/stdin), `auth.jsonl` (every auth request), `prism.stdout`, the whole
+  data dir as Prism left it (instance.cfg, mmc-pack.json, metacache, …).
+
 ## 4. Contract tests for remote APIs
 
 `net` exposes a `Transport` trait; tests replay recorded exchanges

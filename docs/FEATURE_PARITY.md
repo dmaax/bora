@@ -36,7 +36,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
-| CFG-01 | Data dir resolution: portable mode (`portable.txt` next to binary), `--dir`, XDG/AppData/Application Support defaults, legacy MultiMC dir | `Application.cpp` | C! | oracle + unit | NI |
+| CFG-01 | Data dir resolution: portable mode (`portable.txt` next to binary), `--dir`, XDG/AppData/Application Support defaults, legacy MultiMC dir | `Application.cpp` | C! | oracle + unit | IU |
 | CFG-02 | `prismlauncher.cfg` read/write in QSettings INI format, `ConfigVersion=1.3` | `settings/INIFile.cpp` | C! | oracle (byte + semantic) | IU |
 | CFG-03 | Legacy MultiMC INI (no `ConfigVersion`): `#` comments, `\n \t \# \\` escapes, migration 1.1/1.2 → 1.3 (unquote, ByteArray→base64, `linkedInstances`/`Env` → JSON) | `settings/INIFile.cpp` | C! | fixture (`tests/INIFile_test.cpp` cases) | IT |
 | CFG-04 | Setting synonyms (e.g. `MinecraftWinWidth`/`MCWindowWidth`): read first present, write primary, delete synonyms | `settings/INISettingsObject.cpp` | C! | fixture | IU |
@@ -78,7 +78,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
-| VER-01 | `mmc-pack.json` formatVersion 1: ordered components (`uid`, `version`, `important`, `dependencyOnly`, `disabled`, `cachedName`, `cachedVersion`, `cachedRequires`, `cachedConflicts`, `cachedVolatile`) | `minecraft/PackProfile.cpp` | C! | oracle (round-trip) | NI |
+| VER-01 | `mmc-pack.json` formatVersion 1: ordered components (`uid`, `version`, `important`, `dependencyOnly`, `disabled`, `cachedName`, `cachedVersion`, `cachedRequires`, `cachedConflicts`, `cachedVolatile`) | `minecraft/PackProfile.cpp` | C! | oracle (round-trip) | IU |
 | VER-02 | Custom patches `patches/<uid>.json` (OneSix format), custom jar mods, override of meta components | `minecraft/PackProfile.cpp`, `OneSixVersionFormat.cpp` | C! | fixture | NI |
 | VER-03 | Meta index client: `meta.prismlauncher.org/v1/` `index.json` → `<uid>/index.json` → `<uid>/<ver>.json`, sha256 verification, offline cache, `MetaURLOverride` | `meta/*` | C! | contract + fixture (`tests/testdata/MetaComponentParse`) | NI |
 | VER-04 | OneSix version file parsing (`+libraries`, `-libraries`, `+tweakers`, `+traits`, `+jvmArgs`, `+agents`, `mainJar`, `mavenFiles`, `jarMods`, `requires`, `conflicts`, `runtimes`, `compatibleJavaMajors`, `compatibleJavaName`, rules, natives, `MMC-hint`, `MMC-absoluteUrl`…) | `minecraft/OneSixVersionFormat.cpp`, `MojangVersionFormat.cpp` | C! | fixture (`MojangVersionFormat_test`, `Library_test`) | NI |
