@@ -64,7 +64,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | NI |
 | INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
 | INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
-| INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | NI |
+| INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
 | INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
 | INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | NI |
 | INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | NI |
@@ -92,7 +92,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | IT |
 | VER-13 | Legacy FML libs (≤1.5.2) from `files.prismlauncher.org/fmllibs/` | `minecraft/update/LegacyFMLLibrariesTask.cpp` | C! | e2e | IT |
 | VER-14 | Jar modding (`ModMinecraftJar`): build `minecraft.jar` from jar mods | `minecraft/launch/ModMinecraftJar.cpp` | C! | oracle (jar listing) | P |
-| VER-15 | Native extraction to `natives/` with exclude rules; LWJGL `${arch}` handling | `minecraft/launch/ExtractNatives.cpp` | C! | oracle | NI |
+| VER-15 | Native extraction to `natives/` with exclude rules; LWJGL `${arch}` handling | `minecraft/launch/ExtractNatives.cpp` | C! | oracle | IU |
 
 ## 4. Mod loaders
 
@@ -188,9 +188,9 @@ meta) except where noted.
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
 | JAVA-01 | Discovery: Linux (`/usr/lib/jvm`, `/usr/lib64/jvm`, `/usr/java`, `/opt/*`, sdkman, flatpak, gradle jdks, Gentoo), Windows registry keys (JavaSoft, Adoptium, Semeru, Microsoft, Zulu, Liberica…), macOS JVM dirs, `PATH`, managed `JavaDir`, `PinnedJavaPaths` | `java/JavaUtils.cpp` | | unit per platform (mock FS/registry) | NI |
-| JAVA-02 | Java checker: version, arch, vendor, real arch (Prism uses `JavaCheck.jar`; we parse `-XshowSettings:properties -version`) with cache keyed by `JavaSignature` (path+mtime) | `java/JavaChecker.cpp`, `libraries/javacheck` | C! | oracle (same values) | NI |
+| JAVA-02 | Java checker: version, arch, vendor, real arch (Prism uses `JavaCheck.jar`; we parse `-XshowSettings:properties -version`) with cache keyed by `JavaSignature` (path+mtime) | `java/JavaChecker.cpp`, `libraries/javacheck` | C! | oracle (same values) | IU |
 | JAVA-03 | `JavaVersion` parsing/comparison (1.8.0_xx, 17.0.2+8, ea builds) | `java/JavaVersion.cpp` | | fixture (`JavaVersion_test`) | IU |
-| JAVA-04 | Compatibility check vs component `compatibleJavaMajors`, `IgnoreJavaCompatibility`, VerifyJavaInstall/CheckJava steps | `launch/steps/CheckJava.cpp`, `minecraft/launch/VerifyJavaInstall.cpp` | | oracle | NI |
+| JAVA-04 | Compatibility check vs component `compatibleJavaMajors`, `IgnoreJavaCompatibility`, VerifyJavaInstall/CheckJava steps | `launch/steps/CheckJava.cpp`, `minecraft/launch/VerifyJavaInstall.cpp` | | oracle | P |
 | JAVA-05 | Managed Java download: meta `net.minecraft.java`, `net.adoptium.java`, `com.azul.java` (archive + Mojang manifest kinds), symlink tasks | `java/download/*`, `ui/java/InstallJavaDialog.cpp` | C! | contract + e2e | NI |
 | JAVA-06 | Automatic Java switch & auto-download (`AutomaticJavaSwitch`, `AutomaticJavaDownload`, per-instance `AutomaticJava`) | `minecraft/launch/AutoInstallJava.cpp` | | oracle | NI |
 | JAVA-07 | Memory settings, low-memory warning, `EnsureAvailableMemory` | `minecraft/launch/EnsureAvailableMemory.cpp`, `SysInfo` | | unit | NI |
@@ -216,22 +216,22 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Step / feature | Prism source | Parity test | Status |
 |---|---|---|---|---|
-| LAUNCH-01 | Print header, create game folders (`server-resource-packs`, MCL-3732) | `CreateGameFolders.cpp` | oracle (console log) | NI |
+| LAUNCH-01 | Print header, create game folders (`server-resource-packs`, MCL-3732) | `CreateGameFolders.cpp` | oracle (console log) | IU |
 | LAUNCH-02 | Join-on-launch (server address / world), `MinecraftTarget::parse`, SRV lookup when port 25565 | `LookupServerAddress.cpp`, `MinecraftTarget.cpp` | oracle | P |
 | LAUNCH-03 | Pre-load / pre-launch / post-exit commands with variable substitution (`$INST_NAME`, `$INST_ID`, `$INST_DIR`, `$INST_MC_DIR`, `$INST_JAVA`, `$INST_JAVA_ARGS`) | `launch/steps/LaunchCommand.cpp` | oracle (env + argv) | IU |
 | LAUNCH-04 | Load & check meta (online/offline mode) | `MinecraftLoadAndCheck.cpp` | oracle | NI |
-| LAUNCH-05 | AutoInstallJava, CheckJava, VerifyJavaInstall | see JAVA-* | oracle | NI |
+| LAUNCH-05 | AutoInstallJava, CheckJava, VerifyJavaInstall | see JAVA-* | oracle | P |
 | LAUNCH-06 | ClaimAccount, update tasks (folders, libraries, legacy FML, assets) / EnsureOfflineLibraries | `minecraft/update/*` | oracle | IU |
 | LAUNCH-07 | ModMinecraftJar, ScanModFolders, EnsureAvailableMemory, PrintInstanceInfo | `minecraft/launch/*` | oracle (log text) | NI |
-| LAUNCH-08 | ExtractNatives, ReconstructAssets | `minecraft/launch/*` | oracle (tree) | NI |
+| LAUNCH-08 | ExtractNatives, ReconstructAssets | `minecraft/launch/*` | oracle (tree) | IU |
 | LAUNCH-09 | JVM args: `-Duser.language=en`, custom args first, macOS dock/`-XstartOnFirstThread`, Windows heapdump hack, `-DLWJGL_DISABLE_XRANDR`, `-Xms/-Xmx` (swapped if min>max), `-XX:PermSize` when the Java version requires PermGen (12.0.0 only; removed on Prism main), `--add-opens` for online fixes, native lib overrides (`-Dorg.lwjgl.*.libname`), `-Djava.library.path`, classpath (+NewLaunch jars), entry point `org.prismlauncher.EntryPoint` | `MinecraftInstance::javaArguments`, `LauncherPartLaunch.cpp` | **oracle (exact argv)** | IT |
 | LAUNCH-10 | Launch script on stdin (`mainClass`, `appletClass`, `serverAddress`, `worldName`, `param …`, `windowTitle`, `windowParams`, `launcherBrand`, `instanceName`, `userName`, `sessionId`, `traits`, `onlineFixes`, `launcher standard|legacy`) | `MinecraftInstance::createLaunchScript` | **oracle (exact stdin)** | IT |
 | LAUNCH-11 | MC argument token substitution (`${auth_*}`, `${game_directory}`, `${assets_root}`, `${assets_index_name}`, `${game_assets}`, `${version_name}`, `${version_type}`, `${user_properties}`, `${user_type}`, `${library_directory}`, `${classpath_separator}`), `--tweakClass`, quick-play flags | `MinecraftInstance::processMinecraftArgs` | oracle | IT |
 | LAUNCH-12 | Environment: clean env (strip `JAVA_ARGS`, `CLASSPATH`, `JAVA_HOME`…), instance vars, `Env` JSON, MangoHud `LD_PRELOAD`, discrete GPU (switcheroo/DRI_PRIME/NV), Zink, Steam DYLD on macOS | `MinecraftInstance::createLaunchEnvironment`, `java/JavaUtils.cpp CleanEnviroment` | **oracle (exact env)** | IT |
 | LAUNCH-13 | Wrapper command (resolved via PATH), Feral GameMode request | `LauncherPartLaunch.cpp` | oracle | IU |
-| LAUNCH-14 | In-JVM launcher part (standard / legacy applet frame / online fixes, skin fix) | `libraries/launcher` (Java) | e2e (legacy 1.2.5, alpha) | NI |
+| LAUNCH-14 | In-JVM launcher part (standard / legacy applet frame / online fixes, skin fix) | `libraries/launcher` (Java) | e2e (legacy 1.2.5, alpha) | P |
 | LAUNCH-15 | Multiple concurrent running instances, kill instance, detach | `launch/LaunchTask.cpp`, `LaunchController.cpp` | e2e | NI |
-| LAUNCH-16 | CLI: `-d/--dir`, `-l/--launch`, `-s/--server`, `-w/--world`, `-a/--profile`, `-o/--offline`, `--alive`, `--show-window`, `-I/--import`, `--show`; single-instance IPC forwarding (LocalPeer) | `Application.cpp:300-380`, `libraries/LocalPeer` | oracle | NI |
+| LAUNCH-16 | CLI: `-d/--dir`, `-l/--launch`, `-s/--server`, `-w/--world`, `-a/--profile`, `-o/--offline`, `--alive`, `--show-window`, `-I/--import`, `--show`; single-instance IPC forwarding (LocalPeer) | `Application.cpp:300-380`, `libraries/LocalPeer` | oracle | P |
 | LAUNCH-17 | Close launcher after launch / quit after game stop | `launch/steps/QuitAfterGameStop.cpp` | e2e | NI |
 | LAUNCH-18 | Profilers (JProfiler, JVisualVM) external tools | `tools/*`, `ui/pages/global/ExternalToolsPage.cpp` | unit | NI |
 | LAUNCH-19 | Launch offline / launch demo / launch with specific account menus | `LaunchController.cpp`, `ui/MainWindow.cpp` | oracle | IU |

@@ -173,6 +173,18 @@ Not yet: asset reconstruction for legacy versions (`ReconstructAssets`, virtual
 / `resources` copies), native extraction, jar-mod building, wiring the update into a
 launch task, progress reporting to a UI.
 
+### M9 — First real launch (2026-12-01)
+
+| Part | Prism source | Tests |
+|---|---|---|
+| In-JVM helper `NewLaunch.jar` / `NewLaunchLegacy.jar` and `JavaCheck.jar`, vendored from Prism 12.0.0 (D-005), built as Java 7 bytecode in a JDK 8 container (`java/build.sh`) | `libraries/launcher`, `libraries/javacheck` | class sets identical to the jars shipped in the Prism AppImage |
+| `rl_launch::runtime` — `create_game_folders`, `java_signature`, `check_java`/`parse_java_check`, `extract_natives` (all entries like 12.0.0, `.jnilib`→`.dylib`, **path-traversal and symlink entries rejected**), `remove_natives`, `reconstruct_assets`, `spawn_game` (script + `launch` on stdin, stdout/stderr lines) | `CreateGameFolders`, `CheckJava`, `JavaChecker`, `ExtractNatives`, `ReconstructAssets`, `LauncherPartLaunch` | unit tests incl. a malicious native jar |
+| `apps/cli` — `rl [-d DIR] launch <id> --offline <name>`: data dir, settings, discovery, meta chain + resolution (saves `mmc-pack.json`), Java check writing `Java*` settings, compatibility check, library / FML / asset update, natives, assets, command, launch, play-time and `lastLaunchTime` | `createLaunchTask` | **E2E** (`tests/e2e/run.sh`): real OpenJDK 21 + Xvfb + Mesa launches vanilla 1.21.4 to the title screen (texture atlases created, screenshot captured) |
+
+Known gaps: Microsoft accounts (offline only), jar mods (`ModMinecraftJar`),
+auto Java download, pre-launch/post-exit/pre-load commands are not executed yet,
+no log level parsing, no crash detection, legacy/loader E2E runs not done.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -181,9 +193,8 @@ launch task, progress reporting to a UI.
 
 ## Next steps (in order)
 
-1. Launch execution: `ExtractNatives`, `ReconstructAssets`, `ModMinecraftJar`, Java
-   check (`JavaSignature`), process spawning and supervision, log capture — first real
-   end-to-end: our launcher starts vanilla 1.21.4 with a real JVM, offline account.
+1. E2E for Fabric/Forge/NeoForge/Quilt and a legacy version (Java 8 in the e2e
+   image); pre/post commands; `ModMinecraftJar`; log levels and crash detection.
 3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.

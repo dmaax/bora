@@ -104,9 +104,14 @@ services are always mocked in CI (GOAL §9: no real Microsoft credentials in CI)
 
 ## 5. E2E (real game)
 
-Per OS, nightly/manual: create instance → install loader → download → launch real
-Minecraft with an offline account → detect "Sound engine started"/"Created: … textures"
-log line → kill → verify exit handling. One run per loader family.
+`tests/e2e/run.sh <out dir> [mc version]` builds `rl`, then in a container with
+OpenJDK 21, Xvfb and Mesa (software OpenGL) creates a fresh data dir with one
+instance, runs `rl -d … launch inst --offline Steve`, waits for
+`Created: …minecraft:textures/atlas` in the game log (title screen), captures
+`screen.png` from the virtual display and stops the game. Asset objects are
+borrowed read-only from the oracle cache to save bandwidth; everything else
+(meta, libraries, asset index) is downloaded by `rl`. Result in `<out>/result`
+(`menu` = success). Still to add: one run per loader family and a legacy version.
 
 ## 6. Commands
 
