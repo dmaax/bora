@@ -73,6 +73,20 @@ def main(out: Path, dest: Path, scenario: Path):
                 continue
             tree.append(f"{rel}/" if p.is_dir() else f"{rel} {p.stat().st_size}")
     (dest / "instance-tree.txt").write_text("\n".join(tree) + "\n")
+    # Meta version files Prism resolved the components from (data/meta is a symlink
+    # to the shared cache, /cache/meta inside the container = oracle/cache/meta here).
+    meta_root = data / "meta"
+    if not meta_root.exists():
+        meta_root = Path(__file__).resolve().parents[2] / "oracle" / "cache" / "meta"
+    if (dest / "meta").exists():
+        shutil.rmtree(dest / "meta")
+    for inst in inst_dirs:
+        pack = json.loads((inst / "mmc-pack.json").read_text())
+        for c in pack["components"]:
+            src = meta_root / c["uid"] / f'{c["version"]}.json'
+            if src.exists():
+                (dest / "meta" / c["uid"]).mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dest / "meta" / c["uid"] / f'{c["version"]}.json')
     if (dest / "before").exists():
         shutil.rmtree(dest / "before")
     shutil.copytree(scenario / "data", dest / "before")
