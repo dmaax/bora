@@ -14,8 +14,9 @@ use crate::version_file::{Require, VersionFile};
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum ResolveError {
-    #[error("Some component metadata load tasks failed: {0}")]
-    LoadFailed(String),
+    /// Components whose version file could not be loaded: `(uid, version)`.
+    #[error("Some component metadata load tasks failed: {}", .0.iter().map(|(u, v)| format!("{u}:{v}")).collect::<Vec<_>>().join(", "))]
+    LoadFailed(Vec<(String, String)>),
     #[error("Conflicting requirements detected during dependency checking!")]
     ConflictingRequirements,
     #[error("Instance has conflicting dependencies.")]
@@ -135,14 +136,14 @@ impl Resolver<'_> {
                         c.custom = custom;
                         c.loaded = true;
                     }
-                    None => failed.push(format!("{}:{}", c.entry.uid, c.entry.version)),
+                    None => failed.push((c.entry.uid.clone(), c.entry.version.clone())),
                 }
             }
             if c.loaded {
                 c.update_cached_data();
             }
         }
-        if failed.is_empty() { Ok(()) } else { Err(ResolveError::LoadFailed(failed.join(", "))) }
+        if failed.is_empty() { Ok(()) } else { Err(ResolveError::LoadFailed(failed)) }
     }
 
     /// Resolve `pack` in place (`ComponentUpdateTask` in Resolution mode).

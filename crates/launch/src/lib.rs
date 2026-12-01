@@ -12,6 +12,7 @@
 pub mod cmdline;
 pub mod env;
 pub mod java_version;
+pub mod runtime;
 pub mod session;
 pub mod target;
 
