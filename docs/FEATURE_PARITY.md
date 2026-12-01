@@ -101,11 +101,11 @@ meta) except where noted.
 
 | ID | Feature | Meta uid | Parity test | Status |
 |---|---|---|---|---|
-| LDR-01 | Forge (modern, installer-processed in meta) | `net.minecraftforge` | e2e + oracle argv | P |
-| LDR-02 | Legacy Forge (≤1.5.2 jar mods + FML libs) | `net.minecraftforge` | e2e | P |
-| LDR-03 | NeoForge | `net.neoforged` | e2e + oracle argv | P |
-| LDR-04 | Fabric (+ intermediary `net.fabricmc.intermediary`) | `net.fabricmc.fabric-loader` | e2e + oracle argv | P |
-| LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | P |
+| LDR-01 | Forge (modern, installer-processed in meta) | `net.minecraftforge` | e2e + oracle argv | IT |
+| LDR-02 | Legacy Forge (≤1.5.2 jar mods + FML libs) | `net.minecraftforge` | e2e | IT |
+| LDR-03 | NeoForge | `net.neoforged` | e2e + oracle argv | IT |
+| LDR-04 | Fabric (+ intermediary `net.fabricmc.intermediary`) | `net.fabricmc.fabric-loader` | e2e + oracle argv | IT |
+| LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | IT |
 | LDR-06 | LiteLoader | `com.mumfrey.liteloader` | oracle argv | P |
 | LDR-07 | "Install loader" dialog: list compatible loader versions for current MC, recommended marking | `ui/dialogs/InstallLoaderDialog.cpp` | e2e (UI) | NI |
 | LDR-08 | Loader detection for mod platform queries (`ModPlatform::ModLoaderType`), override per instance (`ModDownloadLoaders`) | `modplatform/ModIndex.cpp` | unit | NI |

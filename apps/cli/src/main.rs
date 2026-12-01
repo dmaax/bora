@@ -215,9 +215,10 @@ async fn launch(args: Args) -> Result<i32> {
     // `LaunchCommand`'s constructor — i.e. while `createLaunchTask` assembles
     // the steps, before components are resolved and before CheckJava runs —
     // so all three commands (pre-load, pre-launch, post-exit) see the same
-    // early environment, built from the stored settings only. (The component
-    // list itself is already loaded, like Prism's instance constructor does.)
-    let instance = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
+    // early environment, built from the stored settings and the components as
+    // loaded from mmc-pack.json (org.lwjgl is only added by resolution, which
+    // runs as a later launch step).
+    let instance_early = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
     let early_settings = LaunchSettings::from_settings(&inst, &global)?;
     let early_runtime = RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: RuntimeContext::current_system().into() };
     let early_profile = rl_meta::LaunchProfile::default();
@@ -232,7 +233,7 @@ async fn launch(args: Args) -> Result<i32> {
         fs: &fs,
     };
     let branding = Branding { name: NAME.into(), display_name: DISPLAY_NAME.into(), version: VERSION.into() };
-    let early_ctx = LaunchContext { instance: &instance, settings: &early_settings, profile: &early_profile, runtime: &early_runtime, host: &host, branding: &branding };
+    let early_ctx = LaunchContext { instance: &instance_early, settings: &early_settings, profile: &early_profile, runtime: &early_runtime, host: &host, branding: &branding };
     let raw: BTreeMap<String, String> = std::env::vars().collect();
     let command_env = create_environment(&early_ctx, &raw);
 
@@ -309,6 +310,9 @@ async fn launch(args: Args) -> Result<i32> {
     // Profile + game file update
     let built = instance_profile::build(&inst_root, &data.join("meta"), &ctx)?;
     let profile = &built.profile;
+    // The game context runs after resolution: org.lwjgl (LWJGL 2) has been
+    // added as a component by then, and `-DLWJGL_DISABLE_XRANDR` depends on it.
+    let instance = InstanceInfo { has_lwjgl2: built.components.iter().any(|c| c.uid == "org.lwjgl"), ..instance_early.clone() };
     if let Some(java_major) = Some(rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major)
         && !profile.compatible_java_majors.is_empty()
         && !profile.compatible_java_majors.contains(&(java_major as i64))

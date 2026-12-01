@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 (after M11) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-01 (after M12) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -228,6 +228,41 @@ already oracle-tested in M5; M11 adds the execution, the CLI step ordering,
 and the jar-mod builder with its oracle evidence (VER-14, LAUNCH-03 now IT;
 LDR-02 pending its E2E run).
 
+## M12 — Loader and legacy E2E matrix (2026-12-01)
+
+Real Minecraft launched by `rl` to the main menu, one run per family
+(`tests/e2e/run.sh <out> <mc> [uid@version…]`, Xvfb + Mesa llvmpipe; the
+screenshot and game log land in `<out>`):
+
+| Scenario | JVM | Result | Notes |
+|---|---|---|---|
+| vanilla 1.21.4 (M9) | 21 | menu | title screen, atlas lines |
+| Fabric 0.20.1 on 1.21.1 | 21 | menu | "Loading Minecraft 1.21.1 with Fabric Loader 0.20.1" |
+| Quilt 0.30.2 on 1.21.1 | 21 | menu | |
+| NeoForge 21.1.268 on 1.21.1 | 21 | menu | |
+| Forge 47.4.28 on 1.20.1 | 17 | menu | ForgeWrapper entry point |
+| Forge 14.23.5.2859 on 1.12.2 | 8 | menu | LaunchWrapper/FML tweaker |
+| vanilla 1.7.10 | 8 | menu | LWJGL 2.9.4 |
+| Forge 7.8.1.738 on 1.5.2 | 8 | menu | jar-modded `bin/minecraft.jar` built by our `ModMinecraftJar` port, FML loads 3 mods, jar removed at finalize |
+
+The JVM is picked per Minecraft era from the version's `compatibleJavaMajors`
+(21 / OpenJDK 17 / Temurin 8 in the image). Two fixes came out of the matrix:
+
+- **Regression** (introduced in M11): moving the game `InstanceInfo` ahead of
+  component resolution froze `has_lwjgl2` at its pre-resolution value, so
+  `-DLWJGL_DISABLE_XRANDR=true` was never passed — LWJGL2 versions crashed in
+  `LinuxDisplay.getAvailableDisplayModes` (AIOOBE). The game context is now
+  built after resolution (the launch-commands context stays pre-resolution,
+  matching Prism); verified equal to the oracle argv for forge-1.5.2.
+- The e2e image now ships `xrandr` (`x11-xserver-utils`): LWJGL2's XRandR
+  helper shells out to the `xrandr` binary to enumerate display modes, so a
+  desktop-like environment needs it. With both fixes all three legacy runs
+  reach the menu.
+
+LDR-01…05 → IT (oracle launch argv had covered them partially since M5; the
+e2e runs complete the evidence). Not covered by e2e yet: LiteLoader, beta
+versions, legacy Forge 1.12- (coremod-heavy packs).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -236,8 +271,10 @@ LDR-02 pending its E2E run).
 
 ## Next steps (in order)
 
-1. E2E for Fabric/Forge/NeoForge/Quilt and a legacy version (Java 8 in the e2e
-   image); pre/post commands; `ModMinecraftJar`; log levels and crash detection.
+1. Log level parsing (`MessageLevel::guessLevel`), crash detection (`InstanceTask`
+   post-launch monitoring) and `ScanModFolders` — the remaining launch-pipeline
+   pieces; then UI spike S-UI-1 (Slint vs egui).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-3. UI spike S-UI-1 (Slint vs egui) in parallel once `instance` can list real data.
+3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,
+   already captured as contract fixtures in the oracle scenarios).

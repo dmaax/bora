@@ -121,10 +121,11 @@ Launch-script `traits` order is random in Prism (QSet): compare as a set.
 See `docs/IMPLEMENTATION_STATUS.md` → "Next steps" and the latest milestone. As of
 2026-12-01: core formats, meta/profile assembly, dependency resolution, launch
 command construction, download engine, game file update, post-launch state
-materialisation (uuid, full settings write, JavaSignature), jar modding and the
-pre-load/pre-launch/post-exit commands are done and verified against Prism;
-`rl` launches vanilla 1.21.4 to the title screen. Not started: UI, Microsoft
-auth flow, mods/resource packs, mod platforms, modpacks, Java management,
-console/log UI, updater, packaging.
+materialisation (uuid, full settings write, JavaSignature), jar modding, the
+pre-load/pre-launch/post-exit commands and the loader E2E matrix (vanilla,
+Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu) are done
+and verified against Prism. Not started: UI, Microsoft auth flow, mods/resource
+packs, mod platforms, modpacks, Java management, console/log UI, updater,
+packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).
