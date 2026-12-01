@@ -85,6 +85,12 @@ tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
     launches offline and downloads nothing;
   * a profile without `skin{id,url,variant}` and `capes[]` is silently dropped, so
     `--profile <name>` finds nothing and Prism idles with no window.
+  * `fakejava` must report a Java major listed in the components'
+    `compatibleJavaMajors` (scenario file `java-version`), otherwise
+    `VerifyJavaInstall` fails and Prism blocks on an error dialog.
+- Run everything with `tests/parity/run-all.sh [scenario…]` (refreshes fixtures).
+- Comparators must treat launch-script `traits` lines as a set (Prism keeps them in a
+  `QSet`, whose iteration order changes between runs).
 - Outputs in `tests/parity/out/<name>/`: `fakejava.jsonl` (checker calls + launch
   argv/env/cwd/stdin), `auth.jsonl` (every auth request), `prism.stdout`, the whole
   data dir as Prism left it (instance.cfg, mmc-pack.json, metacache, …).

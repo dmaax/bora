@@ -52,6 +52,35 @@ Findings from the first oracle run (all must be reproduced):
 - `sessionId` in the launch script is `token:<access token>:<profile id>`; `userType msa`.
 - A profile without `skin{id,url,variant}` makes Prism drop the whole account profile.
 
+### M3 — Oracle scenario matrix (2026-12-01)
+
+12 scenarios captured from Prism 12.0.0 into `tests/fixtures/prism-12/` (≈1 MB):
+vanilla 1.21.4, 1.7.10, 1.2.5, b1.7.3; Fabric 0.20.1 and Quilt 0.30.2 on 1.21.1;
+Forge 47.4.28 (1.20.1), 14.23.5.2859 (1.12.2), 7.8.1.738 (1.5.2); NeoForge 21.1.268;
+LiteLoader 1.12.2; `tricky-settings`.
+
+| Test | Result |
+|---|---|
+| 24 Qt-written `.cfg` files re-saved byte-identically (`crates/config/tests/prism_golden.rs`) | Pass |
+| `tricky-settings`: values Prism *used* (launch argv/stdin/env) equal what `rl-config` reads (`prism_read_semantics.rs`) | Pass |
+| 12 Prism-written `mmc-pack.json` re-serialised byte-identically | Pass |
+| `rl-instance`: discovery + `instgroups.json` | Unit-tested (no oracle yet: Prism only writes groups on UI changes) |
+
+More findings (to reproduce in the launch pipeline):
+- Launch script `traits` lines come from a `QSet`: order varies between runs; compare as a set.
+- `INST_JAVA_ARGS` seen by pre-launch/post-exit commands differs from the game's: it is
+  computed before meta/Java are known (has `-XX:PermSize=128m`, lacks meta `+jvmArgs`).
+- Join-server with quick-play-capable versions still goes through the launch script
+  (`serverAddress`/`serverPort`), not `--quickPlayMultiplayer`.
+- Wrapper command values containing `=` are stored quoted; wrapper env reaches the game.
+- `-DLWJGL_DISABLE_XRANDR=true` is added for LWJGL2 versions when `xrandr` is missing.
+- Legacy (≤1.5.2): `NewLaunchLegacy.jar` prepended to the classpath, `launcher legacy`,
+  positional `<user> <session>` params, assets reconstructed into `minecraft/resources`;
+  Forge 1.5.2 adds `-Dfml.ignoreInvalidMinecraftCertificates=true
+  -Dfml.ignorePatchDiscrepancies=true`, FML libs land in `minecraft/lib`, the classpath
+  uses the jar-modded `minecraft.jar`.
+- Forge ≥1.13 and NeoForge launch through `io.github.zekerzhayard.forgewrapper.installer.Main`.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -60,10 +89,11 @@ Findings from the first oracle run (all must be reproduced):
 
 ## Next steps (in order)
 
-1. More oracle scenarios: tricky `instance.cfg` values (`;,="\#@`, unicode, Env JSON,
-   custom JVM args, wrapper/pre-launch commands, window/memory overrides), Fabric,
-   Quilt, Forge, NeoForge, 1.12.2, 1.7.10, legacy (≤1.5.2, alpha/beta).
-2. `instance`: discovery, `instgroups.json`, instance `uuid` assignment.
+1. `meta` crate: OneSix/Mojang version-file parsing, GradleSpecifier, rules, natives,
+   LaunchProfile assembly — target: reproduce every captured classpath and launch
+   script (traits compared as a set).
+2. Launch argument/script/env builder in `launch`, checked against all 12 scenarios.
+3. Instance `uuid` assignment, all-settings materialisation after launch, `JavaSignature`.
 4. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 5. UI spike S-UI-1 (Slint vs egui) in parallel once `instance` can list real data.
