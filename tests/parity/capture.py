@@ -3,14 +3,21 @@
 (tests/fixtures/prism-12/<name>). Stdlib only; run with `python3 -I`.
 
 Normalisation keeps everything Prism decided and drops what came from the host:
-argv[0] (our fakejava path) -> <JAVA>, the bundled NewLaunch.jar path -> <NEWLAUNCH>,
-environment reduced to the variables Prism itself sets for the game."""
+argv[0] (our fakejava path) -> <JAVA>, the bundled share dir -> <PRISM_SHARE>.
+Environments are reduced to what Prism added or changed relative to the
+environment of its Java checker call (which Prism runs with CleanEnviroment())."""
 import json, shutil, sys
 from pathlib import Path
 
 LAUNCHER_ENV = ("INST_NAME", "INST_ID", "INST_DIR", "INST_MC_DIR", "INST_JAVA", "INST_JAVA_ARGS", "NO_COLOR",
                 "MANGOHUD", "LD_PRELOAD", "DRI_PRIME", "__NV_PRIME_RENDER_OFFLOAD", "__VK_LAYER_NV_optimus",
                 "__GLX_VENDOR_LIBRARY_NAME", "MESA_LOADER_DRIVER_OVERRIDE", "GALLIUM_DRIVER", "LIBGL_KOPPER_DRI2")
+
+IGNORED_ENV = {"FAKEJAVA_OUT", "PWD", "SHLVL", "_", "OLDPWD"}
+
+def env_delta(env: dict, baseline: dict) -> dict:
+    return {k: norm(v) for k, v in sorted(env.items())
+            if k not in IGNORED_ENV and (k in LAUNCHER_ENV or baseline.get(k) != v)}
 
 def norm(s: str) -> str:
     return s.replace("/opt/prism/share/PrismLauncher/", "<PRISM_SHARE>/").replace("/opt/rl/fakejava", "<JAVA>")
@@ -20,13 +27,14 @@ def main(out: Path, dest: Path, scenario: Path):
     recs = [json.loads(l) for l in (out / "fakejava.jsonl").read_text().splitlines()]
     launches = [r for r in recs if not r["checker"]]
     checks = [r for r in recs if r["checker"]]
+    baseline = checks[0]["env"] if checks else {}
     golden = {
         "java_checks": [[norm(a) for a in r["argv"]] for r in checks],
         "launches": [{
             "argv": [norm(a) for a in r["argv"]],
             "cwd": r["cwd"],
             "stdin": r["stdin"],
-            "env": {k: norm(v) for k, v in sorted(r["env"].items()) if k in LAUNCHER_ENV},
+            "env": env_delta(r["env"], baseline),
         } for r in launches],
         "prism_exit": (out / "prism.exit").read_text().strip(),
     }
@@ -50,6 +58,21 @@ def main(out: Path, dest: Path, scenario: Path):
     for f in files:
         (dest / "after" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(data / f, dest / "after" / f)
+    # Files written by scenario pre-launch/post-exit commands (environment dumps).
+    for name in ("prelaunch.env", "postexit.env"):
+        if (out / name).exists():
+            env = dict(l.split("=", 1) for l in (out / name).read_text().splitlines() if "=" in l)
+            keep = env_delta(env, baseline)
+            (dest / (name + ".json")).write_text(json.dumps(keep, indent=2, ensure_ascii=False) + "\n")
+    # Instance tree as Prism left it (natives extraction, jar mods, created folders).
+    tree = []
+    for inst in inst_dirs:
+        for p in sorted(inst.rglob("*")):
+            rel = p.relative_to(data)
+            if any(part in ("logs", "crash-reports") for part in rel.parts):
+                continue
+            tree.append(f"{rel}/" if p.is_dir() else f"{rel} {p.stat().st_size}")
+    (dest / "instance-tree.txt").write_text("\n".join(tree) + "\n")
     if (dest / "before").exists():
         shutil.rmtree(dest / "before")
     shutil.copytree(scenario / "data", dest / "before")
