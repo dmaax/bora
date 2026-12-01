@@ -1,0 +1,12 @@
+[package]
+name = "rl-paths"
+description = "Data directory resolution compatible with Prism Launcher (portable, --dir, env, platform defaults)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
