@@ -1,4 +1,5 @@
 /target
 /reference/
 /oracle/
+/tests/parity/out/
 *.swp
