@@ -1,0 +1,12 @@
+{
+  "prism_args": [
+    "--profile",
+    "MockPlayer"
+  ],
+  "java_version": "17.0.13",
+  "host_files": [],
+  "screen_available_size": [
+    800,
+    800
+  ]
+}

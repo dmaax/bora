@@ -1,0 +1,14 @@
+{
+  "prism_args": [
+    "--profile",
+    "MockPlayer"
+  ],
+  "java_version": "21.0.5",
+  "host_files": [
+    "/usr/lib/x86_64-linux-gnu/libc.so.6"
+  ],
+  "screen_available_size": [
+    800,
+    800
+  ]
+}

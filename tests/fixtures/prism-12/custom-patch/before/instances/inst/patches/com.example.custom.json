@@ -1,0 +1,15 @@
+{
+    "formatVersion": 1,
+    "uid": "com.example.custom",
+    "version": "1.0",
+    "name": "Custom",
+    "order": 50,
+    "+jvmArgs": ["-Dcustom.libdir=${library_directory}", "-Dcustom.game=${game_directory}", "-Dcustom.unknown=${not_a_token}x"],
+    "+traits": ["customTrait"],
+    "+tweakers": ["com.example.Tweaker"],
+    "+agents": [{"name": "com.example:agent:1.0", "MMC-hint": "local", "argument": "foo=bar"}],
+    "+libraries": [
+        {"name": "com.example:locallib:1.0", "MMC-hint": "local"},
+        {"name": "com.example:osxonly:1.0", "MMC-hint": "local", "rules": [{"action": "allow", "os": {"name": "osx"}}]}
+    ]
+}

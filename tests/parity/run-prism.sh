@@ -10,6 +10,9 @@ inst="$(cat "$scenario/instance-id" 2>/dev/null || echo inst)"
 # Java version fakejava reports; must be in the components' compatibleJavaMajors
 # or Prism's VerifyJavaInstall fails the launch (modal error = hang).
 java_version="$(cat "$scenario/java-version" 2>/dev/null || echo 21.0.5)"
+# Extra Prism CLI arguments (one per line), e.g. --offline/<name> or --profile/<name>.
+extra=()
+[ -f "$scenario/prism-args" ] && mapfile -t extra < "$scenario/prism-args"
 prism="$root/oracle/prism-12.0.0"
 [ -x "$prism/AppRun" ] || { echo "missing $prism (see docs/TESTING.md)"; exit 2; }
 (cd "$root" && cargo build -q -p rl-fakejava -p rl-mock-mcauth)
@@ -34,5 +37,5 @@ docker run --rm "${hosts[@]}" \
   -v "$prism:/opt/prism:ro" -v "$root/target/debug:/opt/rl:ro" \
   -v "$root/tests/parity/inside.sh:/opt/inside.sh:ro" \
   -v "$(cd "$out" && pwd):/work" -v "$root/oracle/cache:/cache" \
-  rl-prism-oracle:12.0.0 bash /opt/inside.sh "$inst"
+  rl-prism-oracle:12.0.0 bash /opt/inside.sh "$inst" "${extra[@]}"
 echo "prism exit: $(cat "$out/prism.exit")"

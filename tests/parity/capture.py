@@ -55,9 +55,16 @@ def main(out: Path, dest: Path, scenario: Path):
         for f in ("instance.cfg", "mmc-pack.json"):
             if (inst / f).exists():
                 files.append(f"instances/{inst.name}/{f}")
+    if (dest / "after").exists():
+        shutil.rmtree(dest / "after")
     for f in files:
         (dest / "after" / f).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(data / f, dest / "after" / f)
+    # Custom component patches and instance-local libraries are part of the profile.
+    for inst in inst_dirs:
+        for sub in ("patches", "libraries", "jarmods"):
+            if (inst / sub).is_dir():
+                shutil.copytree(inst / sub, dest / "after" / "instances" / inst.name / sub)
     # Files written by scenario pre-launch/post-exit commands (environment dumps).
     for name in ("prelaunch.env", "postexit.env"):
         if (out / name).exists():
@@ -101,6 +108,18 @@ def main(out: Path, dest: Path, scenario: Path):
             if data_idx.get("virtual") or data_idx.get("map_to_resources"):
                 (dest / "assets" / "indexes").mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(idx, dest / "assets" / "indexes" / idx.name)
+    # How the scenario was run (CLI args, Java version reported by fakejava).
+    args_file = scenario / "prism-args"
+    jv_file = scenario / "java-version"
+    host_files = scenario / "host-files"
+    (dest / "scenario.json").write_text(json.dumps({
+        "prism_args": args_file.read_text().split() if args_file.exists() else ["--profile", "MockPlayer"],
+        "java_version": jv_file.read_text().strip() if jv_file.exists() else "21.0.5",
+        # Paths outside the data dir that existed in the container (native lib overrides).
+        "host_files": host_files.read_text().split() if host_files.exists() else [],
+        # QGuiApplication::primaryScreen()->availableSize() under QT_QPA_PLATFORM=offscreen.
+        "screen_available_size": [800, 800],
+    }, indent=2) + "\n")
     if (dest / "before").exists():
         shutil.rmtree(dest / "before")
     shutil.copytree(scenario / "data", dest / "before")

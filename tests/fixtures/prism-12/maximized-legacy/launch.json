@@ -1,0 +1,36 @@
+{
+  "java_checks": [
+    [
+      "<JAVA>",
+      "-jar",
+      "<PRISM_SHARE>/JavaCheck.jar"
+    ]
+  ],
+  "launches": [
+    {
+      "argv": [
+        "<JAVA>",
+        "-Duser.language=en",
+        "-DLWJGL_DISABLE_XRANDR=true",
+        "-Xms512m",
+        "-Xmx4096m",
+        "-Djava.library.path=/work/data/instances/inst/natives",
+        "-cp",
+        "<PRISM_SHARE>/NewLaunchLegacy.jar:<PRISM_SHARE>/NewLaunch.jar:/work/data/libraries/net/java/jinput/jinput/2.0.5/jinput-2.0.5.jar:/work/data/libraries/net/java/jutils/jutils/1.0.0/jutils-1.0.0.jar:/work/data/libraries/org/lwjgl/lwjgl/lwjgl/2.9.4-nightly-20150209/lwjgl-2.9.4-nightly-20150209.jar:/work/data/libraries/org/lwjgl/lwjgl/lwjgl_util/2.9.4-nightly-20150209/lwjgl_util-2.9.4-nightly-20150209.jar:/work/data/libraries/com/mojang/minecraft/1.2.5/minecraft-1.2.5-client.jar",
+        "org.prismlauncher.EntryPoint"
+      ],
+      "cwd": "/work/data/instances/inst/minecraft",
+      "stdin": "param MockPlayer\nparam token:mock-minecraft-access-token:c0ffee00c0ffee00c0ffee00c0ffee00\nparam --gameDir\nparam /work/data/instances/inst/minecraft\nparam --assetsDir\nparam /work/data/instances/inst/minecraft/resources\nwindowTitle Prism Launcher: Maximized Legacy\nwindowParams maximized\nlauncherBrand PrismLauncher\nlauncherVersion 12.0.0\ninstanceName Maximized Legacy\ninstanceIconKey Maximized Legacy\ninstanceIconPath icon.png\nuserName MockPlayer\nsessionId token:mock-minecraft-access-token:c0ffee00c0ffee00c0ffee00c0ffee00\ntraits legacyLaunch\ntraits texturepacks\ntraits legacyServices\nlauncher legacy\nlaunch\n",
+      "env": {
+        "INST_DIR": "/work/data/instances/inst",
+        "INST_ID": "inst",
+        "INST_JAVA": "<JAVA>",
+        "INST_JAVA_ARGS": "-Duser.language=en -DLWJGL_DISABLE_XRANDR=true -Xms512m -Xmx4096m",
+        "INST_MC_DIR": "/work/data/instances/inst/minecraft",
+        "INST_NAME": "Maximized Legacy",
+        "NO_COLOR": "1"
+      }
+    }
+  ],
+  "prism_exit": "0"
+}

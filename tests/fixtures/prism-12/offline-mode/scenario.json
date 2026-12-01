@@ -1,0 +1,12 @@
+{
+  "prism_args": [
+    "--offline",
+    "Steve"
+  ],
+  "java_version": "21.0.5",
+  "host_files": [],
+  "screen_available_size": [
+    800,
+    800
+  ]
+}
