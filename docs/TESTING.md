@@ -104,14 +104,18 @@ services are always mocked in CI (GOAL §9: no real Microsoft credentials in CI)
 
 ## 5. E2E (real game)
 
-`tests/e2e/run.sh <out dir> [mc version]` builds `rl`, then in a container with
-OpenJDK 21, Xvfb and Mesa (software OpenGL) creates a fresh data dir with one
-instance, runs `rl -d … launch inst --offline Steve`, waits for
-`Created: …minecraft:textures/atlas` in the game log (title screen), captures
-`screen.png` from the virtual display and stops the game. Asset objects are
+`tests/e2e/run.sh <out dir> <mc version> [component uid@version…]` builds `rl`,
+then in a container with OpenJDK 21 + Temurin 8, Xvfb and Mesa (software
+OpenGL) creates a fresh data dir with one instance, runs `rl -d … launch inst
+--offline Steve`, waits for `Created: …minecraft:textures/atlas` in the game
+log (title screen), captures `screen.png` from the virtual display and stops
+the game. Component versions match the oracle scenarios (e.g.
+`net.fabricmc.fabric-loader@0.20.1`); LWJGL2-era versions get the Java 8 JRE
+and `E2E_LEGACY=1` switches the "menu" marker to "still running after
+E2E_SETTLE seconds" (they log no atlas line). Asset objects and libraries are
 borrowed read-only from the oracle cache to save bandwidth; everything else
-(meta, libraries, asset index) is downloaded by `rl`. Result in `<out>/result`
-(`menu` = success). Still to add: one run per loader family and a legacy version.
+(meta, asset index) is downloaded by `rl`. Result in `<out>/result`
+(`menu` = success).
 
 ## 6. Commands
 
