@@ -7,6 +7,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 scenario="$(cd "$1" && pwd)"; out="$2"
 inst="$(cat "$scenario/instance-id" 2>/dev/null || echo inst)"
+# Java version fakejava reports; must be in the components' compatibleJavaMajors
+# or Prism's VerifyJavaInstall fails the launch (modal error = hang).
+java_version="$(cat "$scenario/java-version" 2>/dev/null || echo 21.0.5)"
 prism="$root/oracle/prism-12.0.0"
 [ -x "$prism/AppRun" ] || { echo "missing $prism (see docs/TESTING.md)"; exit 2; }
 (cd "$root" && cargo build -q -p rl-fakejava -p rl-mock-mcauth)
@@ -27,7 +30,7 @@ for h in login.microsoftonline.com login.live.com user.auth.xboxlive.com xsts.au
   hosts+=(--add-host "$h:127.0.0.1")
 done
 docker run --rm "${hosts[@]}" \
-  -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e ORACLE_TIMEOUT="${ORACLE_TIMEOUT:-900}" \
+  -e FAKEJAVA_VERSION="$java_version" -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e ORACLE_TIMEOUT="${ORACLE_TIMEOUT:-900}" \
   -v "$prism:/opt/prism:ro" -v "$root/target/debug:/opt/rl:ro" \
   -v "$root/tests/parity/inside.sh:/opt/inside.sh:ro" \
   -v "$(cd "$out" && pwd):/work" -v "$root/oracle/cache:/cache" \
