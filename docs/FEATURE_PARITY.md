@@ -123,7 +123,7 @@ meta) except where noted.
 | RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | P |
 | RES-08 | Data packs (per world and global `GlobalDataPacksPath`) | `minecraft/mod/DataPack.cpp`, `ui/pages/instance/DataPackPage.cpp` | C! | fixture (`DataPackParse_test`) | NI |
 | RES-09 | Worlds: list (`level.dat` NBT: name, seed, game type, last played, size, icon), copy/rename/delete/backup, copy seed, MCEdit/world tools (`WorldTools`), install/import world zip | `minecraft/World.cpp`, `WorldList.cpp`, `WorldTasks.cpp` | C! | fixture (`WorldSaveParse_test`) | NI |
-| RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | NI |
+| RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | P |
 | RES-11 | Screenshots: thumbnail grid, rename, delete, open folder, upload (Imgur — needs client ID) | `ui/pages/instance/ScreenshotsPage.cpp` | | e2e (UI) | NI |
 | RES-12 | Resource updates: check updates for mods/packs with metadata (Modrinth/CurseForge), `ModUpdateReleaseTypes` filter, changelogs, select updates | `modplatform/*CheckUpdate.cpp`, `ui/dialogs/ResourceUpdateDialog.cpp` | C! | contract | NI |
 | RES-13 | Ensure metadata: compute hashes (sha1/sha512/murmur2-CF fingerprint) and look up existing files on platforms | `modplatform/EnsureMetadataTask.cpp`, `modplatform/helpers/HashUtils.cpp` | C! | contract + unit (murmur2 vectors) | NI |

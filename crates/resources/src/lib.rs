@@ -20,6 +20,7 @@ pub mod licenses;
 pub mod modfolder;
 pub mod modmeta;
 pub mod resourcepack;
+pub mod servers;
 
 use serde_json::Value;
 

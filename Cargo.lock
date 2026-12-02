@@ -4503,6 +4503,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rl-nbt"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "rl-net"
 version = "0.1.0"
 dependencies = [
@@ -4541,6 +4549,8 @@ dependencies = [
 name = "rl-resources"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
+ "rl-nbt",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",

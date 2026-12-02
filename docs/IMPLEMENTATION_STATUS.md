@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M22) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M23) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -511,6 +511,26 @@ are UI pieces on top).
   — name/description/format columns through the new parser, refresh,
   count in the title, empty state.
 
+## M23 — `rl-nbt` + `servers.dat` (2026-12-02)
+
+- **`crates/nbt`** — Java Edition NBT (big-endian) read/write, the subset
+  Prism's servers.dat handling uses: all 12 tag types, modified-UTF8 names,
+  `TAG_List` single-element typing, root compound ("") with
+  no-trailing-bytes check, plus the gzipped variant (`level.dat`).
+  Wire format pinned by byte-level tests (root layout, servers list shape,
+  End markers) and roundtrips of every scalar/array type.
+- **`rl_resources::servers`** — port of `ServersPage.cpp`'s `Server`
+  struct + `ServersModel::load`/`saveInternal`: `servers.dat` in the
+  instance root — `name`/`ip` (trimmed on save, like the C++), `icon`
+  (base64 PNG, written only when non-empty), `acceptTextures`
+  (ASK absent / ALWAYS 1 / NEVER 0).
+  Byte-level test pins the wire shape; roundtrip covers every field
+  branch; an `examples/gen_servers.rs` helper emits a file to feed the
+  real game (RES-10's file format half → P).
+- Not yet (RES-10's remainder): the GUI page (edit/add/remove/reorder),
+  the server-list ping (SLP) and DNS SRV resolution (`McClient`/
+  `McResolver`).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -521,7 +541,8 @@ are UI pieces on top).
 
 1. Grow the GUI: console wrap/pause, per-instance settings *editing*,
    loader picker for creation (needs meta index UI), version list (VER-08),
-   shader packs / texture packs pages on the same resourcepack core.
+   shader packs / texture packs pages on the same resourcepack core, the
+   servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,

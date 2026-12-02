@@ -8,6 +8,8 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
+rl-nbt.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml = "0.9"
