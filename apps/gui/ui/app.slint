@@ -35,11 +35,23 @@ export component MainWindow inherits Window {
     in property <string> data-dir: "";
     in property <string> details-title: "";
     in property <[DetailRow]> details;
+    // instance creation dialog
+    in-out property <bool> show-create: false;
+    in-out property <string> create-id: "";
+    in-out property <string> create-name: "";
+    in-out property <string> create-version: "";
+    in-out property <string> create-group: "";
+    // console cap (Prism's ConsoleMaxLines semantics)
+    in property <int> console-cap: 100000;
+    in property <bool> console-capped: false;
 
     callback launch-selected();
     callback refresh();
     callback select(int);
+    callback toggle-group(string);
     callback console-search-edited(string);
+    callback create-instance();
+    callback cancel-create();
 
     HorizontalLayout {
         // ---- instance list ----
@@ -56,6 +68,10 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                 }
                 Button {
+                    text: "New…";
+                    clicked => { root.show-create = true; }
+                }
+                Button {
                     text: "Refresh";
                     clicked => { root.refresh(); }
                 }
@@ -65,7 +81,7 @@ export component MainWindow inherits Window {
                     height: r.group == "" ? 44px : 30px;   // group headers are compact rows
                     background: r.group == "" ? (r.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
                     TouchArea {
-                        clicked => { root.select(i); }
+                        clicked => { if r.group != "" { root.toggle-group(r.group); } else { root.select(i); } }
                     }
                     if r.group == "": HorizontalLayout {
                         padding-left: 8px;
@@ -205,6 +221,61 @@ export component MainWindow inherits Window {
                                 }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- create-instance dialog ----
+    if root.show-create: Rectangle {
+        background: #000000aa;
+        TouchArea {
+            // click outside does nothing (explicit buttons only, like a modal)
+            clicked => {}
+        }
+        Rectangle {
+            width: 380px;
+            height: 300px;
+            background: #1d2026;
+            border-width: 1px;
+            border-color: #3a4150;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text {
+                    text: "Create instance";
+                    color: #d8dce4;
+                    font-weight: 800;
+                    font-size: 15px;
+                }
+                HorizontalLayout {
+                    Text { text: "Folder id:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.create-id; placeholder-text: "my-instance"; }
+                }
+                HorizontalLayout {
+                    Text { text: "Name:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.create-name; placeholder-text: "My Instance"; }
+                }
+                HorizontalLayout {
+                    Text { text: "Minecraft:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.create-version; placeholder-text: "1.21.4"; }
+                }
+                HorizontalLayout {
+                    Text { text: "Group:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.create-group; placeholder-text: "(none)"; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: "Create";
+                        enabled: root.create-id != "" && root.create-version != "";
+                        clicked => { root.create-instance(); }
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: "Cancel";
+                        clicked => { root.cancel-create(); }
                     }
                 }
             }

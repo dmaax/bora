@@ -8,12 +8,26 @@
 #![allow(missing_docs)]
 slint::include_modules!();
 
+mod list;
+
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
 use slint::{ComponentHandle, Model, SharedString, VecModel};
+
+use list::{build_rows, rebuild_rows, rows_of, Row};
+
+/// Prism's default `ConsoleMaxLines`.
+const CAP: usize = 100_000;
+
+#[derive(Clone)]
+enum PumpMsg {
+    Row(ConsoleRow),
+    Done { id: String, ok: bool, code: i32 },
+}
 
 /// Default data-dir resolution for the GUI (`--dir` arg or portable/env).
 fn data_dir_from_args() -> anyhow::Result<PathBuf> {
@@ -63,34 +77,6 @@ impl Status {
     }
 }
 
-/// A row in the instance list: either a group header (the group name in
-/// `group`) or an instance (`group == ""`).
-#[derive(Clone)]
-struct Row {
-    /// Group name for header rows; empty for instance rows.
-    group: String,
-    entry: Option<Entry>,
-}
-
-fn rows_of(rows: &[Row]) -> VecModel<InstanceRow> {
-    VecModel::from(
-        rows.iter()
-            .map(|r| InstanceRow {
-                label: SharedString::from(r.entry.as_ref().map(|e| e.label.as_str()).unwrap_or_default()),
-                group: SharedString::from(r.group.as_str()),
-                status: SharedString::from(r.entry.as_ref().map(|e| e.status.text()).unwrap_or_default()),
-                selected: r.entry.as_ref().is_some_and(|e| e.selected),
-            })
-            .collect::<Vec<_>>(),
-    )
-}
-
-#[derive(Clone)]
-enum PumpMsg {
-    Row(ConsoleRow),
-    Done { id: String, ok: bool, code: i32 },
-}
-
 fn main() -> anyhow::Result<()> {
     let ui = MainWindow::new()?;
     let console: Rc<VecModel<ConsoleRow>> = Rc::new(VecModel::default());
@@ -103,6 +89,8 @@ fn main() -> anyhow::Result<()> {
     let data = data_dir_from_args()?;
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::new(RefCell::new(Vec::new()));
     let rows: Rc<RefCell<Vec<Row>>> = Rc::new(RefCell::new(Vec::new()));
+    let collapsed: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
+    let groups_cache: Rc<RefCell<rl_instance::groups::GroupList>> = Rc::new(RefCell::new(Default::default()));
 
     // ---- console pump: drains lines pushed from the launch thread ----
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
@@ -125,6 +113,20 @@ fn main() -> anyhow::Result<()> {
                         if needle.is_empty() || row.text.contains(needle.as_str()) {
                             console_view.push(row);
                         }
+                        // Prism's ConsoleMaxLines: trim from the front when
+                        // the console grows past the cap.
+                        let excess = console.row_count().saturating_sub(CAP);
+                        if excess > 0 {
+                            for _ in 0..excess {
+                                console.remove(0);
+                            }
+                            for _ in 0..excess.min(console_view.row_count()) {
+                                console_view.remove(0);
+                            }
+                            if let Some(ui) = weak.upgrade() {
+                                ui.set_console_capped(true);
+                            }
+                        }
                     }
                     PumpMsg::Done { id, ok, code } => done = Some((id, ok, code)),
                 }
@@ -136,7 +138,7 @@ fn main() -> anyhow::Result<()> {
                     if let Some(e) = list.iter_mut().find(|e| e.id == id) {
                         e.status = if ok { Status::Idle } else { Status::Crashed };
                     }
-                    rebuild_rows(&rows, &list);
+                    rebuild_rows(&mut rows.borrow_mut(), &list);
                     ui.set_row_count(rows.borrow().len() as i32);
                     ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
                 }
@@ -148,9 +150,11 @@ fn main() -> anyhow::Result<()> {
 
     // ---- (re)build the grouped list ----
     let rebuild = {
-        let ui = ui.as_weak();
+        let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
+        let collapsed = collapsed.clone();
+        let groups_cache = groups_cache.clone();
         let data = data.clone();
         move || {
             let list = discover(&data);
@@ -158,8 +162,9 @@ fn main() -> anyhow::Result<()> {
             let groups = rl_instance::groups::GroupList::load(&data, &data.join("instances"))
                 .map(|(g, _)| g)
                 .unwrap_or_default();
-            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups);
-            if let Some(ui) = ui.upgrade() {
+            *groups_cache.borrow_mut() = groups;
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow());
+            if let Some(ui) = weak.upgrade() {
                 ui.set_row_count(rows.borrow().len() as i32);
                 ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
                 ui.set_data_dir(SharedString::from(data.display().to_string()));
@@ -167,6 +172,22 @@ fn main() -> anyhow::Result<()> {
         }
     };
     rebuild();
+
+    // refresh the rows from the cached entries/groups (collapse toggles)
+    let refresh_view = {
+        let weak = ui.as_weak();
+        let entries = entries.clone();
+        let rows = rows.clone();
+        let collapsed = collapsed.clone();
+        let groups_cache = groups_cache.clone();
+        move || {
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow());
+            if let Some(ui) = weak.upgrade() {
+                ui.set_row_count(rows.borrow().len() as i32);
+                ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
+            }
+        }
+    };
 
     // ---- selection ----
     {
@@ -185,7 +206,7 @@ fn main() -> anyhow::Result<()> {
             for e in entries.borrow_mut().iter_mut() {
                 e.selected = e.id == picked;
             }
-            rebuild_rows(&rows, &entries.borrow());
+            rebuild_rows(&mut rows.borrow_mut(), &entries.borrow());
             let new_rows = rows_of(&rows.borrow());
             if let Some(ui) = weak.upgrade() {
                 ui.set_instances(Rc::new(new_rows).into());
@@ -206,6 +227,64 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
+    // ---- group collapse (header click) ----
+    {
+        let collapsed = collapsed.clone();
+        let refresh_view = refresh_view.clone();
+        let weak = ui.as_weak();
+        ui.on_toggle_group(move |group| {
+            let group = group.to_string();
+            {
+                let mut set = collapsed.borrow_mut();
+                if set.contains(&group) { set.remove(&group); } else { set.insert(group.clone()); }
+            }
+            refresh_view();
+            if let Some(ui) = weak.upgrade() {
+                let state = if collapsed.borrow().contains(&group) { "collapsed" } else { "expanded" };
+                ui.set_status_text(SharedString::from(format!("Group {group} {state}")));
+            }
+        });
+    }
+
+    // ---- instance creation ----
+    {
+        let data = data.clone();
+        let rebuild = rebuild.clone();
+        let weak = ui.as_weak();
+        ui.on_create_instance(move || {
+            let Some(ui) = weak.upgrade() else { return };
+            let id = ui.get_create_id().to_string();
+            let name = ui.get_create_name().to_string();
+            let version = ui.get_create_version().to_string();
+            let group = ui.get_create_group().to_string();
+            let group = if group.is_empty() { None } else { Some(group) };
+            let name = if name.is_empty() { id.clone() } else { name };
+            let create = rl_instance::create::VanillaCreate {
+                minecraft_version: version,
+                loader: None,
+                name,
+                icon_key: "default".into(),
+                group,
+            };
+            match rl_instance::create::create_vanilla(&data, &id, &create) {
+                Ok(path) => {
+                    ui.set_show_create(false);
+                    ui.set_status_text(SharedString::from(format!("Created {}", path.display())));
+                    rebuild();
+                }
+                Err(e) => {
+                    ui.set_status_text(SharedString::from(format!("Create failed: {e}")));
+                }
+            }
+        });
+        let weak2 = ui.as_weak();
+        ui.on_cancel_create(move || {
+            if let Some(ui) = weak2.upgrade() {
+                ui.set_show_create(false);
+            }
+        });
+    }
+
     // ---- console search ----
     {
         let console = console.clone();
@@ -221,11 +300,7 @@ fn main() -> anyhow::Result<()> {
             let shown = matches.len();
             console_view.set_vec(matches);
             if let Some(ui) = weak.upgrade() {
-                ui.set_console_filtered_info(SharedString::from(format!(
-                    "{} / {} lines",
-                    shown,
-                    console.row_count()
-                )));
+                ui.set_console_filtered_info(SharedString::from(format!("{} / {} lines", shown, console.row_count())));
             }
         });
     }
@@ -248,7 +323,7 @@ fn main() -> anyhow::Result<()> {
                 if let Some(e) = list.iter_mut().find(|e| e.id == id) {
                     e.status = Status::Running;
                 }
-                rebuild_rows(&rows, &list);
+                rebuild_rows(&mut rows.borrow_mut(), &list);
             }
             ui_handle.set_instances(Rc::new(rows_of(&rows.borrow())).into());
 
@@ -301,10 +376,7 @@ fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path,
             },
         );
         let inst = InstanceSettings::new(SettingsFile::load(&inst_dir.join("instance.cfg"), Flavor::native()).ok()?);
-        let mut out = vec![DetailRow {
-            key: SharedString::from("id"),
-            value: SharedString::from(id),
-        }];
+        let mut out = vec![DetailRow { key: SharedString::from("id"), value: SharedString::from(id) }];
         // components from mmc-pack.json
         let pack: serde_json::Value = serde_json::from_slice(&std::fs::read(inst_dir.join("mmc-pack.json")).ok()?).ok()?;
         let mut comps = Vec::new();
@@ -327,42 +399,6 @@ fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path,
     .unwrap_or_default();
     details.set_vec(rows);
     ui.set_details_title(SharedString::from(format!("Instance {id}")));
-}
-
-/// Header rows interleaved with instance rows, group order from
-/// `instgroups.json`, ungrouped instances first (Prism's "ungrouped" section).
-fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList) -> Vec<Row> {
-    let mut out = Vec::new();
-    let mut grouped: Vec<(String, Vec<Entry>)> = Vec::new();
-    for e in entries {
-        let g = groups.group_of(&e.id);
-        if let Some(g) = g {
-            if let Some(slot) = grouped.iter_mut().find(|(name, _)| name == g) {
-                slot.1.push(e.clone());
-            } else {
-                grouped.push((g.to_owned(), vec![e.clone()]));
-            }
-        } else {
-            // ungrouped instances go into the flat list on top
-            out.push(Row { group: String::new(), entry: Some(e.clone()) });
-        }
-    }
-    for (name, members) in grouped {
-        out.push(Row { group: name.clone(), entry: None });
-        out.extend(members.into_iter().map(|e| Row { group: String::new(), entry: Some(e) }));
-    }
-    out
-}
-
-/// Refresh selection flags in the interleaved rows.
-fn rebuild_rows(rows: &Rc<RefCell<Vec<Row>>>, entries: &[Entry]) {
-    let mut r = rows.borrow_mut();
-    for row in r.iter_mut() {
-        if let Some(e) = &mut row.entry {
-            e.selected = entries.iter().find(|x| x.id == e.id).is_some_and(|x| x.selected);
-            e.status = entries.iter().find(|x| x.id == e.id).map(|x| x.status).unwrap_or(e.status);
-        }
-    }
 }
 
 /// The GUI's `EventSink`: console lines go through a channel into the event loop.

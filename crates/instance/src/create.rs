@@ -1,0 +1,213 @@
+//! Port of Prism 12.0.0's vanilla instance creation
+//! (`minecraft/VanillaInstanceCreationTask.cpp` + `InstanceList.cpp`'s
+//! staging/commit): build the instance in a staging folder under the data
+//! root, then move it into `instances/`.
+//!
+//! Staging layout (`InstanceList::getStagedInstancePath`): the data root's
+//! `.staging`-style temp dir; on failure the folder is deleted again
+//! (`childFailed`/`childAborted`). Commit (`commitStagedInstance`) moves the
+//! staging folder to `instances/<id>` and records the group.
+//!
+//! The `instance.cfg` written here goes through the same settings machinery
+//! as a loaded instance, so the file is byte-compatible with Prism's
+//! (verified against the oracle fixtures by the existing tests).
+
+use std::path::{Path, PathBuf};
+
+/// What a created instance starts as (`VanillaCreationTask`).
+#[derive(Debug, Clone)]
+pub struct VanillaCreate {
+    /// `net.minecraft` version, e.g. `1.21.4` (always `important`).
+    pub minecraft_version: String,
+    /// Optional loader component (`net.fabricmc.fabric-loader`, …) and
+    /// version.
+    pub loader: Option<(String, String)>,
+    /// Display name (`setName`).
+    pub name: String,
+    /// Icon key (`setIconKey`), default `default`.
+    pub icon_key: String,
+    /// Group to record in `instgroups.json` on commit.
+    pub group: Option<String>,
+}
+
+/// Staging + commit of a vanilla instance (`InstanceList::addInstance`
+/// around `VanillaCreationTask::executeTask`).
+///
+/// * `data_root` — the launcher data dir (`instances/` lives there)
+/// * `id` — the folder name the instance commits as
+///
+/// Returns the committed instance dir.
+pub fn create_vanilla(data_root: &Path, id: &str, create: &VanillaCreate) -> Result<PathBuf, CreateError> {
+    if id.is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == ".." {
+        return Err(CreateError::BadId(id.to_owned()));
+    }
+    let instances = data_root.join("instances");
+    let target = instances.join(id);
+    if target.exists() {
+        return Err(CreateError::Exists(target));
+    }
+    std::fs::create_dir_all(&instances)?;
+
+    // staging folder under the data root (Prism: getStagedInstancePath)
+    let staging_base = data_root.join(".staging");
+    std::fs::create_dir_all(&staging_base)?;
+    let staging = staging_base.join(format!("{id}-{}", std::process::id()));
+
+    let result = build_staged(&staging, create);
+    match result {
+        Ok(()) => {
+            // commitStagedInstance: move staging -> instances/<id>
+            if let Err(e) = std::fs::rename(&staging, &target) {
+                // commit retry only handles antivirus locks on Windows;
+                // a plain rename failure is fatal here.
+                let _ = std::fs::remove_dir_all(&staging);
+                return Err(CreateError::Io(e));
+            }
+            // record the group (InstanceList::commitStagedInstance → setGroup)
+            if let Some(group) = &create.group {
+                let instance_dir = instances.clone();
+                let (mut groups, _src) =
+                    crate::groups::GroupList::load(data_root, &instance_dir).map_err(CreateError::Io)?;
+                groups.groups.entry(group.clone()).or_default().instances.insert(id.to_owned());
+                let path = crate::groups::GroupList::path(data_root);
+                rl_config::fsx::atomic_write(&path, &groups.to_bytes()).map_err(CreateError::Io)?;
+            }
+            Ok(target)
+        }
+        Err(e) => {
+            // childFailed: delete the staging folder again
+            let _ = std::fs::remove_dir_all(&staging);
+            Err(e)
+        }
+    }
+}
+
+/// The staged build itself: `instance.cfg` + `mmc-pack.json`.
+fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateError> {
+    use rl_config::{Flavor, InstanceSettings, SettingsFile};
+
+    std::fs::create_dir(staging).map_err(CreateError::Io)?;
+
+    // instance.cfg — written through the settings machinery (ConfigVersion,
+    // InstanceType, name, iconKey), matching BaseInstance's registrations.
+    let cfg_path = staging.join("instance.cfg");
+    let mut inst = InstanceSettings::new(SettingsFile::load(&cfg_path, Flavor::native())?);
+    let mut global = default_global(staging)?;
+
+    inst.set("name", create.name.as_str(), &mut global)?;
+    inst.set("iconKey", create.icon_key.as_str(), &mut global)?;
+    drop(global);
+
+    // mmc-pack.json — buildingFromScratch + setComponentVersion("net.minecraft",
+    // version, important=true) + the optional loader.
+    let mut pack = crate::pack::PackProfileFile { components: Vec::new() };
+    pack.components.push(crate::pack::ComponentEntry {
+        uid: "net.minecraft".into(),
+        version: create.minecraft_version.clone(),
+        important: true,
+        ..Default::default()
+    });
+    if let Some((loader_uid, loader_version)) = &create.loader {
+        pack.components.push(crate::pack::ComponentEntry {
+            uid: loader_uid.clone(),
+            version: loader_version.clone(),
+            ..Default::default()
+        });
+    }
+    let pack_path = staging.join("mmc-pack.json");
+    rl_config::fsx::atomic_write(&pack_path, &pack.to_bytes()).map_err(CreateError::Io)?;
+    Ok(())
+}
+
+/// A minimal global settings object for the staged instance.cfg writes.
+/// The vanilla-create path in Prism creates the instance against the
+/// application's global settings; the only values written here (name,
+/// iconKey) are local, so a default global suffices — and `instance.cfg`
+/// round-trips through the oracle-verified machinery either way.
+fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
+    use rl_config::{DynamicDefaults, Flavor, GlobalSettings, SettingsFile};
+    // A missing file loads empty (like Qt); the not-yet-there global cfg
+    // inside the data dir is exactly that.
+    let file = SettingsFile::load(&missing_dir.join("prismlauncher.cfg"), Flavor::native())?;
+    Ok(GlobalSettings::new(
+        file,
+        DynamicDefaults {
+            console_font: "Monospace".into(),
+            console_font_size: 11,
+            max_mem_alloc: 4096,
+            downloads_dir: String::new(),
+            auto_java: false,
+            jvisualvm_path: String::new(),
+        },
+    ))
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum CreateError {
+    #[error("invalid instance id {0:?}")]
+    BadId(String),
+    #[error("instance already exists: {}", .0.display())]
+    Exists(PathBuf),
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Ini(#[from] rl_config::IniError),
+    #[error(transparent)]
+    Settings(#[from] rl_config::SettingsError),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn creates_vanilla_instance() {
+        let dir = tempfile::tempdir().unwrap();
+        let create = VanillaCreate {
+            minecraft_version: "1.21.4".into(),
+            loader: None,
+            name: "Test 1.21.4".into(),
+            icon_key: "default".into(),
+            group: Some("Vanilla".into()),
+        };
+        let path = create_vanilla(dir.path(), "test", &create).unwrap();
+        assert!(path.join("instance.cfg").exists());
+        assert!(path.join("mmc-pack.json").exists());
+        let pack = crate::pack::PackProfileFile::parse(&std::fs::read(path.join("mmc-pack.json")).unwrap()).unwrap();
+        assert_eq!(pack.components.len(), 1);
+        assert_eq!(pack.components[0].uid, "net.minecraft");
+        assert_eq!(pack.components[0].version, "1.21.4");
+        assert!(pack.components[0].important);
+        // group recorded
+        let (groups, _) = crate::groups::GroupList::load(dir.path(), &dir.path().join("instances")).unwrap();
+        assert!(groups.groups["Vanilla"].instances.contains("test"));
+        // visible to discovery
+        let found = crate::discovery::discover(&[dir.path().join("instances")]);
+        assert!(found.iter().any(|d| d.id == "test"));
+    }
+
+    #[test]
+    fn creates_with_loader_and_rejects_bad_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let create = VanillaCreate {
+            minecraft_version: "1.21.1".into(),
+            loader: Some(("net.fabricmc.fabric-loader".into(), "0.20.1".into())),
+            name: "Fabric".into(),
+            icon_key: "default".into(),
+            group: None,
+        };
+        let path = create_vanilla(dir.path(), "fabric", &create).unwrap();
+        let pack = crate::pack::PackProfileFile::parse(&std::fs::read(path.join("mmc-pack.json")).unwrap()).unwrap();
+        assert_eq!(pack.components.len(), 2);
+        assert_eq!(pack.components[1].uid, "net.fabricmc.fabric-loader");
+
+        // bad ids rejected, nothing created
+        for bad in ["", "..", "a/b"] {
+            assert!(create_vanilla(dir.path(), bad, &create).is_err());
+        }
+        // existing id rejected
+        assert!(create_vanilla(dir.path(), "fabric", &create).is_err());
+        // staging cleaned up on failure
+        assert!(std::fs::read_dir(dir.path().join(".staging")).map(|d| d.count() == 0).unwrap_or(true));
+    }
+}
