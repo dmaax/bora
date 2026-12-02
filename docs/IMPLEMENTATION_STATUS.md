@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M18) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M19) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -431,6 +431,22 @@ both are Prism behaviours we now mirror knowingly.
 Not yet: zip scanning (`processMod`'s archive walk), `forgeversion.properties`,
 nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
 
+## M19 — GUI v3: collapse, instance creation, console cap (2026-12-02)
+
+- **Group collapse** (`INST-18` partial): headers clickable, collapsed
+  groups keep only their header; state survives refreshes; list logic
+  extracted to `apps/gui/src/list.rs` with unit tests.
+- **Instance creation** (`INST-05` core): `rl-instance::create` — port of
+  `VanillaCreationTask` + `InstanceList` staging/commit: staging dir under
+  the data root, `instance.cfg` written through the settings machinery,
+  `mmc-pack.json` with `net.minecraft` important=true + optional loader,
+  commit by rename, group recorded in `instgroups.json`, staging cleaned
+  on failure, bad ids / existing dirs rejected. GUI: New… dialog
+  (id/name/version/group) wired to the core (no loader picker yet —
+  that needs the meta index UI).
+- **Console cap** (`LOG-04` partial): Prism's `ConsoleMaxLines` semantics —
+  trim from the front past 100k lines.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -439,9 +455,8 @@ nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
 
 ## Next steps (in order)
 
-1. Grow the GUI: group collapse, console wrap/pause, per-instance settings
-   *editing*, instance creation dialog (INST-05: `CreateInstance` command
-   exists in `rl-api`; the vanilla-create task itself is still NI).
+1. Grow the GUI: console wrap/pause, per-instance settings *editing*,
+   loader picker for creation (needs meta index UI), version list (VER-08).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,
