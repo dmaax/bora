@@ -4536,6 +4536,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "rl-resources"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "rowan"
 version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

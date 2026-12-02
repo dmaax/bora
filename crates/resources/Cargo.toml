@@ -1,0 +1,17 @@
+[package]
+name = "rl-resources"
+description = "Local resource packs, data packs (Minecraft JSON text components), mods metadata"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

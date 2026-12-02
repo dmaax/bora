@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M16) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M17) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -364,6 +364,33 @@ Verified headless in the metrics container with a 4-instance/2-group data
 dir: window renders with content (12.3 KB screenshot, group-header pixels
 present at the expected ~27k count for 3 headers × 30 px), full offline
 launch lifecycle without crash.
+
+## M17 — `rl-resources`: JSON text components + `pack.mcmeta` (2026-12-02)
+
+First piece of the local-resources block (RES), ported with Prism's own test
+data as the evidence:
+
+- `rl_resources::process_component` — port of
+  `DataPackUtils::processComponent` (`LocalDataPackParseTask.cpp`):
+  Minecraft JSON text components → the HTML-ish descriptions Prism shows.
+  Parity semantics mirrored exactly: `underlined`/`strikethrough` inheritance
+  with override, wrap order `<u>` inner → `<s>` → `<span style>`, explicit
+  `font-weight: normal` resets when `bold: false`, `extra` must be an array,
+  `QString::number` double formatting, `open_url`-only click events.
+- `rl_resources::process_mcmeta` (`PackMcmeta`) — port of `processMCMeta`:
+  `pack_format`, `min_format`/`max_format` (scalar → `(n, 0)`, array → first
+  two), description rendered through `process_component`; invalid JSON or
+  missing `pack` object → `None` (Prism marks the pack invalid).
+
+**Evidence: `tests/MetaComponentParse_test.cpp` ported against Prism's
+`tests/testdata/MetaComponentParse` (vendored)** — all 5 cases
+(basic/format/extra/link/mixed) pass byte-identically on first run,
+mutation-verified (dropping `<u>` fails 3 cases). Plus unit tests for the
+mcmeta format parsing.
+
+This lands RES-02's description-rendering core (a quarter of the feature;
+the mod metadata formats themselves are still NI). The crate joins the
+workspace (`rl-resources` in `[workspace.dependencies]`).
 
 ## Blockers / owner decisions
 

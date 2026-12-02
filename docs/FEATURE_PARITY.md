@@ -115,7 +115,7 @@ meta) except where noted.
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
 | RES-01 | Mod folder model: list, enable/disable via `.disabled` suffix, delete, rename, open folder, drag&drop install, view on platform | `minecraft/mod/ModFolderModel.cpp`, `ResourceFolderModel.cpp` | C! | fixture (`ResourceFolderModel_test`) | NI |
-| RES-02 | Mod metadata parsing: `fabric.mod.json`, `quilt.mod.json`, `mods.toml` / `neoforge.mods.toml`, `mcmod.info`, `META-INF/MANIFEST.MF`, litemod `litemod.json`, nil mods, jar-in-jar, folder mods | `minecraft/mod/tasks/LocalModParseTask.cpp` | | fixture (`tests/testdata`) | NI |
+| RES-02 | Mod metadata parsing: `fabric.mod.json`, `quilt.mod.json`, `mods.toml` / `neoforge.mods.toml`, `mcmod.info`, `META-INF/MANIFEST.MF`, litemod `litemod.json`, nil mods, jar-in-jar, folder mods | `minecraft/mod/tasks/LocalModParseTask.cpp` | | fixture (`tests/testdata`) | P |
 | RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | NI |
 | RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | NI |
 | RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | NI |
