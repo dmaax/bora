@@ -17,6 +17,14 @@ export struct DetailRow {
     value: string,
 }
 
+export struct ModRow {
+    name: string,
+    kind: string,
+    enabled: bool,
+    version: string,
+    id: string,
+}
+
 export component MainWindow inherits Window {
     title: "Rust Launcher"; // working name, D-012
     preferred-width: 1100px;
@@ -35,6 +43,10 @@ export component MainWindow inherits Window {
     in property <string> data-dir: "";
     in property <string> details-title: "";
     in property <[DetailRow]> details;
+    // mods tab
+    in property <[ModRow]> mods;
+    in property <bool> has-mods: false;
+    in property <string> mods-title: "Mods";
     // instance creation dialog
     in-out property <bool> show-create: false;
     in-out property <string> create-id: "";
@@ -52,6 +64,8 @@ export component MainWindow inherits Window {
     callback console-search-edited(string);
     callback create-instance();
     callback cancel-create();
+    callback toggle-mod(int);
+    callback mods-refresh();
 
     HorizontalLayout {
         // ---- instance list ----
@@ -185,6 +199,59 @@ export component MainWindow inherits Window {
                             text: root.console-filtered-info;
                             color: #7d8391;
                             font-size: 11px;
+                        }
+                    }
+                }
+                Tab {
+                    title: "Mods";
+                    VerticalLayout {
+                        padding: 4px;
+                        HorizontalLayout {
+                            height: 28px;
+                            Text {
+                                text: root.mods-title;
+                                color: #d8dce4;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: "Refresh";
+                                clicked => { root.mods-refresh(); }
+                            }
+                        }
+                        if !root.has-mods: Text {
+                            text: "No mods (empty mods folder)";
+                            color: #7d8391;
+                            vertical-alignment: center;
+                        }
+                        if root.has-mods: ListView {
+                            for m[i] in root.mods: Rectangle {
+                                height: 26px;
+                                background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    CheckBox {
+                                        text: m.name;
+                                        checked: m.enabled;
+                                        toggled => { root.toggle-mod(i); }
+                                        horizontal-stretch: 1;
+                                    }
+                                    Text {
+                                        text: m.kind;
+                                        color: #7d8391;
+                                        width: 70px;
+                                        vertical-alignment: center;
+                                    }
+                                    Text {
+                                        text: m.version;
+                                        color: #9aa3b2;
+                                        width: 110px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

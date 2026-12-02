@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M20) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M21) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -473,6 +473,22 @@ supercoolmod.jar lists as a zipfile), removeResource (install×2 → uninstall×
 roundtrip), enable_disable (toggle + folders refuse), plus the chopped-name
 uninstall and the collision dance. RES-01 → P (rename/open/drag&drop/view
 are UI pieces on top).
+
+## M21 — GUI v4: mods tab (2026-12-02)
+
+- **Mods tab** per instance (INST-20's Mods page, first slice): lists the
+  instance's `minecraft/mods` through M20's real `ResourceFolder` —
+  classification (folder/file/zip/litemod), `.disabled` state as checkboxes
+  wired to the enable/disable rename, parsed mod id/version from M18's zip
+  scanner as columns, count in the title, refresh button, empty-state text.
+- The launch now passes the GUI's resolved data dir explicitly (it was
+  re-resolving inside the engine — same rules, but the two paths could
+  drift).
+- Evidence: a unit test drives the row construction against the real jars
+  (Fabric API id/version extracted, QSL as zip, Cloth Config version, the
+  loose fabric.mod.json classified plain file); headless render verified.
+- Still NI/P: drag&drop install, open folder, view on platform (RES-01's
+  remainder), the rest of the instance pages.
 
 ## Blockers / owner decisions
 

@@ -17,6 +17,7 @@ rl-config.workspace = true
 rl-engine.workspace = true
 rl-instance.workspace = true
 rl-paths.workspace = true
+rl-resources.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt"] }
