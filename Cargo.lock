@@ -4540,7 +4540,9 @@ name = "rl-resources"
 version = "0.1.0"
 dependencies = [
  "serde_json",
+ "tempfile",
  "toml",
+ "zip",
 ]
 
 [[package]]

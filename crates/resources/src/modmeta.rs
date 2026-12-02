@@ -55,6 +55,8 @@ pub struct ModDetails {
     pub icon_file: String,
     pub dependencies: Vec<String>,
     pub loader: LoaderType,
+    /// LiteLoader's `mcversion`.
+    pub mcversion: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -63,15 +65,14 @@ pub struct ModDetails {
 
 /// `ReadFabricModInfo`.
 pub fn read_fabric_mod_info(contents: &[u8]) -> ModDetails {
-    let mut details = ModDetails::default();
-    details.loader = LoaderType::Fabric;
+    let mut details = ModDetails { loader: LoaderType::Fabric, ..Default::default() };
     let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return details };
     let Some(obj) = doc.as_object() else { return details };
     let schema_version = obj.get("schemaVersion").and_then(Value::as_i64).unwrap_or(0);
 
     details.mod_id = str_of(obj, "id");
     details.version = str_of(obj, "version");
-    details.name = obj.contains_key("name").then(|| str_of(obj, "name")).unwrap_or_else(|| details.mod_id.clone());
+    details.name = if obj.contains_key("name") { str_of(obj, "name") } else { details.mod_id.clone() };
     details.description = str_of(obj, "description");
 
     if schema_version >= 1 {
@@ -125,10 +126,10 @@ pub fn read_fabric_mod_info(contents: &[u8]) -> ModDetails {
 /// `ReadQuiltModInfo`. Returns empty details unless the whole document is
 /// well-formed (the C++ bails on every requireX failure).
 pub fn read_quilt_mod_info(contents: &[u8]) -> ModDetails {
-    let mut details = ModDetails::default();
-    details.loader = LoaderType::Quilt;
-    let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return ModDetails::default() };
-    let Some(obj) = doc.as_object() else { return ModDetails::default() };
+    const FAIL: fn() -> ModDetails = || ModDetails::default();
+    let mut details = ModDetails { loader: LoaderType::Quilt, ..Default::default() };
+    let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return FAIL() };
+    let Some(obj) = doc.as_object() else { return FAIL() };
     let schema_version = obj.get("schema_version").and_then(Value::as_i64).unwrap_or(0);
     // https://github.com/QuiltMC/rfcs/.../0002-quilt.mod.json.md
     if schema_version != 1 {
@@ -211,10 +212,10 @@ pub fn read_quilt_mod_info(contents: &[u8]) -> ModDetails {
 
 /// `ReadMCModInfo`.
 pub fn read_mcmod_info(contents: &[u8]) -> ModDetails {
-    let mut details = ModDetails::default();
-    details.loader = LoaderType::Forge;
-    let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return ModDetails::default() };
-    let Some(obj) = doc.as_object() else { return ModDetails::default() };
+    const FAIL: fn() -> ModDetails = || ModDetails::default();
+    let mut details = ModDetails { loader: LoaderType::Forge, ..Default::default() };
+    let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return FAIL() };
+    let Some(obj) = doc.as_object() else { return FAIL() };
     let arr = match obj.get("modlist").or_else(|| obj.get("modList")) {
         Some(a @ Value::Array(_)) => a,
         _ => return ModDetails::default(),
@@ -281,8 +282,10 @@ pub fn read_mcmod_info(contents: &[u8]) -> ModDetails {
 /// `ReadMCModTOML`. `neoforge` selects the loader tag when the file is
 /// `META-INF/neoforge.mods.toml`.
 pub fn read_mods_toml(contents: &[u8], neoforge: bool) -> ModDetails {
-    let mut details = ModDetails::default();
-    details.loader = if neoforge { LoaderType::NeoForge } else { LoaderType::Forge };
+    let mut details = ModDetails {
+        loader: if neoforge { LoaderType::NeoForge } else { LoaderType::Forge },
+        ..Default::default()
+    };
     let Ok(doc) = toml::from_str::<toml::Table>(std::str::from_utf8(contents).unwrap_or_default()) else { return ModDetails::default() };
 
     // array defined by [[mods]]
@@ -306,10 +309,8 @@ pub fn read_mods_toml(contents: &[u8], neoforge: bool) -> ModDetails {
             None
         }
     };
-    if let Some(authors) = pick("authors", "authors") {
-        if !authors.is_empty() {
-            details.authors.push(authors);
-        }
+    if let Some(authors) = pick("authors", "authors").filter(|a| !a.is_empty()) {
+        details.authors.push(authors);
     }
     let mut homeurl = pick("displayURL", "displayURL").unwrap_or_default();
     // fix up url.
@@ -352,10 +353,10 @@ pub fn read_mods_toml(contents: &[u8], neoforge: bool) -> ModDetails {
             toml::Value::Array(array) => parse_dep(array),
             toml::Value::Table(dep_table) => {
                 let mut expected_key = details.mod_id.clone();
-                if !dep_table.contains_key(&expected_key) {
-                    if let Some(first) = dep_table.keys().next() {
-                        expected_key = first.clone();
-                    }
+                if !dep_table.contains_key(&expected_key)
+                    && let Some(first) = dep_table.keys().next()
+                {
+                    expected_key = first.clone();
                 }
                 if let Some(toml::Value::Array(array)) = dep_table.get(&expected_key) {
                     parse_dep(array);
@@ -405,4 +406,216 @@ fn licenses_of(value: Option<&Value>) -> Vec<ModLicense> {
         _ => {}
     }
     out
+}
+// ---------------------------------------------------------------------------
+// forgeversion.properties
+// ---------------------------------------------------------------------------
+
+/// `ReadForgeInfo` — `forgeversion.properties`: Forge's own version file.
+pub fn read_forge_info(contents: &[u8]) -> ModDetails {
+    let mut details = ModDetails {
+        name: "Minecraft Forge".into(),
+        mod_id: "Forge".into(),
+        homeurl: "http://www.minecraftforge.net/forum/".into(),
+        loader: LoaderType::Forge,
+        ..Default::default()
+    };
+    // Prism's INIFile::loadFile is the legacy MultiMC parser; a properties
+    // file is simple enough that the subset (key=value lines) suffices here.
+    let text = String::from_utf8_lossy(contents);
+    let get = |key: &str| -> String {
+        text.lines()
+            .find_map(|l| l.strip_prefix(key).and_then(|r| r.strip_prefix('=')).map(|v| v.trim().to_owned()))
+            .unwrap_or_else(|| "0".into())
+    };
+    let major = get("forge.major.number");
+    let minor = get("forge.minor.number");
+    let revision = get("forge.revision.number");
+    let build = get("forge.build.number");
+    details.version = format!("{major}.{minor}.{revision}.{build}");
+    details
+}
+
+// ---------------------------------------------------------------------------
+// litemod (.litemod zip, modInfo byte)
+// ---------------------------------------------------------------------------
+
+/// `ReadLiteModInfo` — a `.litemod` file's `modInfo` JSON (byte order mark
+/// handled by serde_json).
+pub fn read_litemod_info(contents: &[u8]) -> ModDetails {
+    let mut details = ModDetails { loader: LoaderType::LiteLoader, ..Default::default() };
+    let Ok(doc) = serde_json::from_slice::<Value>(contents) else { return details };
+    let Some(obj) = doc.as_object() else { return details };
+    if obj.contains_key("name") {
+        details.name = str_of(obj, "name");
+        details.mod_id = details.name.clone();
+    }
+    if obj.contains_key("version") {
+        details.version = str_of(obj, "version");
+    } else {
+        details.version = str_of(obj, "revision");
+    }
+    details.mcversion = str_of(obj, "mcversion");
+    let author = str_of(obj, "author");
+    if !author.is_empty() {
+        details.authors.push(author);
+    }
+    details.description = str_of(obj, "description");
+    details.homeurl = str_of(obj, "url");
+    details
+}
+
+// ---------------------------------------------------------------------------
+// nilmod (.nilmod.css)
+// ---------------------------------------------------------------------------
+
+/// `ReadNilModInfo` — the `@nilmod.*` entries of a `.nilmod.css` (QDCSS:
+/// `@key value;` at-rule syntax). `fname` is the file name; the `.nilmod.css`
+/// suffix is stripped for the mod id.
+pub fn read_nilmod_info(contents: &[u8], fname: &str) -> ModDetails {
+    let mut details = ModDetails::default();
+    let css = String::from_utf8_lossy(contents);
+    let get = |key: &str| -> Option<String> { css_at_rule(&css, key) };
+    if let Some(name) = get("@nilmod.name") {
+        details.name = name;
+    }
+    if let Some(desc) = get("@nilmod.description") {
+        details.description = desc;
+    }
+    if let Some(authors) = get("@nilmod.authors") {
+        details.authors.push(authors);
+    }
+    details.version = get("@nilmod.version").unwrap_or_else(|| "?".into());
+    details.mod_id = fname.strip_suffix(".nilmod.css").unwrap_or(fname).to_owned();
+    details
+}
+
+/// The QDCSS subset Prism reads: `@key value;` at-rules (single line).
+fn css_at_rule(css: &str, key: &str) -> Option<String> {
+    css.lines().find_map(|l| {
+        let l = l.trim();
+        l.strip_prefix(key)
+            .map(|r| r.trim().trim_end_matches(';').trim().to_owned())
+            .filter(|v| !v.is_empty())
+    })
+}
+
+// ---------------------------------------------------------------------------
+// processZIP — the archive scan that picks the right metadata file
+// ---------------------------------------------------------------------------
+
+/// The result of scanning a mod archive (`processZIP`): `None` when no valid
+/// metadata was found (the mod stays nameless/invalid, like Prism's `false`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ScanResult {
+    pub details: ModDetails,
+    /// A `.nilmod.css` was found (Prism's isNilMod).
+    pub nil_mod: bool,
+}
+
+/// `processZIP`: walk a mod zip's entries in order and let the metadata file
+/// fill the details. The C++ visitor's `return` semantics:
+/// * `true` — stop the whole scan (a complete metadata file was read);
+/// * `false` — continue (a supporting file, e.g. MANIFEST.MF, was consumed);
+///   an error aborts the scan.
+pub fn process_zip(path: &std::path::Path) -> Option<ScanResult> {
+    let file = std::fs::File::open(path).ok()?;
+    let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+
+    let mut details = ModDetails::default();
+    let mut base_forge_populated = false;
+    let mut is_nil_mod = false;
+    let mut manifest_version = String::new();
+    let mut nil_data: Vec<u8> = Vec::new();
+    let mut nil_file_path = String::new();
+
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).ok()?;
+        let file_path = entry.name().to_owned();
+        let read_all = |entry: &mut zip::read::ZipFile<'_, std::io::BufReader<std::fs::File>>| -> Option<Vec<u8>> {
+            let mut out = Vec::with_capacity(entry.size() as usize);
+            std::io::Read::read_to_end(entry, &mut out).ok()?;
+            Some(out)
+        };
+        if file_path == "META-INF/mods.toml" || file_path == "META-INF/neoforge.mods.toml" {
+            let neoforge = file_path == "META-INF/neoforge.mods.toml";
+            details = read_mods_toml(&read_all(&mut entry)?, neoforge);
+            // The visitor returns whether to keep scanning: the version being
+            // a placeholder means MANIFEST.MF may still fill it below.
+            let keep_scanning = details.version == "${file.jarVersion}";
+            if !manifest_version.is_empty() && details.version == "${file.jarVersion}" {
+                details.version = manifest_version.clone();
+            }
+            base_forge_populated = true;
+            if !keep_scanning {
+                return Some(ScanResult { details, nil_mod: is_nil_mod });
+            }
+            continue;
+        }
+        if file_path == "META-INF/MANIFEST.MF" {
+            // quick and dirty line-by-line parser
+            let text = String::from_utf8_lossy(&read_all(&mut entry)?).into_owned();
+            manifest_version.clear();
+            for line in text.lines() {
+                // starts with, case-insensitive
+                if line.len() >= "Implementation-Version: ".len() {
+                    let (head, rest) = line.split_at("Implementation-Version: ".len());
+                    if head.eq_ignore_ascii_case("Implementation-Version: ") {
+                        manifest_version = rest.to_owned();
+                        break;
+                    }
+                }
+            }
+            // some mods use ${projectversion} in their build.gradle, causing
+            // this mess to show up in MANIFEST.MF. Also keep with forge's
+            // behavior of setting the version to "NONE" if none is found.
+            if manifest_version.contains("task ':jar' property 'archiveVersion'") || manifest_version.is_empty() {
+                manifest_version = "NONE".into();
+            }
+            if base_forge_populated {
+                details.version = manifest_version.clone();
+                return Some(ScanResult { details, nil_mod: is_nil_mod });
+            }
+            continue;
+        }
+        if file_path == "mcmod.info" {
+            details = read_mcmod_info(&read_all(&mut entry)?);
+            return Some(ScanResult { details, nil_mod: is_nil_mod });
+        }
+        if file_path == "quilt.mod.json" {
+            details = read_quilt_mod_info(&read_all(&mut entry)?);
+            return Some(ScanResult { details, nil_mod: is_nil_mod });
+        }
+        if file_path == "fabric.mod.json" {
+            details = read_fabric_mod_info(&read_all(&mut entry)?);
+            return Some(ScanResult { details, nil_mod: is_nil_mod });
+        }
+        if file_path == "forgeversion.properties" {
+            details = read_forge_info(&read_all(&mut entry)?);
+            return Some(ScanResult { details, nil_mod: is_nil_mod });
+        }
+        if file_path == "META-INF/nil/mappings.json" {
+            // nilloader uses the filename of the metadata file for the modid,
+            // so we can't know the exact filename; the mappings.json is a good
+            // canary so we don't look for nil meta all the time.
+            is_nil_mod = true;
+            continue;
+        }
+        // nilmods can shade nilloader to run standalone - which includes
+        // nilloader's own meta file.
+        if file_path.ends_with(".nilmod.css") && file_path != "nilloader.nilmod.css" {
+            nil_data = read_all(&mut entry).unwrap_or_default();
+            nil_file_path = file_path;
+            if is_nil_mod {
+                return Some(ScanResult { details, nil_mod: true });
+            }
+            continue;
+        }
+    }
+    if is_nil_mod {
+        details = read_nilmod_info(&nil_data, &nil_file_path);
+        return Some(ScanResult { details, nil_mod: true });
+    }
+    // no valid mod found in archive
+    None
 }

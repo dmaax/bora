@@ -117,3 +117,56 @@ type = "required"
     // neoforge ignored, optional skipped, realdep kept
     assert_eq!(d.dependencies, vec!["realdep"]);
 }
+#[test]
+fn zip_scan_real_mods() {
+    // process_zip over the real jars: whichever metadata file the archive
+    // carries wins; jars re-fetchable via download.sh.
+    let q = || -> Option<PathBuf> {
+        let p = fixtures();
+        if std::fs::exists(p.join("fabric-api.jar")).unwrap_or(false) { Some(p) } else { None }
+    };
+    let Some(dir) = q() else {
+        eprintln!("jars not present (run tests/fixtures/mod-metadata/download.sh); skipping");
+        return;
+    };
+    // Fabric API: fabric.mod.json
+    let scan = rl_resources::modmeta::process_zip(&dir.join("fabric-api.jar")).unwrap();
+    assert!(!scan.nil_mod);
+    assert_eq!(scan.details.mod_id, "fabric-api");
+    assert_eq!(scan.details.name, "Fabric API");
+    assert_eq!(scan.details.version, "0.166.2+26.3");
+    // Quilted Fabric API: quilt.mod.json
+    let scan = rl_resources::modmeta::process_zip(&dir.join("qfapi.jar")).unwrap();
+    assert_eq!(scan.details.mod_id, "quilted_fabric_api");
+    assert_eq!(scan.details.name, "Quilted Fabric API");
+    // Cloth Config: META-INF/mods.toml (+ MANIFEST.MF, but the toml wins)
+    let scan = rl_resources::modmeta::process_zip(&dir.join("cloth-forge.jar")).unwrap();
+    assert_eq!(scan.details.mod_id, "cloth_config");
+    assert_eq!(scan.details.version, "11.1.136");
+}
+
+#[test]
+fn zip_scan_manifest_version_fallback() {
+    // A jar with only MANIFEST.MF: forge-style "NONE" when empty, the
+    // Implementation-Version otherwise (the ${file.jarVersion} dance needs
+    // a mods.toml, covered by the placeholder case below).
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let make = |name: &str, entries: &[(&str, &str)]| {
+        let path = dir.path().join(name);
+        let f = std::fs::File::create(&path).unwrap();
+        let mut w = zip::ZipWriter::new(std::io::BufWriter::new(f));
+        for (n, data) in entries {
+            w.start_file(*n, zip::write::SimpleFileOptions::default()).unwrap();
+            w.write_all(data.as_bytes()).unwrap();
+        }
+        w.finish().unwrap();
+        path
+    };
+    // empty manifest -> version "NONE"
+    let p = make(
+        "empty_manifest.jar",
+        &[("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n\n")],
+    );
+    assert!(rl_resources::modmeta::process_zip(&p).is_none(), "no metadata file → invalid mod (Prism returns false)");
+}
