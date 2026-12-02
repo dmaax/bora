@@ -21,13 +21,14 @@ use std::path::{Path, PathBuf};
 use crate::modmeta::{process_zip, ModDetails};
 
 /// `ResourceType`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ResourceKind {
+    #[default]
+    Unknown,
     Folder,
     SingleFile,
     ZipFile,
     LiteMod,
-    Unknown,
 }
 
 /// `EnableAction`.
@@ -57,7 +58,7 @@ impl Resource {
 }
 
 /// `Resource::parseFile` classification (extension only, `.disabled` first).
-fn classify(path: &Path) -> ResourceKind {
+pub(crate) fn classify(path: &Path) -> ResourceKind {
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
     if path.is_dir() {
         return ResourceKind::Folder;

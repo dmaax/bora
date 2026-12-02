@@ -19,6 +19,7 @@
 pub mod licenses;
 pub mod modfolder;
 pub mod modmeta;
+pub mod resourcepack;
 
 use serde_json::Value;
 
@@ -130,6 +131,8 @@ pub struct PackMcmeta {
 /// `pack.mcmeta`. Returns `None` when the JSON or the `pack` object is
 /// invalid (Prism logs a warning and reports the pack invalid).
 pub fn process_mcmeta(raw: &[u8]) -> Option<PackMcmeta> {
+    // QJsonDocument::fromJson skips a UTF-8 BOM; serde does not.
+    let raw = raw.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(raw);
     let doc: Value = serde_json::from_slice(raw).ok()?;
     let pack_obj = doc.get("pack")?.as_object()?;
     let mut out = PackMcmeta::default();

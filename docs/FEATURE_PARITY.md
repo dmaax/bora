@@ -118,9 +118,9 @@ meta) except where noted.
 | RES-02 | Mod metadata parsing: `fabric.mod.json`, `quilt.mod.json`, `mods.toml` / `neoforge.mods.toml`, `mcmod.info`, `META-INF/MANIFEST.MF`, litemod `litemod.json`, nil mods, jar-in-jar, folder mods | `minecraft/mod/tasks/LocalModParseTask.cpp` | | fixture (`tests/testdata`) | P |
 | RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | NI |
 | RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | NI |
-| RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | NI |
-| RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | NI |
-| RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | NI |
+| RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | IT |
+| RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | P |
+| RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | P |
 | RES-08 | Data packs (per world and global `GlobalDataPacksPath`) | `minecraft/mod/DataPack.cpp`, `ui/pages/instance/DataPackPage.cpp` | C! | fixture (`DataPackParse_test`) | NI |
 | RES-09 | Worlds: list (`level.dat` NBT: name, seed, game type, last played, size, icon), copy/rename/delete/backup, copy seed, MCEdit/world tools (`WorldTools`), install/import world zip | `minecraft/World.cpp`, `WorldList.cpp`, `WorldTasks.cpp` | C! | fixture (`WorldSaveParse_test`) | NI |
 | RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | NI |

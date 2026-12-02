@@ -25,6 +25,13 @@ export struct ModRow {
     id: string,
 }
 
+export struct PackRow {
+    name: string,
+    description: string,
+    pack-format: int,
+    has-shaders: bool,
+}
+
 export component MainWindow inherits Window {
     title: "Rust Launcher"; // working name, D-012
     preferred-width: 1100px;
@@ -47,6 +54,9 @@ export component MainWindow inherits Window {
     in property <[ModRow]> mods;
     in property <bool> has-mods: false;
     in property <string> mods-title: "Mods";
+    in property <[PackRow]> resource-packs;
+    in property <bool> has-resource-packs: false;
+    in property <string> resource-packs-title: "Resource Packs";
     // instance creation dialog
     in-out property <bool> show-create: false;
     in-out property <string> create-id: "";
@@ -66,6 +76,7 @@ export component MainWindow inherits Window {
     callback cancel-create();
     callback toggle-mod(int);
     callback mods-refresh();
+    callback resource-packs-refresh();
 
     HorizontalLayout {
         // ---- instance list ----
@@ -199,6 +210,53 @@ export component MainWindow inherits Window {
                             text: root.console-filtered-info;
                             color: #7d8391;
                             font-size: 11px;
+                        }
+                    }
+                }
+                Tab {
+                    title: "Resource Packs";
+                    VerticalLayout {
+                        padding: 4px;
+                        HorizontalLayout {
+                            height: 28px;
+                            Text {
+                                text: root.resource-packs-title;
+                                color: #d8dce4;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: "Refresh";
+                                clicked => { root.resource-packs-refresh(); }
+                            }
+                        }
+                        if !root.has-resource-packs: Text {
+                            text: "No resource packs";
+                            color: #7d8391;
+                            vertical-alignment: center;
+                        }
+                        if root.has-resource-packs: ListView {
+                            for p[i] in root.resource-packs: Rectangle {
+                                height: 34px;
+                                background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
+                                VerticalLayout {
+                                    alignment: center;
+                                    padding-left: 8px;
+                                    Text {
+                                        text: p.name;
+                                        color: #d8dce4;
+                                        font-weight: 700;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: p.description;
+                                        color: #7d8391;
+                                        font-size: 11px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M21) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M22) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -490,6 +490,27 @@ are UI pieces on top).
 - Still NI/P: drag&drop install, open folder, view on platform (RES-01's
   remainder), the rest of the instance pages.
 
+## M22 — GUI v5: resource packs; pack parsing core (2026-12-02)
+
+- **`rl_resources::resourcepack`** — port of `DataPackUtils::process/
+  processFolder/processZIP` (BasicInfoOnly) + the pack kinds:
+  * resource pack — `pack.mcmeta` (M17's `process_mcmeta`, incl. JSON text
+    component descriptions, pack_format/min/max);
+  * texture pack (pre-1.6) — `pack.txt` as the description;
+  * shader pack — a `shaders/` dir (folder) or entry prefix (zip) marks
+    validity (the negative case from Prism's own test included);
+  * folder vs zip classification through M20's `classify`.
+  **Evidence: `ResourcePackParse_test`/`TexturePackParse_test`/
+  `ShaderPackParse_test` ported against Prism's `testdata/Resources`,
+  `testdata/TexturePackParse`, `testdata/ShaderPackParse` (vendored)** —
+  all expectations from Prism (descriptions verbatim, formats 3/1/6,
+  shaderpack3.zip the negative case).
+  Found & fixed on the way: `process_mcmeta` rejected `pack.mcmeta` files
+  with a UTF-8 BOM (Qt's parser skips it — now we do too).
+- **GUI v5**: Resource Packs tab per instance (`minecraft/resourcepacks`)
+  — name/description/format columns through the new parser, refresh,
+  count in the title, empty state.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -499,7 +520,8 @@ are UI pieces on top).
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause, per-instance settings *editing*,
-   loader picker for creation (needs meta index UI), version list (VER-08).
+   loader picker for creation (needs meta index UI), version list (VER-08),
+   shader packs / texture packs pages on the same resourcepack core.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,

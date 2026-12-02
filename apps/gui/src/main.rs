@@ -87,6 +87,9 @@ fn main() -> anyhow::Result<()> {
     ui.set_details(details.clone().into());
     let mods: Rc<VecModel<crate::ModRow>> = Rc::new(VecModel::default());
     ui.set_mods(mods.clone().into());
+    let resource_packs: Rc<VecModel<crate::PackRow>> = Rc::new(VecModel::default());
+    ui.set_resource_packs(resource_packs.clone().into());
+    let packs_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
     // mods folder of the selected instance (built lazily on selection)
     let mods_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
 
@@ -201,6 +204,8 @@ fn main() -> anyhow::Result<()> {
         let details = details.clone();
         let mods = mods.clone();
         let mods_dir = mods_dir.clone();
+        let resource_packs = resource_packs.clone();
+        let packs_dir = packs_dir.clone();
         let data = data.clone();
         ui.on_select(move |i| {
             let picked = {
@@ -219,6 +224,8 @@ fn main() -> anyhow::Result<()> {
                 show_details(&ui, &details, &data, &picked);
                 *mods_dir.borrow_mut() = Some(data.join("instances").join(&picked).join("minecraft").join("mods"));
                 refresh_mods(&ui, &mods, &mods_dir);
+                *packs_dir.borrow_mut() = Some(data.join("instances").join(&picked).join("minecraft").join("resourcepacks"));
+                refresh_resource_packs(&ui, &resource_packs, &packs_dir);
             }
         });
     }
@@ -321,6 +328,14 @@ fn main() -> anyhow::Result<()> {
         ui.on_mods_refresh(move || {
             if let Some(ui) = weak2.upgrade() {
                 refresh_mods(&ui, &mods2, &mods_dir2);
+            }
+        });
+        let packs2 = resource_packs.clone();
+        let packs2_dir = packs_dir.clone();
+        let weak_p = ui.as_weak();
+        ui.on_resource_packs_refresh(move || {
+            if let Some(ui) = weak_p.upgrade() {
+                refresh_resource_packs(&ui, &packs2, &packs2_dir);
             }
         });
     }
@@ -431,6 +446,32 @@ fn mod_rows(dir: &Path) -> Vec<crate::ModRow> {
         .collect()
 }
 
+
+/// The resource-packs tab: list the instance's `minecraft/resourcepacks`
+/// through `rl_resources::resourcepack` (pack.mcmeta description/format).
+fn refresh_resource_packs(ui: &MainWindow, packs: &Rc<VecModel<crate::PackRow>>, packs_dir: &Rc<RefCell<Option<PathBuf>>>) {
+    let Some(dir) = packs_dir.borrow().clone() else { return };
+    let rows: Vec<crate::PackRow> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.path())
+                .filter(|p| p.is_dir() || p.extension().is_some_and(|x| x == "zip"))
+                .map(|p| {
+                    let pack = rl_resources::resourcepack::process(&p);
+                    crate::PackRow {
+                        name: SharedString::from(pack.name.as_str()),
+                        description: SharedString::from(pack.description.as_str()),
+                        pack_format: pack.pack_format.unwrap_or(0) as i32,
+                        has_shaders: pack.has_shaders,
+                    }
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    ui.set_has_resource_packs(!rows.is_empty());
+    ui.set_resource_packs_title(SharedString::from(format!("Resource Packs ({})", rows.len())));
+    packs.set_vec(rows);
+}
 
 /// Instance details tab (`Query::InstanceDetails`): settings + components.
 fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path, id: &str) {
