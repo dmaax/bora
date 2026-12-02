@@ -16,6 +16,9 @@
 //!
 //! `pack.mcmeta` handling lives in [`pack_mcmeta`] (`processMCMeta`).
 
+pub mod licenses;
+pub mod modmeta;
+
 use serde_json::Value;
 
 /// `DataPackUtils::processComponent(QJsonValue)` — the top-level dispatch.

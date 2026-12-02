@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M17) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M18) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -391,6 +391,45 @@ mcmeta format parsing.
 This lands RES-02's description-rendering core (a quarter of the feature;
 the mod metadata formats themselves are still NI). The crate joins the
 workspace (`rl-resources` in `[workspace.dependencies]`).
+
+## M18 — Mod metadata parsing (2026-12-02)
+
+RES-02's core, ported from `LocalModParseTask.cpp` (`rl_resources::modmeta`):
+
+- `ModDetails` (+ `LoaderType`, `ModLicense` in `rl_resources::licenses`) —
+  everything Prism shows about a mod.
+- `read_fabric_mod_info` — `fabric.mod.json`: authors as strings or
+  `{name}` objects (schemaVersion ≥ 1), contact homepage/issues, license
+  string/array/object forms, icon object picking the largest `WxH` key,
+  depends keys except `fabricloader`/`minecraft`/`fabric-*` (note: `java`
+  stays — Prism does not filter it either).
+- `read_quilt_mod_info` — `quilt.mod.json` (schema_version 1 only): loader
+  metadata, name defaulting to the mod id, contributors' *keys* as authors,
+  contact homepage/issues, license forms, icon largest-square logic with
+  first-entry fallback, depends array of ids or `{id, optional}` (optional
+  skipped), `minecraft`/`quilt_*` filtered.
+- `read_mcmod_info` — legacy `mcmod.info`: first object of `modlist`/
+  `modList`, `mod_` prefix stripped, `Example Mod` name ignored, url scheme
+  fixup, `authorList`/`authors`, `mod_MinecraftForge`/`Forge` dependencies
+  skipped with `group:artifact@version` trimming.
+- `read_mods_toml` — `META-INF/mods.toml` (Forge) /
+  `META-INF/neoforge.mods.toml` (NeoForge): first `[[mods]]` table,
+  optional properties from the root or the mod table, dependencies as array
+  or table keyed by mod id (fallback: first key), Forge `mandatory` and
+  NeoForge `type: "required"` gating, `""`/`forge`/`neoforge`/`minecraft`
+  ignored.
+
+**Evidence**: real mods — Fabric API 0.166.2+26.3 (`fabric.mod.json`),
+Quilted Fabric API 7.7.0+0.92.2-1.20.1 (`quilt.mod.json`), Cloth Config
+11.1.136-forge (`mods.toml`) — jars from Modrinth, metadata vendored in
+`tests/fixtures/mod-metadata` (jars git-ignored; re-fetchable via
+`download.sh`). Expectations hand-derived from the files + C++ semantics.
+Two expectations were corrected *against* the implementation's first run by
+re-reading the C++ (java dependency kept; TOML multiline trailing newline) —
+both are Prism behaviours we now mirror knowingly.
+
+Not yet: zip scanning (`processMod`'s archive walk), `forgeversion.properties`,
+nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
 
 ## Blockers / owner decisions
 

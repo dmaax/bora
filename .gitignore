@@ -5,3 +5,4 @@
 *.swp
 /tests/e2e/out/
 spikes/*/target/
+mod-metadata/*.jar
