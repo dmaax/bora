@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M14) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M15) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -12,7 +12,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 | 1 Research | **Done** | `FEATURE_PARITY.md`, `DATA_MODEL.md`; deeper reads per area as work reaches it (tag 12.0.0). |
 | 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
 | 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: auth, Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
-| 4 UI | Not started | |
+| 4 UI | **Started** | D-004 accepted: Slint. `api` + `engine` crates, `rl-gui` main window (instance list, launch, live console) — M15. |
 | 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
 | 7 Audit | Not started | |
@@ -309,6 +309,39 @@ churn hit the spike itself: `App::update`→`App::ui`, `SidePanel`→`Panel`).
 D-004 → Accepted. Spike apps and fixtures kept under `spikes/`
 (`spikes/*/target` git-ignored; logs in `spikes/out/`).
 
+## M15 — UI layer begins: `api` crate + GUI (Slint) + engine extraction (2026-12-02)
+
+D-004 accepted (M14) → the UI layer starts, shaped by `ARCHITECTURE.md` §5
+(UI never duplicates business logic):
+
+- **`crates/api`** — the typed UI interface as pure serde types:
+  `Command` (LaunchInstance/CreateInstance/StopInstance/SaveGroups),
+  `Query` (ListInstances/InstanceDetails), `Event` (TaskStarted/…Finished,
+  LauncherLine, GameLogLines, InstanceChanged, InstancesChanged) plus
+  `InstanceSummary`/`InstanceStatus`/`LogLine`/`MessageLevel`. Wire format
+  pinned by a JSON round-trip test (GUI-internal, CLI and future IPC use the
+  same encoding).
+- **`crates/engine`** — the launch pipeline extracted from the CLI's
+  `main.rs` wholesale (all oracle-verified behaviour unchanged): the pipeline
+  is now `launch(LaunchOptions, Arc<dyn EventSink>)` reporting through
+  `EventSink` (launcher lines, parsed game lines, crashed). The CLI is a
+  thin front-end again (`rl_engine::run_launch`).
+- **`apps/gui`** (`rl-gui`, Slint per D-004): main window with the instance
+  list (discovery + names via the real settings stack), selection, launch
+  button, live console with level colours fed by the engine's parsed
+  `LogLine`s (channel → event-loop pump), status bar, busy/crashed state.
+  Verified headless in the metrics container: window renders with content
+  (screenshot vs empty-root baseline), runs a full offline lifecycle without
+  crash. The GUI itself carries no business logic: every decision goes
+  through `rl-engine`/`rl-api`.
+
+Status of the affected feature rows: this milestone makes the UI layer
+*exist* (INST-18 partial: flat list, no groups yet; console streaming works,
+search/filter pending) — none of it counts as IT; the e2e-UI evidence rows
+stay NI/P as before. The parity-relevant behaviours (discovery, settings,
+launch, log parsing) were already oracle-tested in M4–M13 and are unchanged by
+the extraction (CLI output identical on the smoke run).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -317,9 +350,9 @@ D-004 → Accepted. Spike apps and fixtures kept under `spikes/`
 
 ## Next steps (in order)
 
-1. UI layer with Slint (D-004 accepted): `api` crate (typed UI interface,
-   `ARCHITECTURE.md` §5) + first window around the existing engine — instance
-   list and launch; then the console with the parsed-log model.
+1. Grow the GUI: groups/instgroups, console search + wrap, per-instance
+   pages (settings edit), instance creation dialog; parity evidence for each
+   is the oracle/fixture tests of the underlying behaviour.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,

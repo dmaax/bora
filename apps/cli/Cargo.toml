@@ -5,22 +5,15 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
+publish = false
 
 [[bin]]
 name = "rl"
 path = "src/main.rs"
 
 [dependencies]
-rl-paths.workspace = true
-rl-config.workspace = true
-rl-instance.workspace = true
-rl-meta.workspace = true
-rl-net.workspace = true
-rl-gamefiles.workspace = true
-rl-launch.workspace = true
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time", "signal"] }
-tokio-util = "0.7"
-anyhow = "1"
+rl-engine.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 
 [lints]
 workspace = true

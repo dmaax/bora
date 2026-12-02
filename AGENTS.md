@@ -125,9 +125,10 @@ materialisation (uuid, full settings write, JavaSignature), jar modding, the
 pre-load/pre-launch/post-exit commands, the loader E2E matrix (vanilla,
 Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu), the
 game-log parsing layer (log4j XML + level guessing, validated against Prism's
-own test data) and the UI-toolkit spike (D-004 accepted: Slint primary, egui
-fallback) are done. Not started: the UI itself, Microsoft auth flow,
-mods/resource packs, mod platforms, modpacks, Java management, updater,
-packaging.
+own test data), the UI-toolkit spike (D-004 accepted: Slint primary, egui
+fallback) and the first UI layer (api/engine crates + `rl-gui` window with
+instance list, launch and live console — M15) are done. Not started: Microsoft
+auth flow, mods/resource packs, mod platforms, modpacks, Java management,
+updater, packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

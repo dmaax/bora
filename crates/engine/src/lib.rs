@@ -1,0 +1,515 @@
+//! Composition root: the launch pipeline over the core crates (the same
+//! order as Prism 12.0.0's `MinecraftInstance::createLaunchTask`), driven by
+//! `rl-api` commands and reporting through `rl-api` events.
+//!
+//! `launch` is the full pipeline as one async function: settings → instance
+//! discovery → meta load + resolution → Java check → game file update →
+//! natives/assets/jar mods → spawn → parsed console lines → exit bookkeeping.
+//! The CLI (`apps/cli`) and the GUI (`apps/gui`) are both thin front-ends.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{anyhow, bail, Context, Result};
+use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use rl_gamefiles::meta_files::{MetaFiles, NetMode, DEFAULT_META_URL};
+use rl_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
+use rl_gamefiles::run::Updater;
+use rl_instance::pack::PackProfileFile;
+use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
+use rl_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
+use rl_launch::runtime::{self, GameOutput};
+use rl_launch::session::offline_uuid;
+use rl_launch::{AuthSession, Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
+use rl_meta::resolve::{DirSource, ResolveError, Resolver};
+use rl_meta::{instance_profile, RuntimeContext};
+use rl_net::job::{build_client, Proxy};
+use rl_net::{JobConfig, MetaCache, NetJob};
+use tokio::sync::Mutex;
+use tokio_util::sync::CancellationToken;
+
+const NAME: &str = "RustLauncher"; // working name, D-012
+const DISPLAY_NAME: &str = "Rust Launcher";
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Everything the launch pipeline needs from its caller.
+#[derive(Debug, Clone)]
+pub struct LaunchOptions {
+    /// Data-dir override (`-d`, portable detection otherwise).
+    pub dir: Option<PathBuf>,
+    pub instance: String,
+    pub offline_name: String,
+    pub net_offline: bool,
+    pub jars: Option<PathBuf>,
+}
+
+/// Where the pipeline reports progress and console lines (CLI: stdout/stderr
+/// with `[launcher]` prefixes; GUI: `rl-api` events).
+pub trait EventSink: Send + Sync {
+    fn launcher_line(&self, text: String);
+    fn game_line(&self, instance: &str, line: rl_api::LogLine);
+    fn crashed(&self, instance: &str);
+}
+
+impl EventSink for std::sync::Arc<dyn EventSink> {
+    fn launcher_line(&self, text: String) { (**self).launcher_line(text) }
+    fn game_line(&self, instance: &str, line: rl_api::LogLine) { (**self).game_line(instance, line) }
+    fn crashed(&self, instance: &str) { (**self).crashed(instance) }
+}
+
+fn total_ram_mib() -> u64 {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|s| s.lines().find(|l| l.starts_with("MemTotal:")).and_then(|l| l.split_whitespace().nth(1)).and_then(|k| k.parse::<u64>().ok()))
+        .map(|kib| kib / 1024)
+        .unwrap_or(8192)
+}
+
+fn find_executable(name: &str) -> Option<PathBuf> {
+    let p = Path::new(name);
+    if p.components().count() > 1 {
+        return p.is_file().then(|| p.to_owned());
+    }
+    std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|d| d.join(name)).find(|c| c.is_file()))
+}
+
+fn helper_jars(arg: Option<&Path>) -> Result<HelperJars> {
+    let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_owned)).unwrap_or_default();
+    let candidates: Vec<PathBuf> = arg
+        .map(|p| vec![p.to_owned()])
+        .unwrap_or_else(|| vec![exe_dir.join("jars"), exe_dir.join("../java"), exe_dir.join("../share/rl"), exe_dir.join("../../target/java")]);
+    for c in candidates {
+        if c.join("NewLaunch.jar").is_file() {
+            return Ok(HelperJars { new_launch: c.join("NewLaunch.jar"), new_launch_legacy: c.join("NewLaunchLegacy.jar") });
+        }
+    }
+    bail!("NewLaunch.jar not found (build it with java/build.sh, or pass --jars DIR)")
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+}
+
+fn proxy_from(global: &GlobalSettings) -> Proxy {
+    let s = |id: &str| global.get(id).map(|v| v.to_qstring()).unwrap_or_default();
+    let port = global.get("ProxyPort").map(|v| v.to_int()).unwrap_or(8080) as u16;
+    match s("ProxyType").as_str() {
+        "SOCKS5" => Proxy::Socks5 { host: s("ProxyAddr"), port, user: s("ProxyUser"), pass: s("ProxyPass") },
+        "HTTP" => Proxy::Http { host: s("ProxyAddr"), port, user: s("ProxyUser"), pass: s("ProxyPass") },
+        "Default" => Proxy::System,
+        _ => Proxy::None,
+    }
+}
+
+pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) -> Result<i32> {
+    let cwd = std::env::current_dir()?;
+    let env = |k: &str| std::env::var(k).ok();
+    let exe_dir = std::env::current_exe()?.parent().map(Path::to_owned).unwrap_or_default();
+    let home = PathBuf::from(env("HOME").unwrap_or_default());
+    let data_dir = rl_paths::resolve(&rl_paths::Inputs {
+        os: rl_paths::Os::current(),
+        app_name: NAME,
+        dir_arg: opts.dir.as_deref(),
+        root_path: &exe_dir,
+        cwd: &cwd,
+        env: &env,
+        exists: &|p: &Path| p.exists(),
+        home: &home,
+    });
+    let data = data_dir.path.canonicalize().unwrap_or(data_dir.path.clone());
+    std::fs::create_dir_all(&data)?;
+    sink.launcher_line(format!("data directory: {} ({:?})", data.display(), data_dir.adjusted_by));
+
+    // Settings
+    let global_file = SettingsFile::load(&data.join("prismlauncher.cfg"), Flavor::native())?;
+    let java_unset = global_file.ini().get("JavaPath").map(|v| v.to_qstring().is_empty()).unwrap_or(true);
+    let mut global = GlobalSettings::new(
+        global_file,
+        DynamicDefaults {
+            console_font: "Monospace".into(),
+            console_font_size: 11,
+            max_mem_alloc: DynamicDefaults::max_jvm_mem_for(total_ram_mib()),
+            downloads_dir: home.join("Downloads").display().to_string(),
+            auto_java: java_unset,
+            jvisualvm_path: String::new(),
+        },
+    );
+    let instance_dir = global.get("InstanceDir")?.to_qstring();
+    let additional = global.get("AdditionalInstanceDirs")?.to_qstring();
+    let roots = rl_instance::discovery::roots(&data, &instance_dir, &additional);
+    let found = rl_instance::discovery::discover(&roots).into_iter().find(|d| d.id == opts.instance).ok_or_else(|| anyhow!("instance '{}' not found in {roots:?}", opts.instance))?;
+    let inst_root = found.path.canonicalize()?;
+    let mut inst = InstanceSettings::new(SettingsFile::load(&inst_root.join("instance.cfg"), Flavor::native())?);
+    // BaseInstance's constructor: a negative totalTimePlayed is reset, and
+    // every instance gets a uuid (`QUuid::createUuid().toString(Id128)`) on
+    // load, saved immediately.
+    if inst.get("totalTimePlayed", &global)?.to_int() < 0 {
+        inst.reset("totalTimePlayed", &mut global)?;
+    }
+    if inst.get("uuid", &global)?.to_qstring().is_empty() {
+        let uuid = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
+        inst.set("uuid", uuid, &mut global)?;
+    }
+    // LaunchController::launchInstance → BaseInstance::reloadSettings: every
+    // registered setting is re-set to its resolved value before the launch
+    // task is created, materialising inherited globals and defaults into
+    // instance.cfg (passthroughs into prismlauncher.cfg).
+    inst.reload(&mut global)?;
+    let name = inst.get("name", &global)?.to_qstring();
+    sink.launcher_line(format!("instance: {name} ({})", inst_root.display()));
+
+    // Network
+    let mut ua = global.get("UserAgentOverride")?.to_qstring();
+    ua = if ua.is_empty() { format!("{NAME}/{VERSION}") } else { ua.replace("$LAUNCHER_VER", VERSION) };
+    let job_cfg = JobConfig {
+        concurrency: global.get("NumberOfConcurrentDownloads")?.to_int().max(1) as usize,
+        retry_limit: global.get("NetworkRetryLimit")?.to_int().max(0) as usize,
+        transfer_timeout: Duration::from_secs(global.get("RequestTimeout")?.to_int().max(1) as u64),
+        user_agent: ua,
+    };
+    let cache = Arc::new(Mutex::new(MetaCache::with_prism_bases(&data)));
+    cache.lock().await.load();
+    let job = Arc::new(NetJob::new(build_client(&proxy_from(&global)).map_err(|e| anyhow!("{e}"))?, job_cfg, Some(cache.clone())));
+    let meta_url = Some(global.get("MetaURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_META_URL.to_owned());
+    let meta = MetaFiles::new(&meta_url, data.join("meta"), job.clone(), cache.clone());
+    let mode = if opts.net_offline { NetMode::Offline } else { NetMode::Online };
+
+    // Game folders (CreateGameFolders)
+    let game_root = if inst_root.join(".minecraft").exists() && !inst_root.join("minecraft").exists() { inst_root.join(".minecraft") } else { inst_root.join("minecraft") };
+    runtime::create_game_folders(&game_root)?;
+
+    // Components: load meta (verified against the index chain) and resolve
+    let pack_path = inst_root.join("mmc-pack.json");
+    let original = std::fs::read(&pack_path).context("reading mmc-pack.json")?;
+    let mut pack = PackProfileFile::parse(&original)?;
+
+    // Everything the launch commands need. Prism captures their environment in
+    // `LaunchCommand`'s constructor — i.e. while `createLaunchTask` assembles
+    // the steps, before components are resolved and before CheckJava runs —
+    // so all three commands (pre-load, pre-launch, post-exit) see the same
+    // early environment, built from the stored settings and the components as
+    // loaded from mmc-pack.json (org.lwjgl is only added by resolution, which
+    // runs as a later launch step).
+    let instance_early = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
+    let early_settings = LaunchSettings::from_settings(&inst, &global)?;
+    let early_runtime = RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: RuntimeContext::current_system().into() };
+    let early_profile = rl_meta::LaunchProfile::default();
+    let fs = RealFs;
+    let host = HostFacts {
+        platform: Platform::current(),
+        xrandr_available: find_executable("xrandr").is_some(),
+        detected_openal: String::new(),
+        detected_glfw: String::new(),
+        detected_sdl: String::new(),
+        screen_available_size: None,
+        fs: &fs,
+    };
+    let branding = Branding { name: NAME.into(), display_name: DISPLAY_NAME.into(), version: VERSION.into() };
+    let early_ctx = LaunchContext { instance: &instance_early, settings: &early_settings, profile: &early_profile, runtime: &early_runtime, host: &host, branding: &branding };
+    let raw: BTreeMap<String, String> = std::env::vars().collect();
+    let command_env = create_environment(&early_ctx, &raw);
+
+    // Pre-Load command (LaunchCommand "Pre-Load", before the metadata is loaded)
+    if !early_settings.pre_load_command.is_empty() {
+        for l in runtime::run_launch_command("Pre-Load", &early_settings.pre_load_command, &command_env, &game_root).await.map_err(|e| anyhow!(e))? {
+            sink.launcher_line(l);
+        }
+    }
+    let patches = inst_root.join("patches");
+    let fetch = |uid: String, ver: String| {
+        let meta = &meta;
+        let patches = patches.clone();
+        async move {
+            if patches.join(format!("{uid}.json")).exists() {
+                return Ok(());
+            }
+            meta.load_version(&uid, &ver, mode).await.map(|_| ())
+        }
+    };
+    if mode == NetMode::Online {
+        for c in pack.components.clone() {
+            fetch(c.uid.clone(), c.version.clone()).await.with_context(|| format!("loading meta for {}:{}", c.uid, c.version))?;
+        }
+    }
+    let source = DirSource { patches_dir: patches.clone(), meta_root: data.join("meta") };
+    loop {
+        let mut attempt = pack.clone();
+        match (Resolver { source: &source }).resolve(&mut attempt, false) {
+            Ok(()) => {
+                pack = attempt;
+                break;
+            }
+            Err(ResolveError::LoadFailed(missing)) => {
+                for (uid, ver) in missing {
+                    fetch(uid.clone(), ver.clone()).await.with_context(|| format!("loading meta for {uid}:{ver}"))?;
+                }
+            }
+            Err(e) => bail!("{e}"),
+        }
+    }
+    let resolved = pack.to_bytes();
+    if resolved != original {
+        rl_config::fsx::atomic_write(&pack_path, &resolved)?;
+    }
+
+    // Java (CheckJava)
+    let java_setting = inst.get("JavaPath", &global)?.to_qstring();
+    if java_setting.is_empty() {
+        bail!("no Java configured (set JavaPath in prismlauncher.cfg)");
+    }
+    let java = find_executable(&java_setting).ok_or_else(|| anyhow!("The Java binary \"{java_setting}\" couldn't be found."))?;
+    sink.launcher_line(format!("Java path is: {}", java.display()));
+    let mtime = std::fs::metadata(&java)?.modified()?.duration_since(std::time::UNIX_EPOCH)?.as_millis() as i64;
+    let signature = runtime::java_signature(&java_setting, mtime);
+    macro_rules! stored {
+        ($id:expr) => {
+            inst.get($id, &global).map(|v| v.to_qstring()).unwrap_or_default()
+        };
+    }
+    if signature != stored!("JavaSignature") || ["JavaVersion", "JavaArchitecture", "JavaRealArchitecture", "JavaVendor"].iter().any(|k| stored!(*k).is_empty()) {
+        sink.launcher_line("Checking Java version...".into());
+        let jars = helper_jars(opts.jars.as_deref())?;
+        let checker = jars.new_launch.with_file_name("JavaCheck.jar");
+        let clean = rl_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
+        let info = runtime::check_java(&java, &checker, &clean).await.map_err(|e| anyhow!(e))?;
+        for (k, v) in [("JavaVersion", info.version), ("JavaArchitecture", info.architecture), ("JavaRealArchitecture", info.real_architecture), ("JavaVendor", info.vendor), ("JavaSignature", signature)] {
+            inst.set(k, v, &mut global)?;
+        }
+    }
+    sink.launcher_line(format!("Java is version {}, using {}-bit architecture, from {}.", stored!("JavaVersion"), stored!("JavaArchitecture"), stored!("JavaVendor")));
+    let ctx = RuntimeContext { java_architecture: stored!("JavaArchitecture"), java_real_architecture: stored!("JavaRealArchitecture"), system: RuntimeContext::current_system().into() };
+
+    // Profile + game file update
+    let built = instance_profile::build(&inst_root, &data.join("meta"), &ctx)?;
+    let profile = &built.profile;
+    // The game context runs after resolution: org.lwjgl (LWJGL 2) has been
+    // added as a component by then, and `-DLWJGL_DISABLE_XRANDR` depends on it.
+    let instance = InstanceInfo { has_lwjgl2: built.components.iter().any(|c| c.uid == "org.lwjgl"), ..instance_early.clone() };
+    if let Some(java_major) = Some(rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major)
+        && !profile.compatible_java_majors.is_empty()
+        && !profile.compatible_java_majors.contains(&(java_major as i64))
+        && !inst.get("IgnoreJavaCompatibility", &global)?.to_bool()
+    {
+        bail!("This instance is not compatible with Java version {}. Compatible majors: {:?}", stored!("JavaVersion"), profile.compatible_java_majors);
+    }
+
+    // Pre-Launch command (LaunchCommand "Pre-Launch", after the Java checks)
+    if !early_settings.pre_launch_command.is_empty() {
+        for l in runtime::run_launch_command("Pre-Launch", &early_settings.pre_launch_command, &command_env, &game_root).await.map_err(|e| anyhow!(e))? {
+            sink.launcher_line(l);
+        }
+    }
+    if mode == NetMode::Online {
+        let updater = Updater { job: job.clone(), cache: cache.clone(), cancel: CancellationToken::new() };
+        sink.launcher_line("Downloading required library files...".into());
+        updater.libraries(&plan_libraries(profile, &ctx, &inst_root)).await?;
+        let mc = built.components.iter().find(|c| c.uid == "net.minecraft").map(|c| c.version.clone()).unwrap_or_default();
+        let has_forge = built.components.iter().any(|c| c.uid == "net.minecraftforge");
+        let fml = plan_fml_libs(profile, &mc, has_forge, &game_root, |p| p.exists());
+        let fml_base = Some(global.get("LegacyFMLLibsURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::fmllibs::DEFAULT_BASE_URL.into());
+        updater.fml_libs(&fml, &fml_base, &game_root).await?;
+        if let Some(idx) = plan_asset_index(profile, &data) {
+            sink.launcher_line(format!("Updating assets index {}...", idx.id));
+            let res_base = Some(global.get("ResourceURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::assets::DEFAULT_RESOURCE_BASE.into());
+            updater.assets(&idx, &data, &res_base).await?;
+        }
+        cache.lock().await.save()?;
+    }
+
+    // Natives + assets
+    let (_, natives) = profile.library_files(&ctx, &data, &instance.local_library_path(), &game_root.join("bin"), true);
+    let java_major = rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major;
+    runtime::extract_natives(&natives, &instance.native_path(), java_major >= 8).map_err(|e| anyhow!(e))?;
+    if !runtime::reconstruct_assets(&data, &profile.minecraft_assets().id, &game_root.join("resources")) {
+        sink.launcher_line("Failed to reconstruct Minecraft assets.".into());
+    }
+
+    // ModMinecraftJar: build the jar-modded minecraft.jar. Placed with Prism's
+    // step (after the update tasks); the classpath above already points at
+    // <game>/bin/minecraft.jar when the profile has jar mods.
+    let mut bin_jar_built = false;
+    if !profile.jar_mods.is_empty() {
+        let jarmods = profile.jar_mod_files(&ctx, &data, &inst_root.join("jarmods"));
+        let source = profile.main_jar_file(&ctx, &data, &instance.local_library_path()).ok_or_else(|| anyhow!("no main jar to mod"))?;
+        rl_launch::jarmods::mod_minecraft_jar(&source, &game_root.join("bin"), &jarmods).map_err(|e| anyhow!("{e}"))?;
+        bin_jar_built = true;
+    }
+
+    // Command line
+    let settings = LaunchSettings::from_settings(&inst, &global)?;
+    let c = LaunchContext { instance: &instance, settings: &settings, profile, runtime: &ctx, host: &host, branding: &branding };
+    let uuid = offline_uuid(&opts.offline_name);
+    let session = AuthSession::for_account("offline", "0", &uuid, &opts.offline_name, LaunchMode::Normal);
+    let target = settings.join_server_on_launch.then(|| {
+        if !settings.join_server_on_launch_address.is_empty() {
+            MinecraftTarget::parse(&settings.join_server_on_launch_address, false)
+        } else {
+            MinecraftTarget::parse(&settings.join_world_on_launch, true)
+        }
+    });
+    let game_env = create_launch_environment(&c, &raw, &PerformanceHost::default());
+    let jars = helper_jars(opts.jars.as_deref())?;
+    let mut argv = rl_launch::process_invocation(&c, &jars, &game_env);
+    argv[if settings.wrapper_command.trim().is_empty() { 0 } else { rl_launch::cmdline::split_args(settings.wrapper_command.trim()).len() }] = java.display().to_string();
+    let script = rl_launch::launch_script(&c, Some(&session), target.as_ref());
+    sink.launcher_line(format!("Java arguments:\n  {}", rl_launch::java_arguments(&c).join(" ")));
+
+    // BaseInstance::setMinecraftRunning(true) — gated on RecordGameTime — runs
+    // when the launch script is handed to the game process (LauncherPartLaunch
+    // writing the final `launch` line).
+    let record_game_time = inst.get("RecordGameTime", &global)?.to_bool();
+    if record_game_time {
+        inst.set("lastLaunchTime", now_ms(), &mut global)?;
+    }
+    let started = std::time::Instant::now();
+    let (mut process, mut output) = match runtime::spawn_game(&argv, &game_env, &game_root, &script).await {
+        Ok(x) => x,
+        Err(e) => {
+            // finalizeSteps also runs when a step fails.
+            if bin_jar_built {
+                rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+            }
+            return Err(anyhow!("{e}"));
+        }
+    };
+    sink.launcher_line(format!("Minecraft process ID: {}", process.pid.unwrap_or_default()));
+    // LaunchTask::onLogLine(s): stdout and stderr each get their own log4j
+    // parser; plain lines keep their level guess state in one shared console
+    // model (`previousLevel`). Parsed lines go to the sink (CLI prints them,
+    // GUI feeds them into the console model).
+    let sink2 = sink.clone();
+    let instance_id = opts.instance.clone();
+    let printer = tokio::spawn(async move {
+        let sink = sink2;
+        let mut stdout_parser = LogParser::new();
+        let mut stderr_parser = LogParser::new();
+        let mut last = MessageLevel::Unknown;
+        while let Some(line) = output.recv().await {
+            let (parser, _to_stderr) = match line {
+                GameOutput::Stdout(l) => {
+                    stdout_parser.append_line(&l);
+                    (&mut stdout_parser, false)
+                }
+                GameOutput::Stderr(l) => {
+                    stderr_parser.append_line(&l);
+                    (&mut stderr_parser, true)
+                }
+            };
+            match parser.parse_available() {
+                Ok(items) => {
+                    for item in items {
+                        match item {
+                            ParsedItem::Entry(e) => {
+                                last = e.level;
+                                sink.game_line(&instance_id, rl_api::LogLine { text: e.format(), level: api_level(e.level) });
+                            }
+                            ParsedItem::Plain(mut msg) => {
+                                let mut level = MessageLevel::take_from_line(&mut msg);
+                                if level == MessageLevel::Unknown {
+                                    level = guess_level(&msg, last);
+                                }
+                                sink.game_line(&instance_id, rl_api::LogLine { text: msg, level: api_level(level) });
+                                last = level;
+                            }
+                        }
+                    }
+                }
+                Err(e) => sink.launcher_line(format!("[Log4j Parse Error] Failed to parse log4j log event: {e}")),
+            }
+        }
+    });
+    let status = tokio::select! {
+        s = process.child.wait() => s?,
+        _ = tokio::signal::ctrl_c() => {
+            sink.launcher_line("interrupted, killing the game".into());
+            process.child.kill().await?;
+            process.child.wait().await?
+        }
+    };
+    let _ = printer.await;
+    // LoggedProcess::on_exit: "Process exited with code %1." for a normal exit,
+    // "Process crashed." when the process died to a signal (no exit code).
+    let code = status.code();
+    match code {
+        Some(c) => sink.launcher_line(format!("Process exited with code {c}.")),
+        None => sink.launcher_line("Process crashed.".into()),
+    }
+    // setMinecraftRunning(false): play-time bookkeeping at process exit, same
+    // gate as above.
+    if record_game_time {
+        let played = started.elapsed().as_secs() as i64;
+        let total = inst.get("totalTimePlayed", &global)?.to_int();
+        inst.set("totalTimePlayed", total + played, &mut global)?;
+        inst.set("lastTimePlayed", played, &mut global)?;
+    }
+    // LauncherPartLaunch::onState(Finished/Crashed): a non-zero exit code (or a
+    // signal) fails the launch task — the Post-Launch step then never runs,
+    // while finalizeSteps (natives, jar mods) still do.
+    let crashed = code.is_none_or(|c| c != 0);
+    let mut command_error = None;
+    if !crashed && !early_settings.post_exit_command.is_empty() {
+        match runtime::run_launch_command("Post-Launch", &early_settings.post_exit_command, &command_env, &game_root).await {
+            Ok(lines) => lines.iter().for_each(|l| sink.launcher_line(l.clone())),
+            Err(e) => command_error = Some(e),
+        }
+    }
+    // finalizeSteps: ExtractNatives::finalize, then ModMinecraftJar::finalize.
+    runtime::remove_natives(&instance.native_path());
+    if bin_jar_built {
+        rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+    }
+    if let Some(e) = command_error {
+        bail!("{e}");
+    }
+    if crashed {
+        // LaunchTask::emitFailed marks the instance crashed ("Game crashed.").
+        sink.crashed(&opts.instance);
+        bail!("Game crashed.");
+    }
+    Ok(code.unwrap_or(0))
+}
+
+
+/// Map `rl-launch`'s parser level onto the `rl-api` wire level.
+fn api_level(l: rl_launch::logparse::MessageLevel) -> rl_api::MessageLevel {
+    use rl_launch::logparse::MessageLevel as L;
+    match l {
+        L::Unknown => rl_api::MessageLevel::Unknown,
+        L::StdOut => rl_api::MessageLevel::StdOut,
+        L::StdErr => rl_api::MessageLevel::StdErr,
+        L::Launcher => rl_api::MessageLevel::Launcher,
+        L::Trace => rl_api::MessageLevel::Trace,
+        L::Debug => rl_api::MessageLevel::Debug,
+        L::Info => rl_api::MessageLevel::Info,
+        L::Message => rl_api::MessageLevel::Message,
+        L::Warning => rl_api::MessageLevel::Warning,
+        L::Error => rl_api::MessageLevel::Error,
+        L::Fatal => rl_api::MessageLevel::Fatal,
+    }
+}
+
+/// Run one launch end-to-end (the CLI's `main`).
+pub async fn run_launch(opts: LaunchOptions) -> anyhow::Result<i32> {
+    let sink: std::sync::Arc<dyn EventSink> = std::sync::Arc::new(CliSink);
+    launch(opts, sink).await
+}
+
+/// The CLI's reporting: `[launcher]`-prefixed lines on stdout, game lines to
+/// their natural stream.
+struct CliSink;
+
+impl EventSink for CliSink {
+    fn launcher_line(&self, text: String) {
+        println!("[launcher] {text}");
+    }
+    fn game_line(&self, _instance: &str, line: rl_api::LogLine) {
+        let text = line.text;
+        match line.level {
+            rl_api::MessageLevel::Error | rl_api::MessageLevel::Fatal => eprintln!("{text}"),
+            _ => println!("{text}"),
+        }
+    }
+    fn crashed(&self, _instance: &str) {}
+}

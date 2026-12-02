@@ -1,0 +1,167 @@
+import { Button, LineEdit, ListView, TabWidget } from "std-widgets.slint";
+
+export struct InstanceRow {
+    label: string,
+    group: string,
+    status: string,
+    selected: bool,
+}
+
+export struct ConsoleRow {
+    text: string,
+    level: int,
+}
+
+export component MainWindow inherits Window {
+    title: "Rust Launcher"; // working name, D-012
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    min-width: 700px;
+    min-height: 420px;
+
+    in-out property <[InstanceRow]> instances;
+    in-out property <[ConsoleRow]> console;
+    in-out property <string> console-search;
+    in-out property <string> console-filtered-info: "";
+    in property <int> row-count: 0;
+    in property <bool> busy: false;
+    in property <string> status-text: "";
+    in property <string> data-dir: "";
+
+    callback launch-selected();
+    callback refresh();
+    callback select(int);
+
+    HorizontalLayout {
+        // ---- instance list ----
+        VerticalLayout {
+            preferred-width: 320px;
+            HorizontalLayout {
+                padding: 4px;
+                Text {
+                    text: root.data-dir;
+                    color: #8888aa;
+                    font-size: 11px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Refresh";
+                    clicked => { root.refresh(); }
+                }
+            }
+            ListView {
+                for r[i] in root.instances: Rectangle {
+                    height: 44px;
+                    background: r.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea {
+                        clicked => { root.select(i); }
+                        double-clicked => { root.select(i); root.launch-selected(); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                text: r.label;
+                                color: r.selected ? #ffffff : #d8dce4;
+                                font-weight: 700;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: r.group + " · " + r.status;
+                                color: r.selected ? #c6d6ec : #7d8391;
+                                font-size: 11px;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                        }
+                        if r.status == "Running": Text {
+                            text: "▶";
+                            color: #7ec97e;
+                        }
+                        if r.status == "Crashed": Text {
+                            text: "!";
+                            color: #cc6666;
+                            font-weight: 800;
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                padding: 4px;
+                Button {
+                    text: root.busy ? "Launching…" : "Launch";
+                    enabled: !root.busy;
+                    clicked => { root.launch-selected(); }
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+
+        // ---- right side ----
+        VerticalLayout {
+            padding: 4px;
+            TabWidget {
+                Tab {
+                    title: "Console";
+                    VerticalLayout {
+                        padding: 4px;
+                        LineEdit {
+                            placeholder-text: "Search";
+                            text <=> root.console-search;
+                        }
+                        ListView {
+                            for l in root.console: Rectangle {
+                                height: 18px;
+                                if l.level == 5 || l.level == 6: Text {  // error/fatal
+                                    text: l.text;
+                                    color: #cc6666;
+                                    x: 4px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                if l.level == 4: Text {  // warning
+                                    text: l.text;
+                                    color: #f0c674;
+                                    x: 4px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                                if l.level < 4: Text {
+                                    text: l.text;
+                                    color: l.level == 0 ? #8ab4f8 : #d8dce4;
+                                    x: 4px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                        Text {
+                            text: root.console-filtered-info;
+                            color: #7d8391;
+                            font-size: 11px;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // status bar
+    if root.status-text != "": Rectangle {
+        height: 22px;
+        background: #1d2026;
+        Text {
+            text: root.status-text;
+            color: #9aa3b2;
+            font-size: 11px;
+            vertical-alignment: center;
+            x: 6px;
+            overflow: elide;
+        }
+    }
+}

@@ -1,0 +1,27 @@
+[package]
+name = "rl-engine"
+description = "Composition root: launch pipeline over the core crates, driven by rl-api commands/events"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+rl-api.workspace = true
+rl-config.workspace = true
+rl-instance.workspace = true
+rl-launch.workspace = true
+rl-meta.workspace = true
+rl-net.workspace = true
+rl-gamefiles.workspace = true
+rl-paths.workspace = true
+anyhow.workspace = true
+tokio = { version = "1", features = ["rt", "process", "io-util", "sync", "time", "macros", "signal"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

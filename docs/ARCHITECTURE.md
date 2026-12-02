@@ -30,6 +30,8 @@ crates/
   paths/          Data-dir resolution (portable, --dir, XDG/AppData/macOS, Flatpak, MultiMC/PolyMC).
   instance/       Instance discovery, instgroups.json, create/copy/rename/delete/trash,
                   icons, notes, play time, shortcuts.
+  api/            Pure data types of the typed API (serde): commands, queries, events.
+                  Depended on by engine, GUI and CLI.
   meta/           Prism meta index client + cache, OneSix/Mojang version formats,
                   component resolution (mmc-pack.json, patches), LaunchProfile assembly,
                   library/rule/native resolution.
