@@ -17,6 +17,7 @@
 //! `pack.mcmeta` handling lives in [`pack_mcmeta`] (`processMCMeta`).
 
 pub mod licenses;
+pub mod modfolder;
 pub mod modmeta;
 
 use serde_json::Value;

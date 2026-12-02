@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M19) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M20) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -446,6 +446,33 @@ nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
   that needs the meta index UI).
 - **Console cap** (`LOG-04` partial): Prism's `ConsoleMaxLines` semantics —
   trim from the front past 100k lines.
+
+## M20 — `rl-resources::modfolder` — the resource folder model (2026-12-02)
+
+RES-01's core, ported from `ResourceFolderModel.cpp` (the base of the mods
+folder model) with Prism's own test as evidence:
+
+- `ResourceFolder` — list a folder of resources: classification by extension
+  only (`Resource::parseFile`: `.jar`/`.zip`/`.nilmod` → zipfile,
+  `.litemod`, folders; a *corrupt* jar still lists as a zipfile — metadata
+  parsing just yields no details), `.disabled` suffix = disabled, zip/litemod
+  entries parsed through M18's `process_zip`, sorted by file name.
+- `install` (`installResource`): files overwrite (the plain destination is
+  deleted first, keeping an existing `.disabled` twin), folders refuse to
+  merge, self-install refused, trailing-slash normalization (GH-1178).
+- `uninstall` (`uninstallResource`): match by file name with a chopped
+  `.disabled` suffix, delete, rescan.
+- `enable` (`Resource::enable`): rename to/from `.disabled`; folders and
+  unknown refuse; no-op returns false; the `getUniqueResourceName` collision
+  dance ported verbatim (`foo.jar.duplicate`, `…duplicate2`, … — Prism's
+  `completeBaseName` keeps inner extensions), resolved inside the model dir.
+
+**Evidence: `tests/ResourceFolderModel_test.cpp` ported against Prism's
+`tests/testdata/Resources` (vendored)** — addFromWatch (fake 14-byte
+supercoolmod.jar lists as a zipfile), removeResource (install×2 → uninstall×2
+roundtrip), enable_disable (toggle + folders refuse), plus the chopped-name
+uninstall and the collision dance. RES-01 → P (rename/open/drag&drop/view
+are UI pieces on top).
 
 ## Blockers / owner decisions
 
