@@ -119,14 +119,15 @@ Launch-script `traits` order is random in Prism (QSet): compare as a set.
 ## 7. Current state and next steps
 
 See `docs/IMPLEMENTATION_STATUS.md` → "Next steps" and the latest milestone. As of
-2026-12-01: core formats, meta/profile assembly, dependency resolution, launch
+2026-12-02: core formats, meta/profile assembly, dependency resolution, launch
 command construction, download engine, game file update, post-launch state
 materialisation (uuid, full settings write, JavaSignature), jar modding, the
 pre-load/pre-launch/post-exit commands, the loader E2E matrix (vanilla,
-Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu) and the
+Fabric, Quilt, NeoForge, Forge modern/legacy — all to the main menu), the
 game-log parsing layer (log4j XML + level guessing, validated against Prism's
-own test data) are done and verified against Prism. Not started: UI, Microsoft
-auth flow, mods/resource packs, mod platforms, modpacks, Java management,
-updater, packaging.
+own test data) and the UI-toolkit spike (D-004 accepted: Slint primary, egui
+fallback) are done. Not started: the UI itself, Microsoft auth flow,
+mods/resource packs, mod platforms, modpacks, Java management, updater,
+packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

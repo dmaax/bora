@@ -1,0 +1,23 @@
+PHASE boot
+PHASE instances_loaded
+STAT first_frame_ms 11
+Error watching for xdg desktop settings: Failed to connect to address `unix:path=/run/user/0/bus`: No such file or directory (os error 2)
+PHASE idle
+STAT idle_rss_kb 180472
+PHASE mods_loaded
+STAT mods_rss_kb 181340
+PHASE stream_start
+PHASE stream_done
+STAT stream_lines 100000
+STAT stream_frame_p50_ms 1.00
+STAT stream_frame_p95_ms 1.01
+STAT stream_frame_p99_ms 1.01
+STAT stream_rss_kb 203136
+PHASE search_start
+STAT search_ms 8.3
+STAT search_matches 100000
+PHASE search_done
+STAT final_rss_kb 217900
+PHASE changelog_loaded
+PHASE exit
+STAT last_rss_kb 218648

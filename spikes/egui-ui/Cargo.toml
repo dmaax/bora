@@ -1,0 +1,20 @@
+[workspace]
+
+[package]
+name = "egui-ui-spike"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+eframe = "0"
+egui = "0"
+egui_extras = { version = "0", features = ["image"] }
+egui_commonmark = "0"
+image = { version = "0", default-features = false, features = ["png"] }
+rl-launch = { path = "../../crates/launch" }
+
+[profile.release]
+strip = true
+lto = "thin"

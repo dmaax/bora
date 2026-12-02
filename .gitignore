@@ -4,3 +4,4 @@
 /tests/parity/out/
 *.swp
 /tests/e2e/out/
+spikes/*/target/

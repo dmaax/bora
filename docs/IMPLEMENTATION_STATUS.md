@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-01 (after M13) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M14) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -284,6 +284,31 @@ Notes:
 - Still missing for LOG-06: crash-report scanning/marking (runtime UI state in
   Prism) — hence P.
 
+## M14 — Spike S-UI-1: Slint vs egui (2026-12-02)
+
+The UI-toolkit spike gating D-004 ran to completion: identical apps (four
+scenarios — 1000-instance grouped list, 5000-row sortable/filterable mods
+table, 100k-line console stream at 5000 lines/s with the real `guess_level`
+colouring, Modrinth-markdown + converted-CurseForge-HTML changelog) driven
+by an identical scripted lifecycle, logged with the same PHASE/STAT
+protocol, measured in the metrics container (Xvfb + llvpipe, release,
+stripped). Thresholds were written before any run (`docs/S-UI-1.md`).
+
+| | Slint 1.19.1 | egui 0.38 |
+|---|---|---|
+| Result | **pass (all)** | **pass (all)** |
+| first frame | 11 ms | 1 ms |
+| idle RSS | 180 MB | 153 MB |
+| 100k-line stream | sustained, loop p95 1.0 ms | sustained, loop p95 5.4 ms |
+| search 100k | 8.3 ms | 4.6 ms |
+| binary | 25.6 MB | 23 MB |
+
+Both pass → decided on the qualitative columns: **Slint primary** (declarative
+separation, `@tr()` i18n, AccessKit), **egui fallback** (its 0.38 API rewrite
+churn hit the spike itself: `App::update`→`App::ui`, `SidePanel`→`Panel`).
+D-004 → Accepted. Spike apps and fixtures kept under `spikes/`
+(`spikes/*/target` git-ignored; logs in `spikes/out/`).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -292,8 +317,9 @@ Notes:
 
 ## Next steps (in order)
 
-1. UI spike S-UI-1 (Slint vs egui) — the launch pipeline now has everything a
-   console-first UI needs (instances, settings, launch, live parsed logs).
+1. UI layer with Slint (D-004 accepted): `api` crate (typed UI interface,
+   `ARCHITECTURE.md` §5) + first window around the existing engine — instance
+   list and launch; then the console with the parsed-log model.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,

@@ -1,0 +1,20 @@
+[workspace]
+
+[package]
+name = "slint-ui-spike"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+publish = false
+
+[dependencies]
+slint = "1"
+pulldown-cmark = { version = "0", default-features = false }
+rl-launch = { path = "../../crates/launch" }
+
+[build-dependencies]
+slint-build = "1"
+
+[profile.release]
+strip = true
+lto = "thin"

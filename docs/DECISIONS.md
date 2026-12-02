@@ -25,11 +25,20 @@ A feature is "implemented and tested" only when a parity test compares us agains
 Prism 12.0.0 behavior or Prism-derived fixtures (`TESTING.md`). UI presence is not
 evidence (user instruction).
 
-## D-004 · 2026-12-01 · Proposed — UI toolkit: Slint primary, egui fallback, decided by spike S-UI-1
+## D-004 · 2026-12-02 · Accepted (spike S-UI-1) — UI toolkit: Slint primary, egui fallback
 
 Tauri is not assumed (user instruction). See `ARCHITECTURE.md` §4. Iced excluded on
-accessibility; Tauri excluded on webview footprint and WebKitGTK risk on Linux. The UI
-is the last layer, so this decision does not block Phase 3.
+accessibility; Tauri excluded on webview footprint and WebKitGTK risk on Linux.
+
+**Spike S-UI-1 ran 2026-12-02** (`docs/S-UI-1.md`, thresholds pre-written):
+both Slint 1.19.1 and egui 0.38 pass every gating metric (cold start 11 ms / 1 ms,
+idle RSS 180 / 153 MB, 100k-line console stream sustained with p95 loop cadence
+1.0 / 5.4 ms, search 8.3 / 4.6 ms; binaries 25.6 / 23 MB). Decision on the
+qualitative columns: **Slint** — declarative `.slint` files keep engine/UI
+separation by construction, `@tr()` + gettext fits the ~70-translation scope,
+AccessKit a11y; egui stays the fallback (real markdown crate, lighter RSS, but
+the 0.38 rewrite churn — `App::update`→`App::ui`, `SidePanel`→`Panel` — hit the
+spike itself).
 
 ## D-005 · 2026-12-01 · Accepted (owner, 2026-12-01) — In-JVM launch helper stays Java
 

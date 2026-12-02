@@ -1,0 +1,204 @@
+import { Button, CheckBox, LineEdit, ListView, TabWidget } from "std-widgets.slint";
+
+export struct InstanceRow {
+    label: string,
+    icon: image,
+    is-group: bool,
+    group: int,
+}
+
+export struct ModRow {
+    name: string,
+    version: string,
+    size: string,
+    enabled: bool,
+}
+
+export struct ConsoleRow {
+    text: string,
+    color: brush,
+}
+
+export struct DocBlock {
+    text: string,
+    heading: bool,
+    code: bool,
+}
+
+export component MainWindow inherits Window {
+    title: "rl spike - Slint";
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    min-width: 800px;
+    min-height: 500px;
+
+    in-out property <int> selected: 0;
+    in-out property <[InstanceRow]> instances;
+    in-out property <[ModRow]> mods;
+    in-out property <[ConsoleRow]> console;
+    in-out property <string> console-search;
+    in-out property <string> mods-filter;
+    in property <int> row-count: 0;
+    in property <int> console-count: 0;
+    in property <int> sort-col: 0;
+    in property <[DocBlock]> md-doc;
+    in property <[DocBlock]> html-doc;
+
+    callback toggle-group(int);
+    callback set-sort(int);
+    callback toggle-mod(int);
+    callback console-search-edited(string);
+    callback mods-filter-edited(string);
+
+    HorizontalLayout {
+        // ---- instance list (left) ----
+        VerticalLayout {
+            preferred-width: 300px;
+            ListView {
+                // keyboard navigation lands on the list itself
+                for r[i] in root.instances: Rectangle {
+                        height: r.is-group ? 28px : 40px;
+                        if r.is-group : Rectangle {
+                            background: #343945;
+                            TouchArea {
+                                clicked => { root.toggle-group(r.group); }
+                            }
+                            Text {
+                                text: r.label;
+                                color: #ffffff;
+                                font-weight: 700;
+                                x: 8px;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if !r.is-group : Rectangle {
+                            background: root.selected == i ? #3d6ea5 : transparent;
+                            TouchArea {
+                                clicked => { root.selected = i; }
+                            }
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 4px;
+                                Image {
+                                    source: r.icon;
+                                    width: 28px;
+                                    height: 28px;
+                                    y: 6px;
+                                }
+                                Text {
+                                    text: r.label;
+                                    color: root.selected == i ? #ffffff : #d8dce4;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+        // ---- right side ----
+        VerticalLayout {
+            padding: 4px;
+            TabWidget {
+                Tab {
+                    title: "Console";
+                    VerticalLayout {
+                        padding: 4px;
+                        LineEdit {
+                            placeholder-text: "Search";
+                            text <=> root.console-search;
+                            edited(text) => { root.console-search-edited(text); }
+                        }
+                        ListView {
+                            for l in root.console: Rectangle {
+                                height: 18px;
+                                Text {
+                                    text: l.text;
+                                    color: l.color;
+                                    x: 4px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+                Tab {
+                    title: "Mods";
+                    VerticalLayout {
+                        padding: 4px;
+                        HorizontalLayout {
+                            height: 30px;
+                            LineEdit {
+                                placeholder-text: "Filter";
+                                text <=> root.mods-filter;
+                                edited(text) => { root.mods-filter-edited(text); }
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: root.sort-col == 0 ? "*Name" : "Name";
+                                clicked => { root.set-sort(0); }
+                            }
+                            Button {
+                                text: root.sort-col == 0 ? "*Version" : "Version";
+                                clicked => { root.set-sort(1); }
+                            }
+                            Button {
+                                text: root.sort-col == 0 ? "*Size" : "Size";
+                                clicked => { root.set-sort(2); }
+                            }
+                        }
+                        ListView {
+                            for m[i] in root.mods: Rectangle {
+                                height: 24px;
+                                HorizontalLayout {
+                                    padding-left: 6px;
+                                    CheckBox {
+                                        text: m.name;
+                                        checked: m.enabled;
+                                        toggled => { root.toggle-mod(i); }
+                                        horizontal-stretch: 1;
+                                    }
+                                    Text {
+                                        text: m.version;
+                                        vertical-alignment: center;
+                                        width: 110px;
+                                    }
+                                    Text {
+                                        text: m.size;
+                                        vertical-alignment: center;
+                                        width: 90px;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Tab {
+                    title: "Changelog";
+                    VerticalLayout {
+                        padding: 8px;
+                        for b in root.md-doc: Text {
+                            text: b.text;
+                            font-size: b.heading ? 18px : 13px;
+                            font-weight: b.heading ? 800 : 400;
+                            color: b.code ? #b3d4ff : (b.heading ? #9fc2ff : #d8dce4);
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                        Rectangle { height: 16px; Text { text: "--- CurseForge ---"; color: #777788; } }
+                        for b in root.html-doc: Text {
+                            text: b.text;
+                            font-size: b.heading ? 18px : 13px;
+                            font-weight: b.heading ? 800 : 400;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

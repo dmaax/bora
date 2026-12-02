@@ -1,0 +1,24 @@
+libEGL warning: DRI3 error: Could not get DRI3 device
+libEGL warning: Ensure your X server supports DRI3 to get accelerated rendering
+PHASE boot
+PHASE instances_loaded
+STAT first_frame_ms 1
+PHASE idle
+STAT idle_rss_kb 152648
+PHASE mods_loaded
+STAT mods_rss_kb 153380
+PHASE stream_start
+PHASE stream_done
+STAT stream_lines 100000
+STAT stream_frame_p50_ms 3.30
+STAT stream_frame_p95_ms 5.37
+STAT stream_frame_p99_ms 6.10
+STAT stream_rss_kb 181780
+PHASE search_start
+STAT search_ms 4.6
+STAT search_matches 100000
+PHASE search_done
+STAT final_rss_kb 184892
+PHASE changelog_loaded
+PHASE exit
+STAT last_rss_kb 184892
