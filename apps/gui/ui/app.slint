@@ -1,4 +1,4 @@
-import { Button, LineEdit, ListView, TabWidget } from "std-widgets.slint";
+import { Button, CheckBox, LineEdit, ListView, TabWidget } from "std-widgets.slint";
 
 export struct InstanceRow {
     label: string,
@@ -12,6 +12,11 @@ export struct ConsoleRow {
     level: int,
 }
 
+export struct DetailRow {
+    key: string,
+    value: string,
+}
+
 export component MainWindow inherits Window {
     title: "Rust Launcher"; // working name, D-012
     preferred-width: 1100px;
@@ -21,16 +26,20 @@ export component MainWindow inherits Window {
 
     in-out property <[InstanceRow]> instances;
     in-out property <[ConsoleRow]> console;
+    in-out property <[ConsoleRow]> console-view;
     in-out property <string> console-search;
-    in-out property <string> console-filtered-info: "";
+    in property <string> console-filtered-info: "";
     in property <int> row-count: 0;
     in property <bool> busy: false;
     in property <string> status-text: "";
     in property <string> data-dir: "";
+    in property <string> details-title: "";
+    in property <[DetailRow]> details;
 
     callback launch-selected();
     callback refresh();
     callback select(int);
+    callback console-search-edited(string);
 
     HorizontalLayout {
         // ---- instance list ----
@@ -53,13 +62,12 @@ export component MainWindow inherits Window {
             }
             ListView {
                 for r[i] in root.instances: Rectangle {
-                    height: 44px;
-                    background: r.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    height: r.group == "" ? 44px : 30px;   // group headers are compact rows
+                    background: r.group == "" ? (r.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
                     TouchArea {
                         clicked => { root.select(i); }
-                        double-clicked => { root.select(i); root.launch-selected(); }
                     }
-                    HorizontalLayout {
+                    if r.group == "": HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 6px;
                         VerticalLayout {
@@ -72,7 +80,7 @@ export component MainWindow inherits Window {
                                 horizontal-stretch: 1;
                             }
                             Text {
-                                text: r.group + " · " + r.status;
+                                text: r.status;
                                 color: r.selected ? #c6d6ec : #7d8391;
                                 font-size: 11px;
                                 overflow: elide;
@@ -87,6 +95,22 @@ export component MainWindow inherits Window {
                             text: "!";
                             color: #cc6666;
                             font-weight: 800;
+                        }
+                    }
+                    if r.group != "": HorizontalLayout {
+                        padding-left: 8px;
+                        Text {
+                            text: r.group;
+                            color: #9fb2cc;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: "▾";
+                            color: #67718a;
+                            vertical-alignment: center;
                         }
                     }
                 }
@@ -113,9 +137,10 @@ export component MainWindow inherits Window {
                         LineEdit {
                             placeholder-text: "Search";
                             text <=> root.console-search;
+                            edited(text) => { root.console-search-edited(text); }
                         }
                         ListView {
-                            for l in root.console: Rectangle {
+                            for l in root.console-view: Rectangle {
                                 height: 18px;
                                 if l.level == 5 || l.level == 6: Text {  // error/fatal
                                     text: l.text;
@@ -144,6 +169,41 @@ export component MainWindow inherits Window {
                             text: root.console-filtered-info;
                             color: #7d8391;
                             font-size: 11px;
+                        }
+                    }
+                }
+                Tab {
+                    title: "Instance";
+                    VerticalLayout {
+                        padding: 8px;
+                        Text {
+                            text: root.details-title;
+                            color: #d8dce4;
+                            font-weight: 800;
+                            font-size: 15px;
+                        }
+                        Rectangle { height: 6px; }
+                        ListView {
+                            for d in root.details: Rectangle {
+                                height: 22px;
+                                HorizontalLayout {
+                                    padding-left: 2px;
+                                    Text {
+                                        text: d.key;
+                                        color: #8ab4f8;
+                                        width: 180px;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: d.value;
+                                        color: #d8dce4;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
                         }
                     }
                 }

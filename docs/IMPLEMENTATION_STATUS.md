@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M15) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-02 (after M16) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -342,6 +342,29 @@ stay NI/P as before. The parity-relevant behaviours (discovery, settings,
 launch, log parsing) were already oracle-tested in M4–M13 and are unchanged by
 the extraction (CLI output identical on the smoke run).
 
+## M16 — GUI v2: groups, console search, instance details (2026-12-02)
+
+Grows `rl-gui` (M15) toward the real main window:
+
+- **Grouped instance list** (`INST-04` UI half): rows interleaved with group
+  headers read from the real `instgroups.json` (`rl_instance::groups`, the
+  oracle-verified parser from M2); ungrouped instances stay on top. Headers
+  carry the group name; collapse is pending (row model keeps one flat list).
+- **Console search** (`LOG-03` partial): the search field filters the
+  visible model (rebuild over all parsed lines) and shows `n / total lines`;
+  incoming lines respect the active filter.
+- **Instance details tab** (`Query::InstanceDetails` rendering): id,
+  `mmc-pack.json` components (`uid@version`), name/memory/java/playtime
+  settings — read through the real settings stack on selection.
+- GUI carries no business logic (rule §5): discovery, groups, settings and
+  parsing all come from the core crates; the launch pipeline runs in
+  `rl-engine` on a background thread, reporting through the channel pump.
+
+Verified headless in the metrics container with a 4-instance/2-group data
+dir: window renders with content (12.3 KB screenshot, group-header pixels
+present at the expected ~27k count for 3 headers × 30 px), full offline
+launch lifecycle without crash.
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -350,9 +373,9 @@ the extraction (CLI output identical on the smoke run).
 
 ## Next steps (in order)
 
-1. Grow the GUI: groups/instgroups, console search + wrap, per-instance
-   pages (settings edit), instance creation dialog; parity evidence for each
-   is the oracle/fixture tests of the underlying behaviour.
+1. Grow the GUI: group collapse, console wrap/pause, per-instance settings
+   *editing*, instance creation dialog (INST-05: `CreateInstance` command
+   exists in `rl-api`; the vanilla-create task itself is still NI).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,
