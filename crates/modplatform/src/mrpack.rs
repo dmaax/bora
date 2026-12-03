@@ -3,7 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_instance::create::{ManagedPack, Staging, VanillaCreate};
+use rl_instance::create::{Staging, VanillaCreate};
+use rl_instance::managed::ManagedPack;
 use rl_net::{Algorithm, Download, JobEvent, NetJob, Sink};
 use rl_resources::modfolder::ResourceFolder;
 use serde_json::Value;
@@ -14,21 +15,21 @@ use crate::modrinth::{Kind, Modrinth, Project, Version};
 use crate::{Error, clean};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct PackFile {
-    path: PathBuf,
-    sha512: String,
+pub(crate) struct PackFile {
+    pub path: PathBuf,
+    pub sha512: String,
     downloads: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct Index {
-    name: String,
-    minecraft: String,
+pub(crate) struct Index {
+    pub name: String,
+    pub minecraft: String,
     /// Component uid and version.
-    loader: Option<(String, String)>,
-    files: Vec<PackFile>,
+    pub loader: Option<(String, String)>,
+    pub files: Vec<PackFile>,
     /// How many of the files are optional (installed disabled).
-    optional: usize,
+    pub optional: usize,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -40,12 +41,12 @@ pub struct Created {
     pub optional: usize,
 }
 
-fn bad(what: impl std::fmt::Display) -> Error {
+pub(crate) fn bad(what: impl std::fmt::Display) -> Error {
     Error::Pack(what.to_string())
 }
 
 /// A path from a pack, relative to the game directory; never outside of it.
-fn safe_path(path: &str) -> Result<PathBuf, Error> {
+pub(crate) fn safe_path(path: &str) -> Result<PathBuf, Error> {
     let path = clean(&path.replace('\\', "/"));
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
     if parts.is_empty() || parts.contains(&"..") {
@@ -55,7 +56,7 @@ fn safe_path(path: &str) -> Result<PathBuf, Error> {
 }
 
 /// `parseManifest`
-fn parse(data: &[u8]) -> Result<Index, Error> {
+pub(crate) fn parse(data: &[u8]) -> Result<Index, Error> {
     let v: Value = serde_json::from_slice(data).map_err(bad)?;
     let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_owned);
     if v.get("formatVersion").and_then(Value::as_i64) != Some(1) || text(&v, "game").as_deref() != Some("minecraft") {
@@ -140,8 +141,8 @@ fn extract(archive: &Path, instance: &Path) -> Result<Index, Error> {
 }
 
 /// Downloads the files, trying each one's links in order.
-async fn download(job: &NetJob, game: &Path, files: &[PackFile], progress: &dyn Fn(usize, usize)) -> Result<(), Error> {
-    let mut todo: Vec<&PackFile> = files.iter().collect();
+async fn download(job: &NetJob, game: &Path, files: &[&PackFile], progress: &dyn Fn(usize, usize)) -> Result<(), Error> {
+    let mut todo: Vec<&PackFile> = files.to_vec();
     let mut done = 0;
     for mirror in 0.. {
         let downloads = todo.iter().map(|f| Download::new(&f.downloads[mirror], Sink::File(game.join(&f.path))).checksum(Algorithm::Sha512, &f.sha512)).collect();
@@ -171,13 +172,36 @@ async fn download(job: &NetJob, game: &Path, files: &[PackFile], progress: &dyn 
     Ok(())
 }
 
-/// Creates an instance from a pack on Modrinth.
-pub async fn install(api: &Modrinth, data: &Path, project: &Project, version: &Version, metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<Created, Error> {
-    let staging = Staging::new(data)?;
+pub(crate) async fn fetch(api: &Modrinth, staging: &Staging, version: &Version) -> Result<PathBuf, Error> {
     let archive = staging.path().join("pack.mrpack");
     let algorithm = if version.hash_format == "sha512" { Algorithm::Sha512 } else { Algorithm::Sha1 };
     let pack = Download::new(&version.url, Sink::File(archive.clone())).checksum(algorithm, &version.hash);
     api.job.run(vec![pack], None, CancellationToken::new()).await.remove(0)?;
+    Ok(archive)
+}
+
+/// Extracts the pack (`archive` is deleted) and downloads its files, except
+/// those already `installed`.
+pub(crate) async fn prepare(api: &Modrinth, staging: &Staging, archive: &Path, installed: &[PackFile], metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<Index, Error> {
+    let index = extract(archive, staging.path())?;
+    std::fs::remove_file(archive)?;
+    let game = staging.path().join("minecraft");
+    std::fs::create_dir_all(&game)?;
+    let files: Vec<&PackFile> = index.files.iter().filter(|f| !installed.iter().any(|i| crate::packupdate::same(f, i))).collect();
+    download(&api.job, &game, &files, progress).await?;
+    if metadata {
+        let loaders = crate::supported_loaders(index.loader.iter().map(|(uid, _)| uid.as_str()), &index.minecraft);
+        let mods = Target { kind: Kind::Mod, folder: game.join("mods"), minecraft: index.minecraft.clone(), loaders };
+        // Locked: the pack decides its mods' versions (`setUpdateLock(true)`).
+        mods.identify(api, &crate::update::files(&ResourceFolder::new(&mods.folder)), true).await?;
+    }
+    Ok(index)
+}
+
+/// Creates an instance from a pack on Modrinth.
+pub async fn install(api: &Modrinth, data: &Path, project: &Project, version: &Version, metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<Created, Error> {
+    let staging = Staging::new(data)?;
+    let archive = fetch(api, &staging, version).await?;
     create(api, staging, &archive, project, version, metadata, progress).await
 }
 
@@ -191,17 +215,7 @@ pub async fn create(
     metadata: bool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<Created, Error> {
-    let index = extract(archive, staging.path())?;
-    std::fs::remove_file(archive)?;
-    let game = staging.path().join("minecraft");
-    std::fs::create_dir_all(&game)?;
-    download(&api.job, &game, &index.files, progress).await?;
-    if metadata {
-        let loaders = crate::supported_loaders(index.loader.iter().map(|(uid, _)| uid.as_str()), &index.minecraft);
-        let mods = Target { kind: Kind::Mod, folder: game.join("mods"), minecraft: index.minecraft.clone(), loaders };
-        // Locked: the pack decides its mods' versions (`setUpdateLock(true)`).
-        mods.identify(api, &crate::update::files(&ResourceFolder::new(&mods.folder)), true).await?;
-    }
+    let index = prepare(api, &staging, archive, &[], metadata, progress).await?;
     let name = format!("{} {}", project.name, version.name);
     let create = VanillaCreate {
         minecraft_version: index.minecraft,

@@ -169,7 +169,12 @@ fn main() -> anyhow::Result<()> {
         let groups_cache = groups_cache.clone();
         let data = data.clone();
         move || {
-            let list = discover(&data);
+            let mut list = discover(&data);
+            for old in entries.borrow().iter() {
+                if let Some(e) = list.iter_mut().find(|e| e.id == old.id) {
+                    (e.selected, e.status) = (old.selected, old.status);
+                }
+            }
             *entries.borrow_mut() = list;
             let groups = rl_instance::groups::GroupList::load(&data, &data.join("instances"))
                 .map(|(g, _)| g)
@@ -245,9 +250,13 @@ fn main() -> anyhow::Result<()> {
     {
         let rebuild = rebuild.clone();
         let weak = ui.as_weak();
+        let (entries, details, data) = (entries.clone(), details.clone(), data.clone());
         ui.on_refresh(move || {
             rebuild();
             if let Some(ui) = weak.upgrade() {
+                if let Some(e) = entries.borrow().iter().find(|e| e.selected) {
+                    show_details(&ui, &details, &data, &e.id);
+                }
                 ui.set_status_text(SharedString::from("Instance list refreshed"));
             }
         });
@@ -495,7 +504,10 @@ fn refresh_resource_packs(ui: &MainWindow, packs: &Rc<VecModel<crate::PackRow>>,
 fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path, id: &str) {
     use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
     details.set_vec(Vec::new());
+    ui.set_is_modpack(false);
     let Some(inst_dir) = data.join("instances").join(id).canonicalize().ok() else { return };
+
+    ui.set_is_modpack(matches!(rl_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth"));
 
     let rows: Vec<DetailRow> = (|| -> Option<Vec<DetailRow>> {
         let global = GlobalSettings::new(
@@ -540,15 +552,21 @@ struct ChannelSink {
     tx: std::sync::mpsc::Sender<PumpMsg>,
 }
 
+impl ChannelSink {
+    /// Every row is one line high.
+    fn rows(&self, text: &str, level: i32) {
+        for text in text.split('\n') {
+            let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: text.into(), level }));
+        }
+    }
+}
+
 impl rl_engine::EventSink for ChannelSink {
     fn launcher_line(&self, text: String) {
-        let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: SharedString::from(format!("[launcher] {text}")), level: 0 }));
+        self.rows(&format!("[launcher] {text}"), 0);
     }
     fn game_line(&self, _instance: &str, line: rl_api::LogLine) {
-        // Every row is one line high.
-        for text in line.text.split('\n') {
-            let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: text.into(), level: api_level_index(line.level) }));
-        }
+        self.rows(&line.text, api_level_index(line.level));
     }
     fn crashed(&self, _instance: &str) {}
 }

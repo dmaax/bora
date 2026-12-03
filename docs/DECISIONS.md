@@ -177,3 +177,15 @@ Prism extracts the whole archive into the new instance, so a pack could bring it
 index, `overrides` and `client-overrides`, and refuse links and paths that leave the game
 directory. Optional files are installed disabled, which is what Prism's dialog does unless
 they are ticked. Tests: `crates/modplatform/tests/modrinth.rs`, `src/mrpack.rs`.
+
+## D-021 · 2026-12-03 · Accepted — Modpack updates are undoable and never touch worlds
+
+Prism deletes the old version's files, then copies the new instance over the old one,
+`instance.cfg` and `mmc-pack.json` included; a failure in between leaves a mix. We move
+files aside, undo everything on an error, and keep what was replaced (except what can be
+downloaded again) in `mrpack/previous` until the next update. Existing worlds are neither
+removed nor overwritten (Prism asks about removal). Only the `ManagedPack*` settings and the
+name change in `instance.cfg`, and components the user added stay. A mod the user replaced by
+hand is recognised by its metadata, so it is not there twice. Without the old
+`modrinth.index.json` the update is refused; Prism warns about duplicates and goes on.
+Test: `modpack_updates_keep_the_users_files` in `crates/modplatform/tests/modrinth.rs`.

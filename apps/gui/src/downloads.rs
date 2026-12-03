@@ -23,6 +23,8 @@ struct State {
     projects: Vec<Project>,
     selected: Option<usize>,
     versions: Vec<Version>,
+    /// Id of the installed modpack version.
+    current: String,
     updates: Vec<Update>,
 }
 
@@ -100,7 +102,7 @@ fn show(ui: &MainWindow, s: &State, page: usize) {
         .iter()
         .map(|p| ProjectRow {
             name: p.name.as_str().into(),
-            details: format!("{} · {} downloads", p.author, p.downloads).into(),
+            details: if p.author.is_empty() { format!("{} downloads", p.downloads) } else { format!("{} · {} downloads", p.author, p.downloads) }.into(),
             description: p.description.split_whitespace().collect::<Vec<_>>().join(" ").into(),
         })
         .collect();
@@ -116,7 +118,8 @@ fn select(ui: &MainWindow, s: &mut State, selected: Option<usize>, versions: Vec
         .iter()
         .map(|v| {
             let name = if s.kind == Some(Kind::Modpack) { &v.name } else { &v.number };
-            if v.release_type == "Release" { name.into() } else { format!("{name} [{}]", v.release_type).into() }
+            let current = if v.id == s.current { " (current)" } else { "" };
+            if v.release_type == "Release" { format!("{name}{current}").into() } else { format!("{name} [{}]{current}", v.release_type).into() }
         })
         .collect();
     s.selected = selected;
@@ -205,19 +208,51 @@ fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, selected_instance
     });
 }
 
-/// Opens the download dialog with the most relevant projects.
-fn open(ui: &MainWindow, state: &Shared, data: &Path, kind: Kind, instance: String) {
+fn show_empty(ui: &MainWindow, state: &Shared, kind: Kind, instance: String, updating: bool) {
     begin(state, kind, instance);
     select(ui, &mut state.lock().unwrap(), None, Vec::new());
     ui.set_download_projects(ModelRc::default());
     ui.set_download_can_load_more(false);
+    ui.set_download_updating(updating);
     ui.set_show_download(true);
+}
+
+/// Lists the versions of the modpack the instance comes from.
+fn open_pack_update(ui: &MainWindow, state: &Shared, data: &Path, instance: Selected) {
+    if instance.running {
+        ui.set_status_text("Close the game before updating its modpack".into());
+        return;
+    }
+    ui.set_download_title(format!("Update the modpack of {}", instance.name).into());
+    show_empty(ui, state, Kind::Modpack, instance.id, true);
+    run(ui, state, data, |c, _| async move { c.managed_pack().await }, |ui, s, (project, versions, current)| {
+        s.current = current;
+        s.projects = vec![project];
+        select(ui, s, Some(0), versions);
+        show(ui, s, 0);
+        ui.set_download_message(
+            "Your worlds and the mods you added are kept. The pack's settings replace yours; the replaced files are kept in the instance's mrpack/previous folder.".into(),
+        );
+    });
+}
+
+/// Opens the download dialog with the most relevant projects.
+fn open(ui: &MainWindow, state: &Shared, data: &Path, kind: Kind, instance: String) {
+    show_empty(ui, state, kind, instance, false);
     search(ui, state, data, String::new());
 }
 
 pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Option<Selected> + Clone + 'static) {
     let state = Shared::default();
     setup_updates(ui, data, &state, selected_instance.clone());
+
+    let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    let selected = selected_instance.clone();
+    ui.on_open_pack_update(move || {
+        if let (Some(ui), Some(instance)) = (weak.upgrade(), selected()) {
+            open_pack_update(&ui, &shared, &dir, instance);
+        }
+    });
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_open_download(move |mods| {
@@ -275,6 +310,21 @@ pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Optio
             (s.kind, s.selected.and_then(|p| s.projects.get(p)).cloned().zip(s.versions.get(i as usize).cloned()))
         };
         let Some((project, version)) = chosen else { return };
+        if kind == Some(Kind::Modpack) && ui.get_download_updating() {
+            let work = move |c: Catalog, report: Report| async move {
+                report(format!("Downloading {}…", project.name));
+                c.update_pack(&version, &|done, total| report(format!("{}: {done} of {total} files", project.name))).await?;
+                let text = format!("Updated {} to {}", project.name, version.name);
+                report(text.clone());
+                Ok(text)
+            };
+            run(&ui, &shared, &dir, work, |ui, s, text| {
+                // Reopen to update again.
+                select(ui, s, Some(0), Vec::new());
+                ui.set_download_message(text.into());
+            });
+            return;
+        }
         if kind == Some(Kind::Modpack) {
             let work = move |c: Catalog, report: Report| async move {
                 report(format!("Downloading {}…", project.name));

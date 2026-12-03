@@ -14,6 +14,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::managed::ManagedPack;
+
 /// What a created instance starts as (`VanillaCreationTask`).
 #[derive(Debug, Clone)]
 pub struct VanillaCreate {
@@ -30,17 +32,6 @@ pub struct VanillaCreate {
     pub group: Option<String>,
     /// The modpack it comes from.
     pub managed: Option<ManagedPack>,
-}
-
-/// `BaseInstance::setManagedPack`
-#[derive(Debug, Clone)]
-pub struct ManagedPack {
-    /// `modrinth`
-    pub kind: String,
-    pub id: String,
-    pub name: String,
-    pub version_id: String,
-    pub version_name: String,
 }
 
 /// Staging + commit of a vanilla instance (`InstanceList::addInstance`
@@ -131,12 +122,8 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
 
     inst.set("name", create.name.as_str(), &mut global)?;
     inst.set("iconKey", create.icon_key.as_str(), &mut global)?;
-    if let Some(m) = &create.managed {
-        inst.set("ManagedPack", true, &mut global)?;
-        let values = [("Type", &m.kind), ("ID", &m.id), ("Name", &m.name), ("VersionID", &m.version_id), ("VersionName", &m.version_name)];
-        for (key, value) in values {
-            inst.set(&format!("ManagedPack{key}"), value.as_str(), &mut global)?;
-        }
+    if let Some(pack) = &create.managed {
+        crate::managed::set(&mut inst, pack, &mut global)?;
     }
     drop(global);
 
@@ -166,7 +153,7 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
 /// application's global settings; the only values written here (name,
 /// iconKey) are local, so a default global suffices — and `instance.cfg`
 /// round-trips through the oracle-verified machinery either way.
-fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
+pub(crate) fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
     use rl_config::{DynamicDefaults, Flavor, GlobalSettings, SettingsFile};
     // A missing file loads empty (like Qt); the not-yet-there global cfg
     // inside the data dir is exactly that.

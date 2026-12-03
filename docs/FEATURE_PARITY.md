@@ -151,7 +151,7 @@ meta) except where noted.
 |---|---|---|---|---|---|
 | PACK-01 | Modrinth `.mrpack` install (`modrinth.index.json`, `files[]` with hashes/env, `dependencies` → components, `overrides`/`client-overrides`) | `modplatform/modrinth/ModrinthInstanceCreationTask.cpp` | C! | oracle (resulting instance) | P |
 | PACK-02 | Modrinth modpack browser (search, versions, changelog) | `ui/pages/modplatform/modrinth/*` | | contract | P |
-| PACK-03 | Modrinth modpack update (managed pack; keep user files; `SkipModpackUpdatePrompt`) | `ui/pages/instance/ManagedPackPage.cpp` | C! | oracle | NI |
+| PACK-03 | Modrinth modpack update (managed pack; keep user files; `SkipModpackUpdatePrompt`) | `ui/pages/instance/ManagedPackPage.cpp` | C! | oracle | P |
 | PACK-04 | Modrinth export (`.mrpack`, optional files, summary/author/version, `ExportOptionalFiles`) | `modplatform/modrinth/ModrinthPackExportTask.cpp` | C! | oracle (archive + index JSON) | NI |
 | PACK-05 | CurseForge zip install (`manifest.json`, file resolving via API, overrides, loader mapping, optional mods dialog) | `modplatform/flame/FlameInstanceCreationTask.cpp`, `FileResolvingTask.cpp` | C! | oracle | NI |
 | PACK-06 | CurseForge browser & update | `ui/pages/modplatform/flame/*` | C! | contract | NI |
@@ -323,7 +323,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 0 | 0 | 4 | 11 |
+| 7. Modpacks | 15 | 0 | 0 | 5 | 10 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 1 | 4 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 31 | 96 |
+| **Total** | 186 | 31 | 28 | 32 | 95 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

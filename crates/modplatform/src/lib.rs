@@ -5,11 +5,13 @@
 //! * [`install`] — dependency resolution and installation
 //!   (`GetModDependenciesTask.cpp`, `ResourceDownloadTask.cpp`).
 //! * [`mrpack`] — modpacks (`ModrinthInstanceCreationTask.cpp`).
+//! * [`packupdate`] — modpack updates.
 //! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 
 pub mod install;
 pub mod modrinth;
 pub mod mrpack;
+pub mod packupdate;
 pub mod packwiz;
 pub mod update;
 
@@ -27,6 +29,8 @@ pub enum Error {
     FileName(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
+    #[error("an update of this modpack was interrupted; the files it had replaced are in {}", .0.display())]
+    Interrupted(std::path::PathBuf),
     #[error("invalid modpack: {0}")]
     Pack(String),
     #[error("{0}")]

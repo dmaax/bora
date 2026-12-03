@@ -11,6 +11,7 @@ use rl_modplatform::{Modrinth, Plan, Target};
 
 pub struct Catalog {
     data: PathBuf,
+    instance: String,
     api: Modrinth,
     target: Target,
     metadata: bool,
@@ -20,7 +21,7 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// `instance` is ignored for modpacks.
+    /// For modpacks, `instance` is the one to update, or empty.
     pub fn open(dir: Option<&Path>, instance: &str, kind: Kind) -> Result<Catalog> {
         let data = crate::open_data(dir)?;
         let target = if kind == Kind::Modpack {
@@ -37,6 +38,7 @@ impl Catalog {
             api: Modrinth { job, base: modrinth::API.into(), token: data.global.get("ModrinthToken")?.to_qstring() },
             target,
             data: data.path,
+            instance: instance.to_owned(),
             metadata: !flag("ModMetadataDisabled")?,
             dependencies: kind == Kind::Mod && !flag("ModDependenciesDisabled")?,
         })
@@ -70,6 +72,21 @@ impl Catalog {
     /// Creates an instance from a modpack. `progress` gets finished and total files.
     pub async fn install_pack(&self, project: &Project, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<Created> {
         Ok(rl_modplatform::mrpack::install(&self.api, &self.data, project, version, self.metadata, progress).await?)
+    }
+
+    fn instance_root(&self) -> Result<PathBuf> {
+        crate::find_instance(&self.data, &crate::open_data(Some(&self.data))?.global, &self.instance)
+    }
+
+    /// The instance's modpack, its versions (newest first) and the installed one's id.
+    pub async fn managed_pack(&self) -> Result<(Project, Vec<Version>, String)> {
+        let pack = rl_instance::managed::read(&self.instance_root()?)?.filter(|p| p.kind == "modrinth").context("the instance does not come from a Modrinth modpack")?;
+        Ok((self.api.project(&pack.id).await?, self.versions(&pack.id).await?, pack.version_id))
+    }
+
+    pub async fn update_pack(&self, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<()> {
+        let root = self.instance_root()?;
+        Ok(rl_modplatform::packupdate::update(&self.api, &self.data, &root, &crate::game_root(&root), version, self.metadata, progress).await?)
     }
 
     pub async fn updates(&self) -> Result<Check> {

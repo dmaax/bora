@@ -98,7 +98,10 @@ export component MainWindow inherits Window {
     in property <bool> download-busy;
     in property <bool> download-can-load-more;
     in property <string> download-message;
+    in property <bool> download-updating;
     callback open-modpacks();
+    in property <bool> is-modpack;  // the selected instance
+    callback open-pack-update();
     callback open-download(/* mods, else resource packs */ bool);
     callback download-search(string);
     callback download-load-more();
@@ -416,11 +419,20 @@ export component MainWindow inherits Window {
                     title: "Instance";
                     VerticalLayout {
                         padding: 8px;
-                        Text {
-                            text: root.details-title;
-                            color: #d8dce4;
-                            font-weight: 800;
-                            font-size: 15px;
+                        HorizontalLayout {
+                            Text {
+                                text: root.details-title;
+                                color: #d8dce4;
+                                font-weight: 800;
+                                font-size: 15px;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            if root.is-modpack: Button {
+                                text: "Update modpack…";
+                                clicked => { root.open-pack-update(); }
+                            }
                         }
                         Rectangle { height: 6px; }
                         ListView {
@@ -611,6 +623,7 @@ export component MainWindow inherits Window {
         version <=> root.download-version;
         busy: root.download-busy;
         can-load-more: root.download-can-load-more;
+        updating: root.download-updating;
         message: root.download-message;
         search(query) => { root.download-search(query); }
         load-more => { root.download-load-more(); }

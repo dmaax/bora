@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M28) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M29) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -604,9 +604,19 @@ are UI pieces on top).
 - Multi-line launch errors no longer cover the window or overlap in the console.
 - Evidence: tests with generated packs (including malicious ones); manual run in a container:
   Essentials++ (Fabric 1.21.11) installed from Modrinth and started to the game's first screen.
-- Missing: updating an installed pack (PACK-03), importing a local `.mrpack`, choosing
+- Missing: importing a local `.mrpack`, choosing
   optional files, pack icons, cancelling. Not compared with Prism through the oracle.
   New instances always go to `<data>/instances`, whatever `InstanceDir` says.
+
+## M29 — Modpack updates (2026-12-03)
+
+- **Instance → Update modpack…**: switch an instance to another version of its Modrinth
+  pack, downloading only what changed, with undo on failure (D-021).
+- Refreshing the instance list keeps the selection and the running state.
+- Evidence: tests, including a failure halfway that must leave the instance identical;
+  manual run in a container: Essentials++ from 1.21.11 to 1.21.8 and back, then started.
+- Missing: pack changelogs, updating from a file or URL (`ManagedPackURL`), offering an update
+  when installing a pack that is already there (`SkipModpackUpdatePrompt`).
 
 ## Next steps (in order)
 

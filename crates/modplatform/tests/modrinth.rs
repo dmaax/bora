@@ -49,6 +49,7 @@ async fn server() -> (Modrinth, Arc<Mutex<Vec<String>>>) {
             };
             let body = match parts[..] {
                 ["jar"] => Ok(JAR.to_vec()),
+                ["jar", other] => Ok(other.as_bytes().to_vec()),
                 // Quilted Fabric API has no version for this game version.
                 ["project", "qvIfYCYJ", "version"] => Ok(b"[]".to_vec()),
                 // Recorded for Mod Menu 13.0.3, whose file is JAR here.
@@ -246,6 +247,89 @@ async fn modpacks_become_instances() {
     assert!(install(index(vec![file("mods/a.jar", "required", "00")]), &[]).await.is_err());
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
     assert_eq!(std::fs::read_dir(data.path().join("instances")).unwrap().count(), 2);
+}
+
+/// Every file under `dir` with its content.
+fn snapshot(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
+    let mut out = std::collections::BTreeMap::new();
+    for entry in std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+        if entry.is_dir() {
+            out.extend(snapshot(&entry));
+        } else {
+            out.insert(entry.clone(), std::fs::read(&entry).unwrap());
+        }
+    }
+    out
+}
+
+#[tokio::test]
+async fn modpack_updates_keep_the_users_files() {
+    let (api, log) = server().await;
+    let data = tempfile::tempdir().unwrap();
+    let file = |path: &str, url: &str, content: &[u8]| {
+        serde_json::json!({ "path": path, "hashes": { "sha512": rl_net::checksum::digest_hex(Algorithm::Sha512, content) },
+            "downloads": [format!("{}/{url}", api.base)] })
+    };
+    let index = |minecraft: &str, files: Vec<serde_json::Value>| {
+        serde_json::json!({ "formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "Pack", "files": files,
+            "dependencies": { "minecraft": minecraft, "fabric-loader": "0.16.10" } })
+    };
+    let archive = data.path().join("pack.mrpack");
+    let version = |name: &str| Version { id: format!("id-{name}"), name: name.into(), ..Version::default() };
+    let project = Project { id: "PACK".into(), name: "Pack".into(), ..Project::default() };
+    let v1 = vec![file("mods/same.jar", "jar/same", b"same"), file("mods/old.jar", "jar/old", b"old"), file("mods/off.jar", "jar/off", b"off")];
+    mrpack(&archive, index("1.21.4", v1), &["overrides/config/pack.txt", "overrides/config/dropped.txt", "overrides/saves/World/level.dat"]);
+    rl_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version("v1"), true, &|_, _| {}).await.unwrap();
+
+    // What the user did since.
+    let root = data.path().join("instances/Pack");
+    let game = root.join("minecraft");
+    let write = |path: &str, text: &str| std::fs::write(game.join(path), text).unwrap();
+    write("mods/mine.jar", "mine");
+    write("config/pack.txt", "edited");
+    write("config/mine.txt", "mine");
+    write("saves/World/level.dat", "played");
+    for name in ["same", "off"] {
+        std::fs::rename(game.join(format!("mods/{name}.jar")), game.join(format!("mods/{name}.jar.disabled"))).unwrap();
+    }
+    let cfg = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
+    std::fs::write(root.join("instance.cfg"), cfg + "JavaPath=/my/java\n").unwrap();
+    let pack = std::fs::read_to_string(root.join("mmc-pack.json")).unwrap();
+    std::fs::write(root.join("mmc-pack.json"), pack.replacen('[', r#"[{"uid":"custom.mine","version":"1"},{"uid":"org.lwjgl3","version":"3","dependencyOnly":true},"#, 1)).unwrap();
+    let before = snapshot(&root);
+
+    let update = async |index: serde_json::Value, files: &[&str]| {
+        mrpack(&archive, index, files);
+        let staging = Staging::new(data.path()).unwrap();
+        rl_modplatform::packupdate::apply(&api, &staging, &archive, &root, &game, &version("v2"), true, &|_, _| {}).await
+    };
+    let v2 = || vec![file("mods/same.jar", "jar/same", b"same"), file("mods/new.jar", "jar/new", b"new")];
+    // A failure halfway (a file is where a folder must go) changes nothing.
+    write("notes", "mine");
+    assert!(update(index("1.21.5", v2()), &["overrides/notes/a.txt", "overrides/config/pack.txt"]).await.is_err());
+    std::fs::remove_file(game.join("notes")).unwrap();
+    assert_eq!(snapshot(&root), before);
+    assert!(update(index("1.21.5", vec![file("mods/new.jar", "gone", b"new")]), &[]).await.is_err());
+    assert_eq!(snapshot(&root), before);
+
+    log.lock().unwrap().clear();
+    update(index("1.21.5", v2()), &["overrides/config/pack.txt", "overrides/saves/World/level.dat", "overrides/saves/Other/level.dat"]).await.unwrap();
+    assert!(!log.lock().unwrap().iter().any(|u| u == "/jar/same"), "unchanged files are not downloaded");
+    let mods: Vec<String> = { let mut m: Vec<_> = std::fs::read_dir(game.join("mods")).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).filter(|n| n != ".index").collect(); m.sort(); m };
+    assert_eq!(mods, ["mine.jar", "new.jar", "same.jar.disabled"]);
+    let read = |path: &str| std::fs::read_to_string(root.join(path)).unwrap();
+    assert_eq!((read("minecraft/saves/World/level.dat"), read("minecraft/config/mine.txt")), ("played".into(), "mine".into()));
+    assert_eq!(read("minecraft/config/pack.txt"), "overrides/config/pack.txt");
+    assert_eq!(read("mrpack/previous/minecraft/config/pack.txt"), "edited");
+    assert!(game.join("saves/Other/level.dat").exists() && !game.join("config/dropped.txt").exists());
+    assert!(!root.join("mrpack/previous/minecraft/mods/old.jar").exists());
+    let cfg = read("instance.cfg");
+    for line in ["JavaPath=/my/java", "name=Pack v2", "ManagedPackVersionID=id-v2"] {
+        assert!(cfg.lines().any(|l| l == line), "{line} in {cfg}");
+    }
+    let pack = read("mmc-pack.json");
+    assert!(pack.contains("1.21.5") && pack.contains("custom.mine") && !pack.contains("org.lwjgl3"), "{pack}");
+    assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
 }
 
 /// `tests/Packwiz_test.cpp`

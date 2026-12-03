@@ -15,6 +15,7 @@ export component DownloadDialog inherits Rectangle {
     in-out property <int> version;
     in property <bool> busy;
     in property <bool> can-load-more;
+    in property <bool> updating;  // one modpack, only its version can be chosen
     in property <string> message;
     callback search(string);
     callback load-more();
@@ -40,7 +41,7 @@ export component DownloadDialog inherits Rectangle {
                 font-size: 15px;
                 overflow: elide;
             }
-            HorizontalLayout {
+            if !root.updating: HorizontalLayout {
                 spacing: 8px;
                 query := LineEdit {
                     placeholder-text: "Search Modrinth";
@@ -101,11 +102,11 @@ export component DownloadDialog inherits Rectangle {
                     horizontal-stretch: 1;
                 }
                 Button {
-                    text: "Install";
+                    text: root.updating ? "Update" : "Install";
                     enabled: !root.busy && root.versions.length > 0;
                     clicked => { root.install(root.version); }
                 }
-                Button {
+                if !root.updating: Button {
                     text: "More results";
                     enabled: !root.busy && root.can-load-more;
                     clicked => { root.load-more(); }
