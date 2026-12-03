@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M36) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M37) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -687,6 +687,14 @@ are UI pieces on top).
 - Evidence: tests; manual run in a container: a Fabric 1.21.4 instance changed to Fabric 1.21.5,
   then to Forge 1.20.1, and both reached the game's menu.
 - Missing: the rest of Prism's version page (jar mods, agents, order, customising, LWJGL version).
+
+## M37 — Worlds (2026-12-03)
+
+- **Worlds** tab (`engine::worlds`): list, copy, rename, back up, delete, import a zip, copy the seed.
+- `rl-nbt`: Java's modified UTF-8, a depth limit, and replacing one string of a gzipped file.
+- Evidence: tests; manual run in a container with a world made by Minecraft 1.21.4: renamed, copied,
+  backed up, deleted, and the imported backup was played. The file picker of Import was not exercised.
+- Missing: icons, data packs, world tools, joining a world from the list, world downloads.
 
 ## Next steps (in order)
 

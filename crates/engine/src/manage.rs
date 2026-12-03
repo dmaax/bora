@@ -79,25 +79,27 @@ pub fn linked(dir: Option<&Path>, id: &str) -> Result<Vec<String>> {
     Ok(names)
 }
 
-/// Copies a folder's content, following links. `skip` gets paths relative to the top.
-fn copy_tree(from: &Path, to: &Path, relative: &Path, parents: &mut Vec<PathBuf>, skip: &dyn Fn(&Path) -> bool, copied: &mut dyn FnMut()) -> Result<()> {
-    let real = from.canonicalize()?;
-    ensure!(!parents.contains(&real), "{} links to a folder it is in", from.display());
+/// Goes through a folder's content, following links. `visit` gets each path, also relative to
+/// the top, and whether it is a folder; it returns whether to go into that.
+pub(crate) fn walk(top: &Path, visit: &mut dyn FnMut(&Path, &Path, bool) -> Result<bool>) -> Result<()> {
+    walk_folder(top, Path::new(""), &mut Vec::new(), visit)
+}
+
+fn walk_folder(folder: &Path, relative: &Path, parents: &mut Vec<PathBuf>, visit: &mut dyn FnMut(&Path, &Path, bool) -> Result<bool>) -> Result<()> {
+    let real = folder.canonicalize()?;
+    ensure!(!parents.contains(&real), "{} links to a folder it is in", folder.display());
     parents.push(real);
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from).with_context(|| format!("reading {}", from.display()))? {
+    for entry in fs::read_dir(folder).with_context(|| format!("reading {}", folder.display()))? {
         let entry = entry?;
-        let (path, target, relative) = (entry.path(), to.join(entry.file_name()), relative.join(entry.file_name()));
-        if skip(&relative) {
-            continue;
-        }
-        // A link to nothing has nothing to copy.
+        let (path, relative) = (entry.path(), relative.join(entry.file_name()));
+        // A link to nothing has nothing to visit.
         let Ok(info) = fs::metadata(&path) else { continue };
         if info.is_dir() {
-            copy_tree(&path, &target, &relative, parents, skip, copied)?;
+            if visit(&path, &relative, true)? {
+                walk_folder(&path, &relative, parents, visit)?;
+            }
         } else if info.is_file() {
-            fs::copy(&path, &target).with_context(|| format!("copying {}", path.display()))?;
-            copied();
+            visit(&path, &relative, false)?;
         }
     }
     parents.pop();
@@ -116,7 +118,19 @@ pub fn copy(dir: Option<&Path>, id: &str, name: &str, group: &str, keep: [bool; 
         game && parts.next().is_some_and(|p| left_out.contains(&p.as_str()))
     };
     let staging = Staging::new(&data.path)?;
-    copy_tree(&path, staging.path(), Path::new(""), &mut Vec::new(), &skip, copied)?;
+    walk(&path, &mut |from, relative, is_dir| {
+        let target = staging.path().join(relative);
+        if skip(relative) {
+            return Ok(false);
+        }
+        if is_dir {
+            fs::create_dir_all(target)?;
+        } else {
+            fs::copy(from, target).with_context(|| format!("copying {}", from.display()))?;
+            copied();
+        }
+        Ok(true)
+    })?;
 
     let mut inst = config(staging.path())?;
     inst.set("name", name, &mut data.global)?;
@@ -180,12 +194,18 @@ pub fn trash(dir: Option<&Path>, id: &str) -> Result<Trashed> {
 /// For when there is no trash.
 pub fn delete(dir: Option<&Path>, id: &str) -> Result<()> {
     let Found { data, path } = find(dir, id)?;
-    if path.is_symlink() {
-        fs::remove_file(&path)?;
-    } else {
-        fs::remove_dir_all(&path)?;
-    }
+    remove(&path)?;
     regroup(&data.path, id, None)
+}
+
+/// Deletes a folder for good, or only the link to it.
+pub(crate) fn remove(path: &Path) -> Result<()> {
+    if path.is_symlink() {
+        fs::remove_file(path)?;
+    } else {
+        fs::remove_dir_all(path)?;
+    }
+    Ok(())
 }
 
 /// Whether `restore` works on this system.

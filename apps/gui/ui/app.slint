@@ -2,6 +2,7 @@ import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } fr
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
 import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
+import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
@@ -158,6 +159,20 @@ export component MainWindow inherits Window {
     callback open-manage(ManageAction);
     callback accept-manage();
     callback undo-delete();
+
+    // worlds tab and its dialog
+    in property <[WorldRow]> worlds;
+    in property <string> worlds-message;
+    in-out property <int> world-selected: -1;
+    in-out property <bool> show-world-dialog: false;
+    in property <ManageAction> world-dialog-kind;
+    in property <string> world-dialog-title;
+    in property <string> world-dialog-message;
+    in property <string> world-dialog-confirm;
+    in property <bool> world-dialog-busy;
+    in-out property <string> world-dialog-name;
+    callback world-action(WorldAction);
+    callback accept-world-dialog();
 
     // settings dialog
     in-out property <bool> show-settings: false;
@@ -512,6 +527,16 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
+                    title: "Worlds";
+                    WorldsPage {
+                        worlds: root.worlds;
+                        has-instance: root.details-title != "";
+                        message: root.worlds-message;
+                        selected <=> root.world-selected;
+                        action(a) => { root.world-action(a); }
+                    }
+                }
+                Tab {
                     title: "Instance";
                     VerticalLayout {
                         padding: 8px;
@@ -736,6 +761,17 @@ export component MainWindow inherits Window {
         group <=> root.manage-group;
         accept => { root.accept-manage(); }
         close => { root.show-manage = false; }
+    }
+
+    if root.show-world-dialog: ManageDialog {
+        action: root.world-dialog-kind;
+        title: root.world-dialog-title;
+        message: root.world-dialog-message;
+        confirm: root.world-dialog-confirm;
+        busy: root.world-dialog-busy;
+        name <=> root.world-dialog-name;
+        accept => { root.accept-world-dialog(); }
+        close => { root.show-world-dialog = false; }
     }
 
     if root.show-settings: SettingsDialog {

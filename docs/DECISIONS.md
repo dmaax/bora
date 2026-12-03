@@ -214,3 +214,10 @@ does not start, and deletes customised components. We resolve first, write only 
 keep customised files as `patches/<uid>.json.old1`. Version and loader change together, so
 dependencies such as LWJGL are chosen anew when Minecraft changes.
 Tests: `crates/engine/src/create.rs`.
+
+## D-025 · 2026-12-03 · Accepted — Worlds change only while the game is closed
+
+Prism asks and goes on; we refuse. Renaming replaces only the name in `level.dat`, where Prism
+writes the whole file anew. Copies and imports appear in `saves` when complete, without
+`session.lock`. Backups, which Prism does not make, are zip files in `backups` like Minecraft's.
+Tests: `crates/engine/src/worlds.rs`, `crates/nbt/src/lib.rs`.

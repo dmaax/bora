@@ -1,0 +1,68 @@
+import { Button, ListView } from "std-widgets.slint";
+
+export enum WorldAction { refresh, import, copy, rename, back-up, delete }
+
+export struct WorldRow {
+    name: string,
+    details: string,
+    seed: string,
+}
+
+// The worlds of the selected instance.
+export component WorldsPage inherits VerticalLayout {
+    in property <[WorldRow]> worlds;
+    in property <bool> has-instance;
+    in property <string> message;
+    in-out property <int> selected: -1;
+    property <bool> has-world: root.selected >= 0 && root.selected < root.worlds.length;
+    callback action(WorldAction);
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: "Worlds (" + root.worlds.length + ")";
+            color: #d8dce4;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Button { text: "Copy…"; enabled: root.has-world; clicked => { root.action(WorldAction.copy); } }
+        Button { text: "Rename…"; enabled: root.has-world; clicked => { root.action(WorldAction.rename); } }
+        Button { text: "Back up…"; enabled: root.has-world; clicked => { root.action(WorldAction.back-up); } }
+        Button { text: "Delete…"; enabled: root.has-world; clicked => { root.action(WorldAction.delete); } }
+        Button { text: "Import…"; enabled: root.has-instance; clicked => { root.action(WorldAction.import); } }
+        Button { text: "Refresh"; enabled: root.has-instance; clicked => { root.action(WorldAction.refresh); } }
+    }
+    if root.message != "": Text {
+        text: root.message;
+        color: #7d8391;
+    }
+    ListView {
+        vertical-stretch: 1;
+        for w[i] in root.worlds: Rectangle {
+            height: 40px;
+            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            TouchArea { clicked => { root.selected = i; } }
+            VerticalLayout {
+                alignment: center;
+                padding-left: 8px;
+                Text { text: w.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                Text { text: w.details; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+            }
+        }
+    }
+    if root.has-world && root.worlds[root.selected].seed != "": HorizontalLayout {
+        spacing: 8px;
+        Text { text: "Seed"; color: #9aa3b2; vertical-alignment: center; }
+        seed := TextInput {
+            text: root.worlds[root.selected].seed;
+            read-only: true;
+            color: #d8dce4;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Button { text: "Copy seed"; clicked => { seed.select-all(); seed.copy(); } }
+    }
+}

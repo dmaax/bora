@@ -36,6 +36,7 @@ pub mod create;
 pub mod manage;
 pub mod resources;
 pub mod settings;
+pub mod worlds;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
 const DISPLAY_NAME: &str = "Rust Launcher";

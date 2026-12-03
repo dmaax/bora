@@ -14,6 +14,7 @@ mod create;
 mod java;
 mod manage;
 mod settings;
+mod worlds;
 mod list;
 
 use std::cell::RefCell;
@@ -159,6 +160,8 @@ fn main() -> anyhow::Result<()> {
                     Ok(code) => format!("Instance {id} exited with code {code}"),
                     Err(e) => format!("Instance {id}: {e}"),
                 }));
+                // The game may have changed its worlds.
+                ui.invoke_world_action(WorldAction::Refresh);
             }
         });
         std::mem::forget(_pump); // keep pumping for the whole run
@@ -201,6 +204,7 @@ fn main() -> anyhow::Result<()> {
     create::setup(&ui, &data, selected.clone());
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
+    worlds::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected.clone());
 
     // refresh the rows from the cached entries/groups (collapse toggles)
@@ -257,6 +261,7 @@ fn main() -> anyhow::Result<()> {
                 ui.set_mods_title("Mods".into());
                 ui.set_resource_packs_title("Resource Packs".into());
             }
+            ui.invoke_world_action(WorldAction::Refresh);
         })
     };
     {

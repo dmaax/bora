@@ -147,13 +147,19 @@ pub enum NbtError {
     InvalidId(u8),
     #[error("bad string: not utf-8")]
     BadUtf8,
+    #[error("nested too deeply")]
+    Depth,
     #[error("input after the root compound: trailing data")]
     Trailing,
 }
 
+/// Minecraft's own limit.
+const MAX_DEPTH: usize = 512;
+
 struct Reader<'a> {
     buf: &'a [u8],
     pos: usize,
+    depth: usize,
 }
 
 impl<'a> Reader<'a> {
@@ -209,7 +215,7 @@ impl<'a> Reader<'a> {
     fn string(&mut self) -> Result<String, NbtError> {
         let len = self.u16()? as usize;
         let bytes = self.take(len)?;
-        String::from_utf8(bytes.to_vec()).map_err(|_| NbtError::BadUtf8)
+        decode(bytes).ok_or(NbtError::BadUtf8)
     }
 
     fn named(&mut self, id: TagId) -> Result<(String, Value), NbtError> {
@@ -219,6 +225,13 @@ impl<'a> Reader<'a> {
     }
 
     fn payload(&mut self, id: TagId) -> Result<Value, NbtError> {
+        self.depth += 1;
+        let value = if self.depth > MAX_DEPTH { Err(NbtError::Depth) } else { self.value(id) };
+        self.depth -= 1;
+        value
+    }
+
+    fn value(&mut self, id: TagId) -> Result<Value, NbtError> {
         Ok(match id {
             TagId::Byte => Value::Byte(self.u8()? as i8),
             TagId::Short => Value::Short(self.i16()?),
@@ -273,7 +286,8 @@ impl<'a> Reader<'a> {
                 }
                 Value::LongArray(out)
             }
-            TagId::End => unreachable!("End handled by callers"),
+            // A list that has elements, but of no type.
+            TagId::End => return Err(NbtError::InvalidId(0)),
         })
     }
 }
@@ -281,7 +295,7 @@ impl<'a> Reader<'a> {
 /// `nbt::io::read_compound` — read a file's root compound. Returns the
 /// (empty) root name and the compound, like Prism's pair.
 pub fn read_compound(data: &[u8]) -> Result<(String, Value), NbtError> {
-    let mut r = Reader { buf: data, pos: 0 };
+    let mut r = Reader { buf: data, pos: 0, depth: 0 };
     let tid = r.u8()?;
     if tid != TagId::Compound as u8 {
         return Err(NbtError::InvalidId(tid));
@@ -295,16 +309,105 @@ pub fn read_compound(data: &[u8]) -> Result<(String, Value), NbtError> {
 
 /// Gzipped variant (`level.dat`).
 pub fn read_compound_gzip(data: &[u8]) -> Result<(String, Value), NbtError> {
+    read_compound(&gunzip(data)?)
+}
+
+fn gunzip(data: &[u8]) -> Result<Vec<u8>, NbtError> {
     use std::io::Read;
     let mut out = Vec::new();
-    flate2::read::GzDecoder::new(data).read_to_end(&mut out).map_err(|_| NbtError::Eof { at: 0 })?;
-    read_compound(&out)
+    // More than any real file has.
+    flate2::read::GzDecoder::new(data).take(512 << 20).read_to_end(&mut out).map_err(|_| NbtError::Eof { at: 0 })?;
+    Ok(out)
+}
+
+/// Replaces one string in a gzipped file, and no other byte. `path` leads to it
+/// from the root compound. `None` if there is no such string.
+pub fn replace_string_gzip(data: &[u8], path: &[&str], new: &str) -> Result<Option<Vec<u8>>, NbtError> {
+    use std::io::Write;
+    let mut data = gunzip(data)?;
+    read_compound(&data)?;
+    let Some(range) = find_string(&data, path)? else { return Ok(None) };
+    let mut string = Vec::new();
+    write_string(&mut string, new);
+    data.splice(range, string);
+    let mut out = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    out.write_all(&data).and_then(|()| out.finish()).map(Some).map_err(|_| NbtError::Eof { at: 0 })
+}
+
+/// Where the string is, with its length.
+fn find_string(data: &[u8], path: &[&str]) -> Result<Option<std::ops::Range<usize>>, NbtError> {
+    let mut r = Reader { buf: data, pos: 1, depth: 0 };
+    r.string()?;
+    let mut path = path.iter().peekable();
+    while let Some(wanted) = path.peek() {
+        let id = r.u8()?;
+        if id == TagId::End as u8 {
+            break;
+        }
+        let id = TagId::from_u8(id).ok_or(NbtError::InvalidId(id))?;
+        if r.string()? != **wanted {
+            r.payload(id)?;
+            continue;
+        }
+        path.next();
+        match (id, path.peek()) {
+            (TagId::Compound, Some(_)) => {}
+            (TagId::String, None) => {
+                let start = r.pos;
+                r.string()?;
+                return Ok(Some(start..r.pos));
+            }
+            _ => break,
+        }
+    }
+    Ok(None)
+}
+
+/// Java's "modified UTF-8": characters beyond U+FFFF are two surrogates of three
+/// bytes each, and NUL has two bytes. Plain UTF-8 is accepted too.
+fn decode(bytes: &[u8]) -> Option<String> {
+    if let Ok(s) = std::str::from_utf8(bytes) {
+        return Some(s.to_owned());
+    }
+    let mut units = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let more = |n: usize| bytes.get(i + n).filter(|b| *b & 0xc0 == 0x80).map(|b| u16::from(b & 0x3f));
+        let first = u16::from(bytes[i]);
+        let (unit, length) = match first {
+            0..0x80 => (first, 1),
+            0xc0..0xe0 => ((first & 0x1f) << 6 | more(1)?, 2),
+            0xe0..0xf0 => ((first & 0x0f) << 12 | more(1)? << 6 | more(2)?, 3),
+            _ => return None,
+        };
+        units.push(unit);
+        i += length;
+    }
+    Some(String::from_utf16_lossy(&units))
+}
+
+fn encode(s: &str) -> Vec<u8> {
+    let mut out = Vec::with_capacity(s.len());
+    for unit in s.encode_utf16() {
+        let low = |shift: u16| 0x80 | (unit >> shift & 0x3f) as u8;
+        match unit {
+            1..0x80 => out.push(unit as u8),
+            0..0x800 => out.extend([0xc0 | (unit >> 6) as u8, low(0)]),
+            _ => out.extend([0xe0 | (unit >> 12) as u8, low(6), low(0)]),
+        }
+    }
+    out
 }
 
 fn write_string(out: &mut Vec<u8>, s: &str) {
-    let b = s.as_bytes();
+    let mut b = encode(s);
+    // The length has 16 bits.
+    if b.len() > usize::from(u16::MAX) {
+        let end = s.char_indices().map(|(i, _)| i).take_while(|i| encode(&s[..*i]).len() <= usize::from(u16::MAX)).last().unwrap_or(0);
+        b = encode(&s[..end]);
+    }
     out.extend_from_slice(&(b.len() as u16).to_be_bytes());
-    out.extend_from_slice(b);
+    out.extend_from_slice(&b);
 }
 
 fn write_payload(out: &mut Vec<u8>, v: &Value) {
@@ -383,6 +486,41 @@ mod tests {
             ]),
         );
         Value::Compound(root)
+    }
+
+    #[test]
+    fn strings_are_java_strings() {
+        // DataOutputStream.writeUTF("a\u{0}é€😀")
+        let java = [b'a', 0xc0, 0x80, 0xc3, 0xa9, 0xe2, 0x82, 0xac, 0xed, 0xa0, 0xbd, 0xed, 0xb8, 0x80];
+        assert_eq!(encode("a\0é€😀"), java);
+        assert_eq!(decode(&java).as_deref(), Some("a\0é€😀"));
+        assert_eq!(decode(&[0xed, 0xa0]), None);
+    }
+
+    #[test]
+    fn replaces_only_the_string() {
+        use std::io::Write;
+        let data = |name: &str| {
+            let level = Value::Compound(BTreeMap::from([("LevelName".into(), Value::String(name.into())), ("A".into(), Value::List(vec![])), ("Z".into(), Value::Long(5))]));
+            write_compound("", &Value::Compound(BTreeMap::from([("Data".into(), level), ("LevelName".into(), Value::String("other".into()))])))
+        };
+        let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gz.write_all(&data("old")).unwrap();
+        let gz = gz.finish().unwrap();
+        let new = replace_string_gzip(&gz, &["Data", "LevelName"], "new 😀").unwrap().unwrap();
+        assert_eq!(gunzip(&new).unwrap(), data("new 😀"));
+        for missing in [&["Data"][..], &["Data", "Z"], &["Data", "Nothing"], &["LevelName", "x"]] {
+            assert_eq!(replace_string_gzip(&gz, missing, "x").unwrap(), None);
+        }
+    }
+
+    #[test]
+    fn malformed_files_are_errors() {
+        // A list of 1 element without a type, and lists in lists without end.
+        assert!(read_compound(&[10, 0, 0, 9, 0, 0, 0, 0, 0, 0, 1, 0]).is_err());
+        let mut deep = vec![10, 0, 0, 9, 0, 0];
+        deep.extend([9, 0, 0, 0, 1].repeat(100_000));
+        assert!(matches!(read_compound(&deep), Err(NbtError::Depth)));
     }
 
     #[test]

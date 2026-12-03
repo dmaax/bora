@@ -54,6 +54,19 @@ pub fn folder_name(name: &str) -> String {
     }
 }
 
+/// `FS::DirNameFromString`: an unused name in `parent`.
+pub fn free_name(parent: &Path, name: &str) -> String {
+    let base = folder_name(name);
+    let mut free = base.clone();
+    for n in 1.. {
+        if !parent.join(&free).exists() {
+            break;
+        }
+        free = format!("{base}({n})");
+    }
+    free
+}
+
 /// An instance being built; deleted on drop unless committed.
 #[derive(Debug)]
 pub struct Staging {
@@ -73,17 +86,9 @@ impl Staging {
         &self.path
     }
 
-    /// `FS::DirNameFromString`: an unused folder name for this instance name.
+    /// An unused folder name for this instance name.
     pub fn free_id(&self, name: &str) -> String {
-        let base = folder_name(name);
-        let mut id = base.clone();
-        for n in 1.. {
-            if !self.data_root.join("instances").join(&id).exists() {
-                break;
-            }
-            id = format!("{base}({n})");
-        }
-        id
+        free_name(&self.data_root.join("instances"), name)
     }
 
     /// Writes the instance's files and moves it to `instances/<id>`.

@@ -131,7 +131,7 @@ game-log parsing layer (log4j XML + level guessing, validated against Prism's
 own test data), the UI-toolkit spike (D-004 accepted: Slint primary, egui
 fallback) and the first UI layer (api/engine crates + `rl-gui` window with
 instance list, launch and live console — M15) and Microsoft accounts (M24 engine
-and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) and modpacks (M28–M30) and Java management (M31), instance settings (M32), launcher settings (M33), the version and loader picker (M34), copying, renaming and deleting instances (M35) and changing their version and loader (M36) are done. Not started: CurseForge,
+and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) and modpacks (M28–M30) and Java management (M31), instance settings (M32), launcher settings (M33), the version and loader picker (M34), copying, renaming and deleting instances (M35), changing their version and loader (M36) and the worlds page (M37) are done. Not started: CurseForge,
 other modpack platforms, updater, packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

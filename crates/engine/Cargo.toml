@@ -18,8 +18,11 @@ rl-meta.workspace = true
 rl-net.workspace = true
 rl-modplatform.workspace = true
 rl-qtjson.workspace = true
+jiff = "1"
+rl-nbt.workspace = true
 trash = "5.4"
 url = "2"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 serde_json.workspace = true
 rl-gamefiles.workspace = true
 rl-paths.workspace = true
@@ -28,6 +31,7 @@ tokio = { version = "1", features = ["rt", "process", "io-util", "sync", "time",
 tokio-util.workspace = true
 
 [dev-dependencies]
+flate2 = "1"
 tempfile.workspace = true
 
 [lints]
