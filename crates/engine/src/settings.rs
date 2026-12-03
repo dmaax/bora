@@ -59,6 +59,8 @@ const ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "JoinServerOnLaunch", "Join on launch"),
     (Kind::Text, "JoinServerOnLaunchAddress", "Server address"),
     (Kind::Text, "JoinWorldOnLaunch", "or world folder (1.20+)"),
+    (Kind::Group, "GlobalDataPacksEnabled", "Global data packs (need a mod)"),
+    (Kind::Text, "GlobalDataPacksPath", "Folder (empty = datapacks)"),
     (Kind::Group, "OverrideCommands", "Custom commands"),
     (Kind::Text, "PreLoadCommand", "Before loading"),
     (Kind::Text, "PreLaunchCommand", "Before launch"),
@@ -111,7 +113,7 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
 ];
 
 /// Groups of `ROWS` that only make sense for an instance.
-const INSTANCE_ONLY: [&str; 3] = ["", "UseAccountForInstance", "JoinServerOnLaunch"];
+const INSTANCE_ONLY: [&str; 4] = ["", "UseAccountForInstance", "JoinServerOnLaunch", "GlobalDataPacksEnabled"];
 
 /// The lines of a page. The launcher's groups are always on.
 fn layout(instance: bool) -> Vec<(Kind, &'static str, &'static str)> {

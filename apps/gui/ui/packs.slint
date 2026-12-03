@@ -1,0 +1,66 @@
+import { Button, CheckBox, ComboBox, ListView } from "std-widgets.slint";
+
+export enum PackAction { refresh, download, update, delete }
+
+export struct PackRow {
+    name: string,
+    description: string,
+    enabled: bool,
+    is-folder: bool,
+}
+
+// Resource packs, shader packs and data packs of the selected instance.
+export component PacksPage inherits VerticalLayout {
+    in property <[string]> places;
+    in-out property <int> place;
+    in property <[PackRow]> packs;
+    in property <string> message;
+    in-out property <int> selected: -1;
+    callback action(PackAction);
+    callback toggle(int);
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        ComboBox {
+            model: root.places;
+            current-index <=> root.place;
+            enabled: root.places.length > 0;
+            horizontal-stretch: 1;
+            selected => { root.action(PackAction.refresh); }
+        }
+        Button { text: "Download…"; enabled: root.places.length > 0; clicked => { root.action(PackAction.download); } }
+        Button { text: "Check for updates"; enabled: root.places.length > 0; clicked => { root.action(PackAction.update); } }
+        Button { text: "Delete…"; enabled: root.selected >= 0 && root.selected < root.packs.length; clicked => { root.action(PackAction.delete); } }
+        Button { text: "Refresh"; enabled: root.places.length > 0; clicked => { root.action(PackAction.refresh); } }
+    }
+    if root.message != "": Text {
+        text: root.message;
+        color: #7d8391;
+        wrap: word-wrap;
+    }
+    ListView {
+        vertical-stretch: 1;
+        for p[i] in root.packs: Rectangle {
+            height: 40px;
+            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            TouchArea { clicked => { root.selected = i; } }
+            HorizontalLayout {
+                padding-left: 8px;
+                spacing: 8px;
+                CheckBox {
+                    checked: p.enabled;
+                    enabled: !p.is-folder;
+                    toggled => { root.toggle(i); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: p.name; color: p.enabled ? #d8dce4 : #7d8391; font-weight: 700; overflow: elide; }
+                    if p.description != "": Text { text: p.description; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                }
+            }
+        }
+    }
+}

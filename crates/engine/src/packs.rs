@@ -1,0 +1,177 @@
+//! Resource packs, shader packs and data packs of an instance:
+//! `ResourcePackPage.cpp`, `ShaderPackPage.cpp`, `DataPackPage.cpp`.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, ensure};
+use rl_config::{Flavor, InstanceSettings, SettingsFile};
+use rl_modplatform::{Kind, packwiz};
+use rl_resources::modfolder::{EnableAction, Resource, ResourceFolder, ResourceKind};
+
+/// Where resources of a kind are.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Place {
+    pub kind: Kind,
+    /// The folder of the world, for data packs. Without it, they are the global ones.
+    pub world: Option<String>,
+}
+
+impl From<Kind> for Place {
+    fn from(kind: Kind) -> Place {
+        Place { kind, world: None }
+    }
+}
+
+impl Place {
+    pub fn label(&self) -> String {
+        match (self.kind, &self.world) {
+            (Kind::DataPack, Some(world)) => format!("Data packs: {world}"),
+            (Kind::DataPack, None) => "Global data packs".into(),
+            (Kind::ShaderPack, _) => "Shader packs".into(),
+            (Kind::ResourcePack, _) => "Resource packs".into(),
+            (Kind::Mod, _) => "Mods".into(),
+            (Kind::Modpack, _) => "Modpacks".into(),
+        }
+    }
+
+    pub(crate) fn folder(&self, root: &Path, global: &rl_config::GlobalSettings) -> Result<PathBuf> {
+        let game = crate::game_root(root);
+        Ok(match (self.kind, &self.world) {
+            (Kind::DataPack, Some(world)) => crate::worlds::find(&game.join("saves"), world)?.join("datapacks"),
+            // `MinecraftInstance::dataPacksDir`
+            (Kind::DataPack, None) => {
+                let path = settings(root)?.get("GlobalDataPacksPath", global)?.to_qstring();
+                game.join(if path.is_empty() { "datapacks" } else { &path })
+            }
+            (Kind::ShaderPack, _) => game.join("shaderpacks"),
+            (Kind::ResourcePack, _) => game.join("resourcepacks"),
+            (Kind::Mod, _) => game.join("mods"),
+            (Kind::Modpack, _) => anyhow::bail!("modpacks are not in an instance"),
+        })
+    }
+}
+
+fn settings(root: &Path) -> Result<InstanceSettings> {
+    Ok(InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native())?))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pack {
+    pub file_name: String,
+    pub name: String,
+    pub description: String,
+    pub enabled: bool,
+    /// Folders cannot be disabled.
+    pub is_folder: bool,
+}
+
+/// What an instance has packs in, its worlds last.
+pub fn places(dir: Option<&Path>, instance: &str) -> Result<Vec<Place>> {
+    let data = crate::open_data(dir)?;
+    let root = crate::find_instance(&data.path, &data.global, instance)?;
+    let mut places = vec![Kind::ResourcePack.into(), Kind::ShaderPack.into()];
+    if settings(&root)?.get("GlobalDataPacksEnabled", &data.global)?.to_bool() {
+        places.push(Kind::DataPack.into());
+    }
+    let worlds = crate::worlds::folders(&crate::game_root(&root).join("saves"));
+    places.extend(worlds.into_iter().map(|w| Place { kind: Kind::DataPack, world: Some(w) }));
+    Ok(places)
+}
+
+fn folder(dir: Option<&Path>, instance: &str, place: &Place) -> Result<ResourceFolder> {
+    let data = crate::open_data(dir)?;
+    let root = crate::find_instance(&data.path, &data.global, instance)?;
+    Ok(ResourceFolder::new(&place.folder(&root, &data.global)?))
+}
+
+/// Shaders keep their options in text files next to them.
+fn is_pack(r: &Resource) -> bool {
+    matches!(r.kind, ResourceKind::Folder | ResourceKind::ZipFile)
+}
+
+pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pack>> {
+    let folder = folder(dir, instance, place)?;
+    let pack = |r: &Resource| {
+        let pack = rl_resources::resourcepack::process(&folder.dir().join(&r.file_name));
+        let name = r.effective_name();
+        Pack {
+            file_name: r.file_name.clone(),
+            name: name.strip_suffix(".zip").unwrap_or(name).to_owned(),
+            description: match place.kind {
+                Kind::ShaderPack if pack.has_shaders => String::new(),
+                Kind::ShaderPack => "Not a shader pack: it has no shaders folder".into(),
+                _ => pack.description,
+            },
+            enabled: r.enabled,
+            is_folder: r.kind == ResourceKind::Folder,
+        }
+    };
+    Ok(folder.resources().iter().filter(|r| is_pack(r)).map(pack).collect())
+}
+
+pub fn toggle(dir: Option<&Path>, instance: &str, place: &Place, file_name: &str) -> Result<()> {
+    let mut folder = folder(dir, instance, place)?;
+    let index = folder.resources().iter().position(|r| r.file_name == file_name).context("the pack is gone")?;
+    ensure!(folder.enable(index, EnableAction::Toggle), "the pack could not be renamed");
+    Ok(())
+}
+
+/// To the trash, unless `permanent`.
+pub fn delete(dir: Option<&Path>, instance: &str, place: &Place, file_name: &str, permanent: bool) -> Result<()> {
+    let folder = folder(dir, instance, place)?;
+    let pack = folder.resources().iter().find(|r| r.file_name == file_name).context("the pack is gone")?;
+    let path = folder.dir().join(file_name);
+    if !permanent {
+        trash::delete(&path)?;
+    } else if pack.kind == ResourceKind::Folder {
+        crate::manage::remove(&path)?;
+    } else {
+        std::fs::remove_file(&path)?;
+    }
+    for old in packwiz::read_all(&folder.dir().join(".index")).iter().filter(|m| m.file_name == pack.effective_name()) {
+        std::fs::remove_file(&old.path)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    #[test]
+    fn packs_of_each_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = Some(dir.path());
+        let root = dir.path().join("instances/a");
+        let game = root.join("minecraft");
+        fs::create_dir_all(game.join("shaderpacks/Sun/shaders")).unwrap();
+        fs::create_dir_all(game.join("saves/World/datapacks/.index")).unwrap();
+        fs::write(game.join("saves/World/level.dat"), "").unwrap();
+        fs::write(root.join("mmc-pack.json"), r#"{"formatVersion":1,"components":[]}"#).unwrap();
+        let config = "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=A\n";
+        fs::write(root.join("instance.cfg"), config).unwrap();
+        let labels = || places(data, "a").unwrap().iter().map(Place::label).collect::<Vec<_>>();
+        assert_eq!(labels(), ["Resource packs", "Shader packs", "Data packs: World"]);
+        fs::write(root.join("instance.cfg"), format!("{config}GlobalDataPacksEnabled=true\nGlobalDataPacksPath=config/packs\n")).unwrap();
+        assert_eq!(labels()[2], "Global data packs");
+        fs::create_dir_all(game.join("config/packs/Mine")).unwrap();
+        assert_eq!(list(data, "a", &Kind::DataPack.into()).unwrap()[0].name, "Mine");
+
+        fs::write(game.join("shaderpacks/Sun.txt"), "options").unwrap();
+        let shaders = list(data, "a", &Kind::ShaderPack.into()).unwrap();
+        assert_eq!((shaders.len(), shaders[0].name.as_str(), shaders[0].description.as_str()), (1, "Sun", ""));
+
+        let world = Place { kind: Kind::DataPack, world: Some("World".into()) };
+        let packs = game.join("saves/World/datapacks");
+        fs::write(packs.join("p.zip"), "").unwrap();
+        toggle(data, "a", &world, "p.zip").unwrap();
+        let pack = list(data, "a", &world).unwrap().remove(0);
+        assert_eq!((pack.name.as_str(), pack.enabled, pack.file_name.as_str()), ("p", false, "p.zip.disabled"));
+        assert!(delete(data, "a", &world, "../level.dat", true).is_err());
+        delete(data, "a", &world, &pack.file_name, true).unwrap();
+        assert!(list(data, "a", &world).unwrap().is_empty());
+        assert!(list(data, "a", &Place { kind: Kind::DataPack, world: Some("..".into()) }).is_err());
+    }
+}

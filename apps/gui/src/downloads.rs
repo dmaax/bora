@@ -4,11 +4,12 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use rl_engine::packs::Place;
 use rl_engine::resources::{Catalog, Created, Import, Imported, Item, Kind, Project, Update, Version};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;
-use crate::{MainWindow, ProjectRow, UpdateRow};
+use crate::{MainWindow, PackAction, ProjectRow, UpdateRow, packs};
 
 /// `ResourceAPI::SearchPageSize`
 const PAGE: usize = 25;
@@ -17,7 +18,7 @@ const PAGE: usize = 25;
 struct State {
     /// Increased whenever the dialog opens: late answers for an earlier one are dropped.
     session: u64,
-    kind: Option<Kind>,
+    place: Option<Place>,
     instance: String,
     query: String,
     projects: Vec<Project>,
@@ -26,6 +27,12 @@ struct State {
     /// Id of the installed modpack version.
     current: String,
     updates: Vec<Update>,
+}
+
+impl State {
+    fn kind(&self) -> Option<Kind> {
+        self.place.as_ref().map(|p| p.kind)
+    }
 }
 
 pub struct Selected {
@@ -47,10 +54,10 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
     work: impl FnOnce(Catalog, Report) -> F + Send + 'static,
     done: impl FnOnce(&MainWindow, &mut State, T) + Send + 'static,
 ) {
-    let (session, kind, instance) = {
+    let (session, place, instance) = {
         let s = state.lock().unwrap();
-        let Some(kind) = s.kind else { return };
-        (s.session, kind, s.instance.clone())
+        let Some(place) = s.place.clone() else { return };
+        (s.session, place, s.instance.clone())
     };
     ui.set_download_busy(true);
     ui.set_download_message("".into());
@@ -67,12 +74,13 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
             });
         }
     });
+    let kind = place.kind;
     std::thread::spawn(move || {
-        let result = block_on(async { work(Catalog::open(Some(&data), &instance, kind)?, report).await });
+        let result = block_on(async { work(Catalog::open(Some(&data), &instance, &place)?, report).await });
         let _ = weak.upgrade_in_event_loop(move |ui| {
             // Even a failed installation may have added files.
             ui.invoke_mods_refresh();
-            ui.invoke_resource_packs_refresh();
+            ui.invoke_pack_action(PackAction::Refresh);
             if kind == Kind::Modpack {
                 let status = ui.get_status_text();
                 ui.invoke_refresh();
@@ -115,7 +123,7 @@ fn select(ui: &MainWindow, s: &mut State, selected: Option<usize>, versions: Vec
     let names: Vec<SharedString> = versions
         .iter()
         .map(|v| {
-            let name = if s.kind == Some(Kind::Modpack) { &v.name } else { &v.number };
+            let name = if s.kind() == Some(Kind::Modpack) { &v.name } else { &v.number };
             let current = if v.id == s.current { " (current)" } else { "" };
             if v.release_type == "Release" { format!("{name}{current}").into() } else { format!("{name} [{}]{current}", v.release_type).into() }
         })
@@ -140,10 +148,10 @@ fn search(ui: &MainWindow, state: &Shared, data: &Path, query: String) {
 }
 
 /// Starts a new dialog for the instance.
-fn begin(state: &Shared, kind: Kind, instance: String) {
+fn begin(state: &Shared, place: Place, instance: String) {
     let mut s = state.lock().unwrap();
     let session = s.session + 1;
-    *s = State { session, kind: Some(kind), instance, ..State::default() };
+    *s = State { session, place: Some(place), instance, ..State::default() };
 }
 
 fn update_row(u: &Update) -> UpdateRow {
@@ -159,12 +167,13 @@ fn update_row(u: &Update) -> UpdateRow {
     }
 }
 
-fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, selected_instance: impl Fn() -> Option<Selected> + 'static) {
+fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, packs: packs::Shared, selected_instance: impl Fn() -> Option<Selected> + 'static) {
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_open_updates(move |mods| {
         let (Some(ui), Some(Selected { id, name, running })) = (weak.upgrade(), selected_instance()) else { return };
-        ui.set_download_title(format!("{} updates for {name}", if mods { "Mod" } else { "Resource pack" }).into());
-        begin(&shared, if mods { Kind::Mod } else { Kind::ResourcePack }, id);
+        let place = if mods { Kind::Mod.into() } else { packs::place(&packs) };
+        ui.set_download_title(format!("Updates for {name} ({})", place.label()).into());
+        begin(&shared, place, id);
         ui.set_update_rows(ModelRc::default());
         ui.set_show_updates(true);
         run(&ui, &shared, &dir, |c, _| async move { c.updates().await }, move |ui, s, check| {
@@ -172,7 +181,7 @@ fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, selected_instance
             if check.updates.is_empty() {
                 message.push("No updates found.".to_owned());
             } else if running {
-                message.push("The game is running: updating now may duplicate mods or crash it.".to_owned());
+                message.push("The game is running: updating now may duplicate files or crash it.".to_owned());
             }
             let mut reasons: Vec<&str> = check.skipped.iter().map(|(_, reason)| *reason).collect();
             reasons.sort_unstable();
@@ -206,8 +215,8 @@ fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, selected_instance
     });
 }
 
-fn show_empty(ui: &MainWindow, state: &Shared, kind: Kind, instance: String, updating: bool) {
-    begin(state, kind, instance);
+fn show_empty(ui: &MainWindow, state: &Shared, place: Place, instance: String, updating: bool) {
+    begin(state, place, instance);
     select(ui, &mut state.lock().unwrap(), None, Vec::new());
     ui.set_download_projects(ModelRc::default());
     ui.set_download_can_load_more(false);
@@ -222,7 +231,7 @@ fn open_pack_update(ui: &MainWindow, state: &Shared, data: &Path, instance: Sele
         return;
     }
     ui.set_download_title(format!("Update the modpack of {}", instance.name).into());
-    show_empty(ui, state, Kind::Modpack, instance.id, true);
+    show_empty(ui, state, Kind::Modpack.into(), instance.id, true);
     run(ui, state, data, |c, _| async move { c.managed_pack().await }, |ui, s, (project, versions, current)| {
         s.current = current;
         s.projects = vec![project];
@@ -253,7 +262,7 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
     let (weak, shared) = (ui.as_weak(), state.clone());
     ui.on_open_import(move || {
         let Some(ui) = weak.upgrade() else { return };
-        begin(&shared, Kind::Modpack, String::new());
+        begin(&shared, Kind::Modpack.into(), String::new());
         ui.set_import_path("".into());
         ui.set_import_name("".into());
         ui.set_import_group("".into());
@@ -312,14 +321,14 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
 }
 
 /// Opens the download dialog with the most relevant projects.
-fn open(ui: &MainWindow, state: &Shared, data: &Path, kind: Kind, instance: String) {
-    show_empty(ui, state, kind, instance, false);
+fn open(ui: &MainWindow, state: &Shared, data: &Path, place: Place, instance: String) {
+    show_empty(ui, state, place, instance, false);
     search(ui, state, data, String::new());
 }
 
-pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Option<Selected> + Clone + 'static) {
+pub fn setup(ui: &MainWindow, data: &Path, packs: packs::Shared, selected_instance: impl Fn() -> Option<Selected> + Clone + 'static) {
     let state = Shared::default();
-    setup_updates(ui, data, &state, selected_instance.clone());
+    setup_updates(ui, data, &state, packs.clone(), selected_instance.clone());
     setup_import(ui, data, &state);
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
@@ -333,15 +342,16 @@ pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Optio
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_open_download(move |mods| {
         let (Some(ui), Some(Selected { id, name, .. })) = (weak.upgrade(), selected_instance()) else { return };
-        ui.set_download_title(format!("Download {} for {name}", if mods { "mods" } else { "resource packs" }).into());
-        open(&ui, &shared, &dir, if mods { Kind::Mod } else { Kind::ResourcePack }, id);
+        let place = if mods { Kind::Mod.into() } else { packs::place(&packs) };
+        ui.set_download_title(format!("Download for {name} ({})", place.label()).into());
+        open(&ui, &shared, &dir, place, id);
     });
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_open_modpacks(move || {
         let Some(ui) = weak.upgrade() else { return };
         ui.set_download_title("Create an instance from a modpack".into());
-        open(&ui, &shared, &dir, Kind::Modpack, String::new());
+        open(&ui, &shared, &dir, Kind::Modpack.into(), String::new());
     });
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
@@ -383,7 +393,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Optio
         let Some(ui) = weak.upgrade() else { return };
         let (kind, chosen) = {
             let s = shared.lock().unwrap();
-            (s.kind, s.selected.and_then(|p| s.projects.get(p)).cloned().zip(s.versions.get(i as usize).cloned()))
+            (s.kind(), s.selected.and_then(|p| s.projects.get(p)).cloned().zip(s.versions.get(i as usize).cloned()))
         };
         let Some((project, version)) = chosen else { return };
         if kind == Some(Kind::Modpack) && ui.get_download_updating() {

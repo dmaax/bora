@@ -5,6 +5,8 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use rl_modplatform::modrinth;
+
+use crate::packs::Place;
 pub use rl_modplatform::mrpack::{Created, Import, Imported};
 pub use rl_modplatform::{Check, Item, Kind, Project, Update, Version};
 use rl_modplatform::{Modrinth, Plan, Target};
@@ -22,12 +24,13 @@ pub struct Catalog {
 
 impl Catalog {
     /// For modpacks, `instance` is the one to update, or empty.
-    pub fn open(dir: Option<&Path>, instance: &str, kind: Kind) -> Result<Catalog> {
+    pub fn open(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Catalog> {
+        let kind = place.kind;
         let data = crate::open_data(dir)?;
         let target = if kind == Kind::Modpack {
             Target { kind, folder: data.path.join("instances"), minecraft: String::new(), loaders: Vec::new() }
         } else {
-            Self::target(&data, instance, kind)?
+            Self::target(&data, instance, place)?
         };
         let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
         let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, None));
@@ -44,29 +47,31 @@ impl Catalog {
         })
     }
 
-    fn target(data: &crate::Data, instance: &str, kind: Kind) -> Result<Target> {
+    fn target(data: &crate::Data, instance: &str, place: &Place) -> Result<Target> {
         let root = crate::find_instance(&data.path, &data.global, instance)?;
         let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
         let enabled = || pack.components.iter().filter(|c| !c.disabled);
         let minecraft = enabled().find(|c| c.uid == "net.minecraft").context("the instance has no Minecraft version")?.version.clone();
         let loaders = rl_modplatform::supported_loaders(enabled().map(|c| c.uid.as_str()), &minecraft);
-        if kind == Kind::Mod && loaders.is_empty() {
+        if place.kind == Kind::Mod && loaders.is_empty() {
             bail!("Please install a mod loader first!");
         }
-        let folder = crate::game_root(&root).join(match kind {
-            Kind::Mod => "mods",
-            _ => "resourcepacks",
-        });
-        Ok(Target { kind, folder, minecraft, loaders })
+        let folder = place.folder(&root, &data.global)?;
+        Ok(Target { kind: place.kind, folder, minecraft, loaders })
+    }
+
+    /// The version to filter by. Shaders rarely list all the versions they work with.
+    fn minecraft(&self) -> &str {
+        if self.target.kind == Kind::ShaderPack { "" } else { &self.target.minecraft }
     }
 
     pub async fn search(&self, query: &str, offset: usize) -> Result<Vec<Project>> {
-        Ok(self.api.search(self.target.kind, query, &self.target.minecraft, &self.target.loaders, offset).await?)
+        Ok(self.api.search(self.target.kind, query, self.minecraft(), &self.target.loaders, offset).await?)
     }
 
     /// Versions that fit the instance, newest first.
     pub async fn versions(&self, project: &str) -> Result<Vec<Version>> {
-        Ok(self.api.versions(self.target.kind, project, &self.target.minecraft, &self.target.loaders).await?)
+        Ok(self.api.versions(self.target.kind, project, self.minecraft(), &self.target.loaders).await?)
     }
 
     /// Creates an instance from a modpack. `progress` gets finished and total files.

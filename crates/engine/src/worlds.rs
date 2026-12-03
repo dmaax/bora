@@ -46,8 +46,16 @@ fn saves(dir: Option<&Path>, instance: &str) -> Result<PathBuf> {
     Ok(crate::game_root(&root(dir, instance)?.1).join("saves"))
 }
 
+/// The folders of the worlds, by name.
+pub(crate) fn folders(saves: &Path) -> Vec<String> {
+    let entries = fs::read_dir(saves).into_iter().flatten().flatten().filter(|e| e.path().join("level.dat").is_file());
+    let mut folders: Vec<String> = entries.filter_map(|e| e.file_name().into_string().ok()).filter(|n| !n.starts_with('.')).collect();
+    folders.sort_by_key(|n| n.to_lowercase());
+    folders
+}
+
 /// The folder of an existing world.
-fn find(saves: &Path, folder: &str) -> Result<PathBuf> {
+pub(crate) fn find(saves: &Path, folder: &str) -> Result<PathBuf> {
     let entries = fs::read_dir(saves).with_context(|| format!("reading {}", saves.display()))?;
     let found = entries.flatten().find(|e| e.file_name().to_str() == Some(folder) && e.path().join("level.dat").is_file());
     Ok(found.with_context(|| format!("there is no world '{folder}'"))?.path())

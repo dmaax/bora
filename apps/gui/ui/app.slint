@@ -3,6 +3,7 @@ import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
 import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
 import { ScreenshotAction, ScreenshotRow, ScreenshotView, ScreenshotsPage } from "screenshots.slint";
+import { PackAction, PackRow, PacksPage } from "packs.slint";
 import { ServerAction, ServerDialog, ServerRow, ServersPage } from "servers.slint";
 import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
@@ -35,13 +36,6 @@ export struct ModRow {
     id: string,
 }
 
-export struct PackRow {
-    name: string,
-    description: string,
-    pack-format: int,
-    has-shaders: bool,
-}
-
 export component MainWindow inherits Window {
     title: "Rust Launcher"; // working name, D-012
     preferred-width: 1100px;
@@ -66,9 +60,6 @@ export component MainWindow inherits Window {
     in property <[ModRow]> mods;
     in property <bool> has-mods: false;
     in property <string> mods-title: "Mods";
-    in property <[PackRow]> resource-packs;
-    in property <bool> has-resource-packs: false;
-    in property <string> resource-packs-title: "Resource Packs";
     // instance creation dialog
     in-out property <bool> show-create: false;
     in-out property <string> create-name: "";
@@ -129,7 +120,7 @@ export component MainWindow inherits Window {
     callback open-modpacks();
     in property <bool> is-modpack;  // the selected instance
     callback open-pack-update();
-    callback open-download(/* mods, else resource packs */ bool);
+    callback open-download(/* mods, else the packs shown */ bool);
     callback download-search(string);
     callback download-load-more();
     callback download-pick(int);
@@ -209,6 +200,20 @@ export component MainWindow inherits Window {
     callback screenshot-action(ScreenshotAction);
     callback accept-screenshot-dialog();
 
+    // packs tab and its dialog
+    in property <[string]> pack-places;
+    in-out property <int> pack-place;
+    in property <[PackRow]> packs;
+    in property <string> packs-message;
+    in-out property <int> pack-selected: -1;
+    in-out property <bool> show-pack-dialog: false;
+    in property <string> pack-dialog-title;
+    in property <string> pack-dialog-message;
+    in property <string> pack-dialog-confirm;
+    callback pack-action(PackAction);
+    callback toggle-pack(int);
+    callback accept-pack-dialog();
+
     // settings dialog
     in-out property <bool> show-settings: false;
     in property <string> settings-title;
@@ -234,7 +239,7 @@ export component MainWindow inherits Window {
     // update dialog; shares title, busy and message with the download dialog
     in-out property <bool> show-updates: false;
     in property <[UpdateRow]> update-rows;
-    callback open-updates(/* mods, else resource packs */ bool);
+    callback open-updates(/* mods, else the packs shown */ bool);
     callback install-updates();
 
     callback launch-selected();
@@ -245,7 +250,6 @@ export component MainWindow inherits Window {
     callback create-instance();
     callback toggle-mod(int);
     callback mods-refresh();
-    callback resource-packs-refresh();
 
     HorizontalLayout {
         y: 0px;
@@ -442,60 +446,15 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Resource Packs";
-                    VerticalLayout {
-                        padding: 4px;
-                        HorizontalLayout {
-                            height: 28px;
-                            Text {
-                                text: root.resource-packs-title;
-                                color: #d8dce4;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                            }
-                            Button {
-                                text: "Download…";
-                                enabled: root.details-title != "";  // an instance is selected
-                                clicked => { root.open-download(false); }
-                            }
-                            Button {
-                                text: "Check for updates";
-                                enabled: root.details-title != "";
-                                clicked => { root.open-updates(false); }
-                            }
-                            Button {
-                                text: "Refresh";
-                                clicked => { root.resource-packs-refresh(); }
-                            }
-                        }
-                        if !root.has-resource-packs: Text {
-                            text: "No resource packs";
-                            color: #7d8391;
-                            vertical-alignment: center;
-                        }
-                        if root.has-resource-packs: ListView {
-                            for p[i] in root.resource-packs: Rectangle {
-                                height: 34px;
-                                background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
-                                VerticalLayout {
-                                    alignment: center;
-                                    padding-left: 8px;
-                                    Text {
-                                        text: p.name;
-                                        color: #d8dce4;
-                                        font-weight: 700;
-                                        overflow: elide;
-                                    }
-                                    Text {
-                                        text: p.description;
-                                        color: #7d8391;
-                                        font-size: 11px;
-                                        overflow: elide;
-                                    }
-                                }
-                            }
-                        }
+                    title: "Packs";
+                    PacksPage {
+                        places: root.pack-places;
+                        place <=> root.pack-place;
+                        packs: root.packs;
+                        message: root.packs-message;
+                        selected <=> root.pack-selected;
+                        action(a) => { root.pack-action(a); }
+                        toggle(i) => { root.toggle-pack(i); }
                     }
                 }
                 Tab {
@@ -853,6 +812,15 @@ export component MainWindow inherits Window {
         name <=> root.screenshot-dialog-name;
         accept => { root.accept-screenshot-dialog(); }
         close => { root.show-screenshot-dialog = false; }
+    }
+
+    if root.show-pack-dialog: ManageDialog {
+        action: ManageAction.delete;
+        title: root.pack-dialog-title;
+        message: root.pack-dialog-message;
+        confirm: root.pack-dialog-confirm;
+        accept => { root.accept-pack-dialog(); }
+        close => { root.show-pack-dialog = false; }
     }
 
     if root.show-settings: SettingsDialog {

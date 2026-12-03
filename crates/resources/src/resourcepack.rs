@@ -93,7 +93,7 @@ fn process_zip(path: &Path, pack: &mut Pack) {
             if std::io::Read::read_to_string(&mut entry, &mut data).is_ok() && pack.description.is_empty() {
                 pack.description = data.trim().to_owned();
             }
-        } else if !shaders_parsed && name.starts_with("shaders/") {
+        } else if !shaders_parsed && (name.starts_with("shaders/") || name.to_lowercase().contains("/shaders/")) {
             shaders_parsed = true;
             pack.has_shaders = true;
         }

@@ -234,3 +234,10 @@ Tests: `crates/engine/src/servers.rs`, `crates/resources/src/servers.rs`.
 Prism opens them in the system's image viewer. We show them over the window, which works the same
 on every system. Renaming never replaces another screenshot.
 Tests: `crates/engine/src/screenshots.rs`.
+
+## D-028 · 2026-12-03 · Accepted — One page for all packs
+
+Prism has a page per kind, and data packs behind each world. We have one page with a list of places.
+Data packs are changed only while the game is closed (D-025), and are offered for the instance's
+Minecraft version, as zip files only: some of their versions on Modrinth are mods.
+Tests: `crates/engine/src/packs.rs`.

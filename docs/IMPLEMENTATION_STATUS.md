@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M39) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M40) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -710,12 +710,19 @@ are UI pieces on top).
 - Evidence: tests; manual run in a container with a screenshot taken in Minecraft 1.21.4.
 - Missing: opening the folder, copying, several at once, upload (needs the owner's Imgur client ID, D-007).
 
+## M40 — Shader packs and data packs (2026-12-03)
+
+- **Packs** tab (`engine::packs`): resource packs, shader packs, the data packs of each world and the
+  global ones; enable, delete, download and update from Modrinth.
+- Evidence: tests; manual run in a container: a shader pack was installed, updated and deleted, and
+  Minecraft 1.21.4 loaded a data pack installed into a world. Shaders were not tried in the game.
+- Missing: adding local files, icons, several at once, changing the version of one pack.
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,
    the rest of the version page (VER-09),
-   shader packs / texture packs pages on the same resourcepack core,
-   server status (RES-10).
+   texture packs (RES-06), server status (RES-10).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

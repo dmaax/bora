@@ -17,6 +17,8 @@ pub const PAGE_SIZE: usize = 25;
 pub enum Kind {
     Mod,
     ResourcePack,
+    ShaderPack,
+    DataPack,
     Modpack,
 }
 
@@ -25,8 +27,24 @@ impl Kind {
         match self {
             Kind::Mod => "mod",
             Kind::ResourcePack => "resourcepack",
+            Kind::ShaderPack => "shader",
+            Kind::DataPack => "datapack",
             Kind::Modpack => "modpack",
         }
+    }
+
+    /// What versions are filtered by; data packs are a loader of their own.
+    fn loaders<'a>(self, loaders: &'a [&'a str]) -> &'a [&'a str] {
+        match self {
+            Kind::Mod => loaders,
+            Kind::DataPack => &["datapack"],
+            _ => &[],
+        }
+    }
+
+    /// Versions for data packs may be mods, too, which the game does not load from there.
+    pub(crate) fn accepts(self, version: &Version) -> bool {
+        self != Kind::DataPack || version.file_name.to_lowercase().ends_with(".zip")
     }
 }
 
@@ -197,7 +215,8 @@ impl Modrinth {
     /// empty `minecraft` means any version.
     pub async fn search(&self, kind: Kind, query: &str, minecraft: &str, loaders: &[&str], offset: usize) -> Result<Vec<Project>, Error> {
         let mut facets = Vec::new();
-        if kind == Kind::Mod && !loaders.is_empty() {
+        let loaders = kind.loaders(loaders);
+        if !loaders.is_empty() {
             facets.push(loaders.iter().map(|l| format!("categories:{l}")).collect());
         }
         if !minecraft.is_empty() {
@@ -219,11 +238,12 @@ impl Modrinth {
         if !minecraft.is_empty() {
             path += &format!("&game_versions={}", encode(&json!([to_modrinth(minecraft)]).to_string()));
         }
-        if kind == Kind::Mod {
+        let loaders = kind.loaders(loaders);
+        if kind == Kind::Mod || !loaders.is_empty() {
             path += &format!("&loaders={}", encode(&json!(loaders).to_string()));
         }
         let v = self.get(&path).await?;
-        let mut out: Vec<Version> = v.as_array().ok_or(Error::Response)?.iter().filter_map(|v| version(v, "")).collect();
+        let mut out: Vec<Version> = v.as_array().ok_or(Error::Response)?.iter().filter_map(|v| version(v, "")).filter(|v| kind.accepts(v)).collect();
         out.sort_by(|a, b| b.date.cmp(&a.date));
         Ok(out)
     }

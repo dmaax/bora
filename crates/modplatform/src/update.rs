@@ -65,7 +65,11 @@ impl Target {
     /// `release_types`: `release`, `beta`, `alpha`; empty = all.
     pub async fn check(&self, api: &Modrinth, release_types: &[String]) -> Result<Check, Error> {
         let folder = ResourceFolder::new(&self.folder);
-        let resources = files(&folder);
+        let mut resources = files(&folder);
+        if self.kind != Kind::Mod {
+            // Not the text files with the options of shaders.
+            resources.retain(|r| r.kind == ResourceKind::ZipFile);
+        }
         self.identify(api, &resources, false).await?;
 
         let index = packwiz::read_all(&self.index());
@@ -85,12 +89,16 @@ impl Target {
 
         let rounds: Vec<Option<&str>> = match self.kind {
             Kind::Mod => self.loaders.iter().copied().chain(LOADERS.into_iter().filter(|l| !self.loaders.contains(l))).map(Some).collect(),
-            Kind::ResourcePack | Kind::Modpack => vec![None],
+            Kind::DataPack => vec![Some("datapack")],
+            Kind::ResourcePack | Kind::ShaderPack | Kind::Modpack => vec![None],
         };
         for loader in rounds {
             // Only mods made for none of the instance's loaders (run through a
             // compatibility layer) are looked up for their own ones (D-019).
             let applies = |m: &Metadata| {
+                if self.kind != Kind::Mod {
+                    return true;
+                }
                 let foreign = !m.loaders.is_empty() && !m.loaders.iter().any(|l| self.loaders.contains(&l.as_str()));
                 loader.is_none_or(|l| if foreign { m.loaders.iter().any(|x| x == l) } else { self.loaders.contains(&l) })
             };
@@ -101,7 +109,7 @@ impl Target {
             let latest = api.latest(&hashes, loader, &self.minecraft, release_types).await?;
             pending.retain(|(hash, m, enabled)| {
                 let Some(found) = latest.get(hash).filter(|_| applies(m)) else { return true };
-                if let Some(version) = found.clone().filter(|v| v.hash != *hash) {
+                if let Some(version) = found.clone().filter(|v| v.hash != *hash && self.kind.accepts(v)) {
                     let slug = m.path.file_name().unwrap_or_default().to_string_lossy().trim_end_matches(".pw.toml").to_owned();
                     let side = ["client", "server", "both"].into_iter().find(|s| *s == m.side).unwrap_or_default();
                     let project = Project { id: m.project_id.clone(), slug, name: m.name.clone(), side, ..Project::default() };

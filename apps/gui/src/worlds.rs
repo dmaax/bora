@@ -8,7 +8,7 @@ use rl_engine::worlds::{self, World};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::downloads::Selected;
-use crate::{MainWindow, ManageAction, WorldAction, WorldRow};
+use crate::{MainWindow, ManageAction, PackAction, WorldAction, WorldRow};
 
 #[derive(Default)]
 struct State {
@@ -125,6 +125,7 @@ fn run(ui: &MainWindow, state: &Shared, dir: &Path, archive: Option<PathBuf>) {
         ui.set_world_dialog_busy(false);
         // Even a failure may have changed something.
         ui.invoke_world_action(WorldAction::Refresh);
+        ui.invoke_pack_action(PackAction::Refresh);
         match result {
             Ok(message) => {
                 ui.set_show_world_dialog(false);
