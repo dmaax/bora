@@ -1,16 +1,16 @@
-//! The "Settings…" dialog of an instance, over `rl_engine::settings`.
+//! The "Settings…" dialog of an instance or of the launcher, over `rl_engine::settings`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
 use rl_engine::settings::{self, Kind, Row};
-use slint::{ComponentHandle, Model, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;
 use crate::{MainWindow, SettingKind, SettingRow};
 
-fn shown(rows: &[Row]) -> Vec<SettingRow> {
+fn shown(rows: &[Row], accounts: &[SharedString]) -> Vec<SettingRow> {
     let mut group = 0;
     let row = |(i, row): (usize, &Row)| {
         let kind = match row.kind {
@@ -19,40 +19,57 @@ fn shown(rows: &[Row]) -> Vec<SettingRow> {
                 SettingKind::Group
             }
             Kind::Check => SettingKind::Check,
-            Kind::Text => SettingKind::Text,
+            Kind::Text | Kind::Url => SettingKind::Text,
+            Kind::Secret => SettingKind::Secret,
             Kind::Number(_) => SettingKind::Number,
             Kind::Variables => SettingKind::Lines,
-            Kind::Account => SettingKind::Account,
+            Kind::Account | Kind::Choice(_) => SettingKind::Choice,
         };
-        SettingRow { kind, label: row.label.into(), text: row.text.as_str().into(), checked: row.checked, group, fixed: row.id.is_empty() }
+        let options: Vec<SharedString> = match row.kind {
+            Kind::Account => accounts.to_vec(),
+            Kind::Choice(options) => options.iter().map(|o| o.1.into()).collect(),
+            _ => Vec::new(),
+        };
+        let option = options.iter().position(|o| *o == row.text).unwrap_or(0) as i32;
+        SettingRow { kind, options: ModelRc::new(VecModel::from(options)), option, label: row.label.into(), text: row.text.as_str().into(), checked: row.checked, group, fixed: row.id.is_empty() }
     };
     rows.iter().enumerate().map(row).collect()
 }
 
 pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selected> + 'static) {
-    // The instance being edited.
-    let state: Rc<RefCell<(String, Vec<Row>)>> = Rc::default();
+    // The instance being edited (`None` = the launcher).
+    let state: Rc<RefCell<(Option<String>, Vec<Row>)>> = Rc::default();
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
-    ui.on_open_settings(move || {
-        let (Some(ui), Some(instance)) = (weak.upgrade(), selected()) else { return };
-        // The launch writes the same file.
-        if instance.running {
-            ui.set_status_text("Close the game before changing its settings".into());
+    ui.on_open_settings(move |of_instance| {
+        let Some(ui) = weak.upgrade() else { return };
+        let instance = if of_instance { selected() } else { None };
+        if of_instance && instance.is_none() {
             return;
         }
-        match settings::load(Some(&dir), &instance.id) {
+        // The launch writes the same file.
+        if instance.as_ref().map_or(ui.get_busy(), |i| i.running) {
+            ui.set_status_text("Close the game before changing the settings".into());
+            return;
+        }
+        let (id, title, hint) = match instance {
+            Some(i) => (Some(i.id), format!("Settings of {}", i.name), "Groups that are not checked use the launcher's settings."),
+            None => (None, "Launcher settings".to_owned(), "Instances can override some of these settings."),
+        };
+        match settings::load(Some(&dir), id.as_deref()) {
             Ok(mut rows) => {
                 // The selector shows the first account until another is chosen.
-                let first = ui.get_accounts().row_data(0).unwrap_or_default();
+                let accounts: Vec<SharedString> = ui.get_accounts().iter().collect();
+                let first = accounts.first().cloned().unwrap_or_default();
                 for row in rows.iter_mut().filter(|r| r.kind == Kind::Account && r.text.is_empty()) {
                     row.text = first.as_str().into();
                 }
-                ui.set_settings_title(format!("Settings of {}", instance.name).into());
-                ui.set_settings_rows(ModelRc::new(VecModel::from(shown(&rows))));
+                ui.set_settings_title(title.into());
+                ui.set_settings_hint(hint.into());
+                ui.set_settings_rows(ModelRc::new(VecModel::from(shown(&rows, &accounts))));
                 ui.set_settings_message("".into());
                 ui.set_show_settings(true);
-                *shared.borrow_mut() = (instance.id, rows);
+                *shared.borrow_mut() = (id, rows);
             }
             Err(e) => ui.set_status_text(format!("{e:#}").into()),
         }
@@ -66,7 +83,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
             row.text = edited.text.into();
             row.checked = edited.checked;
         }
-        match settings::save(Some(&dir), id, rows) {
+        match settings::save(Some(&dir), id.as_deref(), rows) {
             Ok(()) => {
                 ui.set_show_settings(false);
                 ui.invoke_refresh();

@@ -253,15 +253,15 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Page | Prism source | Status |
 |---|---|---|---|
-| UI-SET-01 | Launcher (update checks, folders, mods, downloads, console, game time, user interface, renaming) | `ui/pages/global/LauncherPage.*` | NI |
+| UI-SET-01 | Launcher (update checks, folders, mods, downloads, console, game time, user interface, renaming) | `ui/pages/global/LauncherPage.*` | P |
 | UI-SET-02 | Language (translations from `i18n.prismlauncher.org`, `UseSystemLocale`) | `ui/pages/global/LanguagePage.*`, `translations/*` | NI |
 | UI-SET-03 | Appearance (theme, icon theme, cat pack + opacity/fit, preview) | `ui/pages/global/AppearancePage.h`, `ui/themes/*` | NI |
-| UI-SET-04 | Minecraft (window size/maximized, game time, console, native workarounds, performance, legacy fixes, commands, env vars) | `ui/pages/global/MinecraftPage.h` | NI |
-| UI-SET-05 | Java (path, auto detect, test, memory, args, managed Javas, auto switch/download) | `ui/pages/global/JavaPage.*` | NI |
+| UI-SET-04 | Minecraft (window size/maximized, game time, console, native workarounds, performance, legacy fixes, commands, env vars) | `ui/pages/global/MinecraftPage.h` | P |
+| UI-SET-05 | Java (path, auto detect, test, memory, args, managed Javas, auto switch/download) | `ui/pages/global/JavaPage.*` | P |
 | UI-SET-06 | Accounts | `ui/pages/global/AccountListPage.*` | P |
-| UI-SET-07 | APIs (paste service, meta URL, resource URL, MSA client ID, CF key, Modrinth token, Technic client ID, user agent) | `ui/pages/global/APIPage.*` | NI |
+| UI-SET-07 | APIs (paste service, meta URL, resource URL, MSA client ID, CF key, Modrinth token, Technic client ID, user agent) | `ui/pages/global/APIPage.*` | P |
 | UI-SET-08 | External tools (JProfiler, JVisualVM, MCEdit, JSON editor) | `ui/pages/global/ExternalToolsPage.*` | NI |
-| UI-SET-09 | Proxy | `ui/pages/global/ProxyPage.*` | NI |
+| UI-SET-09 | Proxy | `ui/pages/global/ProxyPage.*` | P |
 
 ## 14. Main window & misc UX
 
@@ -329,12 +329,12 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
 | 12. Console & logs | 8 | 2 | 0 | 1 | 5 |
-| 13. Global settings UI pages | 9 | 0 | 0 | 1 | 8 |
+| 13. Global settings UI pages | 9 | 0 | 0 | 6 | 3 |
 | 14. Main window & misc UX | 11 | 0 | 0 | 1 | 10 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 38 | 89 |
+| **Total** | 186 | 31 | 28 | 43 | 84 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

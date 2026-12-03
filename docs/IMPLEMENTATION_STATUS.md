@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M32) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M33) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -652,9 +652,19 @@ are UI pieces on top).
 - Missing: starting maximized (no screen size yet), MangoHud, GameMode, console and launcher
   window behaviour, SDL, PermGen, skipping the Java check, mod download loaders, latest version.
 
+## M33 — Launcher settings (2026-12-03)
+
+- **Settings…** above the instance list: the groups instances can override, plus Java, mod
+  versions, downloads, proxy and services (including the Microsoft client ID). Same dialog and
+  engine module as M32; refused while a game runs, since a launch writes the same file.
+- Evidence: tests; manual run in a container: memory reached the game's Java arguments and
+  downloads went through the configured proxy.
+- Missing: folders, console, language, appearance, external tools, pinned Java versions,
+  and everything M32 lists as missing.
+
 ## Next steps (in order)
 
-1. Grow the GUI: console wrap/pause, global settings,
+1. Grow the GUI: console wrap/pause,
    loader picker for creation (needs meta index UI), version list (VER-08),
    shader packs / texture packs pages on the same resourcepack core, the
    servers page over M23's rl-nbt.

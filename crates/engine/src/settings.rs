@@ -1,13 +1,14 @@
-//! The settings page of an instance: `ui/widgets/MinecraftSettingsWidget.cpp`
-//! and `JavaSettingsWidget.cpp`. Only settings the launch follows are listed;
-//! the others in a group keep their values.
+//! The settings pages of an instance and of the launcher:
+//! `ui/widgets/{MinecraftSettingsWidget,JavaSettingsWidget}.cpp` and
+//! `ui/pages/global/{LauncherPage,ProxyPage,APIPage}.cpp`. Only settings that
+//! have an effect are listed; the others in a group keep their values.
 
 use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use rl_auth::{AccountStore, Keychain};
-use rl_config::{Flavor, InstanceSettings, SettingsFile, catalog};
+use rl_config::{Flavor, InstanceSettings, SettingsFile, Var, catalog};
 use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -21,6 +22,12 @@ pub enum Kind {
     Variables,
     /// An account's name.
     Account,
+    /// Not shown while typing.
+    Secret,
+    /// The address of a server's folder; empty = the default one.
+    Url,
+    /// One of these (value, label); the first is the default. The text is the label.
+    Choice(&'static [(&'static str, &'static str)]),
 }
 
 /// One line of the page.
@@ -73,42 +80,129 @@ const ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Check, "RecordGameTime", "Record time spent playing"),
 ];
 
-struct Open {
-    data: crate::Data,
-    inst: InstanceSettings,
+/// The launcher's settings, after the groups it shares with the instances.
+const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
+    (Kind::Group, "", "Java"),
+    (Kind::Text, "JavaPath", "Java executable"),
+    (Kind::Check, "IgnoreJavaCompatibility", "Skip the Java compatibility check"),
+    (Kind::Check, "AutomaticJavaSwitch", "Choose Java automatically"),
+    (Kind::Check, "AutomaticJavaDownload", "Download Java when needed"),
+    (Kind::Group, "", "Mods"),
+    (Kind::Choice(&[("[]", "All"), (r#"["release"]"#, "Releases"), (r#"["release", "beta"]"#, "Releases and betas")]), "ModUpdateReleaseTypes", "Versions for updates"),
+    (Kind::Check, "ModMetadataDisabled", "Do not keep metadata (no updates)"),
+    (Kind::Check, "ModDependenciesDisabled", "Do not install dependencies"),
+    (Kind::Group, "", "Downloads"),
+    (Kind::Number(1..=1000), "NumberOfConcurrentDownloads", "At the same time"),
+    (Kind::Number(0..=1000), "NetworkRetryLimit", "Retries"),
+    (Kind::Number(1..=86_400), "RequestTimeout", "Timeout (seconds)"),
+    (Kind::Group, "", "Proxy"),
+    (Kind::Choice(&[("None", "None"), ("Default", "System"), ("SOCKS5", "SOCKS5"), ("HTTP", "HTTP")]), "ProxyType", "Type"),
+    (Kind::Text, "ProxyAddr", "Address"),
+    (Kind::Number(0..=65_535), "ProxyPort", "Port"),
+    (Kind::Text, "ProxyUser", "User name"),
+    (Kind::Secret, "ProxyPass", "Password (stored as plain text)"),
+    (Kind::Group, "", "Services (empty = default)"),
+    (Kind::Text, "MSAClientIDOverride", "Microsoft client ID"),
+    (Kind::Secret, "ModrinthToken", "Modrinth token"),
+    (Kind::Text, "UserAgentOverride", "User agent"),
+    (Kind::Url, "MetaURLOverride", "Metadata server"),
+    (Kind::Url, "ResourceURLOverride", "Assets server"),
+    (Kind::Url, "LegacyFMLLibsURLOverride", "Legacy FML libraries server"),
+];
+
+/// Groups of `ROWS` that only make sense for an instance.
+const INSTANCE_ONLY: [&str; 3] = ["", "UseAccountForInstance", "JoinServerOnLaunch"];
+
+/// The lines of a page. The launcher's groups are always on.
+fn layout(instance: bool) -> Vec<(Kind, &'static str, &'static str)> {
+    if instance {
+        return ROWS.to_vec();
+    }
+    let shared = ROWS.chunk_by(|_, next| next.0 != Kind::Group).filter(|group| !INSTANCE_ONLY.contains(&group[0].1));
+    let mut rows: Vec<_> = shared.flatten().chain(LAUNCHER_ROWS).cloned().collect();
+    for row in rows.iter_mut().filter(|r| r.0 == Kind::Group) {
+        row.1 = "";
+    }
+    rows
 }
 
-fn open(dir: Option<&Path>, instance: &str) -> Result<Open> {
+struct Open {
+    data: crate::Data,
+    /// `None` = the launcher's settings.
+    inst: Option<InstanceSettings>,
+}
+
+fn open(dir: Option<&Path>, instance: Option<&str>) -> Result<Open> {
     let data = crate::open_data(dir)?;
-    let root: PathBuf = crate::find_instance(&data.path, &data.global, instance)?;
-    Ok(Open { inst: InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native())?), data })
+    let inst = match instance {
+        Some(id) => {
+            let root: PathBuf = crate::find_instance(&data.path, &data.global, id)?;
+            Some(InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native())?))
+        }
+        None => None,
+    };
+    Ok(Open { data, inst })
+}
+
+impl Open {
+    fn get(&self, id: &str) -> Result<Var> {
+        Ok(match &self.inst {
+            Some(inst) => inst.get(id, &self.data.global)?,
+            None => self.data.global.get(id)?,
+        })
+    }
+
+    fn set(&mut self, id: &str, value: impl Into<Var>) -> Result<()> {
+        match &mut self.inst {
+            Some(inst) => inst.set(id, value, &mut self.data.global)?,
+            None => self.data.global.set(id, value)?,
+        }
+        Ok(())
+    }
+
+    fn reset(&mut self, id: &str) -> Result<()> {
+        match &mut self.inst {
+            Some(inst) => inst.reset(id, &mut self.data.global)?,
+            None => self.data.global.reset(id)?,
+        }
+        Ok(())
+    }
 }
 
 /// The name of the account chosen for the instance, if it still exists.
 pub fn account(dir: Option<&Path>, instance: &str) -> Result<Option<String>> {
-    let Open { data, inst } = open(dir, instance)?;
-    let id = inst.get("InstanceAccountId", &data.global)?.to_qstring();
+    account_name(&open(dir, Some(instance))?)
+}
+
+fn account_name(open: &Open) -> Result<Option<String>> {
+    let id = open.get("InstanceAccountId")?.to_qstring();
     if id.is_empty() {
         return Ok(None);
     }
-    let store = AccountStore::open(&data.path, Keychain)?;
+    let store = AccountStore::open(&open.data.path, Keychain)?;
     Ok(store.find(&id).and_then(|i| store.accounts().nth(i)).map(|a| a.profile.name.clone()))
 }
 
-pub fn load(dir: Option<&Path>, instance: &str) -> Result<Vec<Row>> {
-    let Open { data, inst } = open(dir, instance)?;
-    ROWS.iter()
+/// The page of an instance, or of the launcher.
+pub fn load(dir: Option<&Path>, instance: Option<&str>) -> Result<Vec<Row>> {
+    let open = open(dir, instance)?;
+    layout(instance.is_some())
+        .into_iter()
         .map(|(kind, id, label)| {
-            let mut row = Row { id, label, kind: kind.clone(), text: String::new(), checked: id.is_empty() };
+            let mut row = Row { id, label, kind, text: String::new(), checked: id.is_empty() };
             if id.is_empty() {
                 return Ok(row);
             }
-            let value = inst.get(id, &data.global)?;
-            match kind {
+            let value = open.get(id)?;
+            match &row.kind {
                 Kind::Group | Kind::Check => row.checked = value.to_bool(),
-                Kind::Text => row.text = value.to_qstring(),
+                Kind::Text | Kind::Secret | Kind::Url => row.text = value.to_qstring(),
+                Kind::Choice(options) => {
+                    let value = value.to_qstring();
+                    row.text = options.iter().find(|o| same(o.0, &value)).unwrap_or(&options[0]).1.into();
+                }
                 Kind::Number(_) => row.text = value.to_int().to_string(),
-                Kind::Account => row.text = account(dir, instance)?.unwrap_or_default(),
+                Kind::Account => row.text = account_name(&open)?.unwrap_or_default(),
                 Kind::Variables => {
                     let variables: Map<String, Value> = serde_json::from_str(&value.to_qstring()).unwrap_or_default();
                     let lines = variables.iter().map(|(name, v)| format!("{name}={}", v.as_str().map_or_else(|| v.to_string(), str::to_owned)));
@@ -118,6 +212,31 @@ pub fn load(dir: Option<&Path>, instance: &str) -> Result<Vec<Row>> {
             Ok(row)
         })
         .collect()
+}
+
+/// Lists are equal in any order.
+fn same(a: &str, b: &str) -> bool {
+    let list = |s: &str| {
+        let mut items: Vec<String> = serde_json::from_str(&s.to_lowercase()).ok()?;
+        items.sort();
+        Some(items)
+    };
+    a == b || list(a).is_some_and(|a| Some(a) == list(b))
+}
+
+/// `APIPage::applySettings`: ends with a slash, and is only insecure on this computer.
+fn server(text: &str) -> Result<String> {
+    if text.is_empty() {
+        return Ok(String::new());
+    }
+    let mut url = url::Url::parse(text).ok().filter(|u| ["http", "https"].contains(&u.scheme())).with_context(|| format!("\"{text}\" is not a web address"))?;
+    if !url.path().ends_with('/') {
+        url.set_path(&format!("{}/", url.path()));
+    }
+    if url.scheme() == "http" && !["localhost", "127.0.0.1", "[::1]"].contains(&url.host_str().unwrap_or_default()) {
+        let _ = url.set_scheme("https");
+    }
+    Ok(url.into())
 }
 
 fn variables(text: &str) -> Result<String> {
@@ -130,7 +249,7 @@ fn variables(text: &str) -> Result<String> {
 }
 
 /// What to store, for one row of an active group.
-fn value(row: &Row, data: &crate::Data) -> Result<rl_config::Var> {
+fn value(row: &Row, data: &crate::Data) -> Result<Var> {
     let text = row.text.trim();
     Ok(match &row.kind {
         Kind::Group | Kind::Check => row.checked.into(),
@@ -139,6 +258,9 @@ fn value(row: &Row, data: &crate::Data) -> Result<rl_config::Var> {
             let number = text.parse::<i64>().ok().filter(|n| range.contains(n));
             number.with_context(|| format!("{} must be a number from {} to {}", row.label, range.start(), range.end()))?.into()
         }
+        Kind::Secret => row.text.as_str().into(),
+        Kind::Url => server(text)?.into(),
+        Kind::Choice(options) => options.iter().find(|o| o.1 == text).unwrap_or(&options[0]).0.into(),
         Kind::Variables => variables(text)?.into(),
         Kind::Account => {
             let store = AccountStore::open(&data.path, Keychain)?;
@@ -149,20 +271,20 @@ fn value(row: &Row, data: &crate::Data) -> Result<rl_config::Var> {
 }
 
 /// Stores the page. Nothing is changed if a value is not valid.
-pub fn save(dir: Option<&Path>, instance: &str, rows: &[Row]) -> Result<()> {
-    let Open { mut data, mut inst } = open(dir, instance)?;
+pub fn save(dir: Option<&Path>, instance: Option<&str>, rows: &[Row]) -> Result<()> {
+    let mut open = open(dir, instance)?;
     // Each group's setting, whether it is on, and its values.
     let mut groups = Vec::new();
     for group in rows.chunk_by(|_, next| next.kind != Kind::Group) {
         let [head, fields @ ..] = group else { continue };
         let mut values = Vec::new();
         for row in fields.iter().filter(|_| head.checked) {
-            values.push((row.id, value(row, &data)?));
+            values.push((row.id, value(row, &open.data)?));
         }
         groups.push((head, fields, values));
     }
     let text = |id: &str| rows.iter().find(|r| r.id == id).map(|r| r.text.trim()).unwrap_or_default();
-    ensure!(!text("name").is_empty(), "the instance needs a name");
+    ensure!(instance.is_none() || !text("name").is_empty(), "the instance needs a name");
     if rows.iter().any(|r| r.id == "JoinServerOnLaunch" && r.checked) && text("JoinServerOnLaunchAddress").is_empty() == text("JoinWorldOnLaunch").is_empty() {
         bail!("to join on launch, enter either a server or a world");
     }
@@ -170,18 +292,18 @@ pub fn save(dir: Option<&Path>, instance: &str, rows: &[Row]) -> Result<()> {
     for (head, fields, mut values) in groups {
         let gated = || catalog::INSTANCE.iter().filter(|s| matches!(s.kind, catalog::InstanceSettingKind::Override { gate, .. } if gate == head.id)).map(|s| s.id);
         if !head.checked {
-            inst.set(head.id, false, &mut data.global)?;
+            open.set(head.id, false)?;
             for id in gated().chain(fields.iter().map(|r| r.id)) {
-                inst.reset(id, &mut data.global)?;
+                open.reset(id)?;
             }
             continue;
         }
         if !head.id.is_empty() {
             // Settings that are not listed keep the value they have now.
             for id in gated().filter(|id| fields.iter().all(|r| r.id != *id)) {
-                values.push((id, inst.get(id, &data.global)?));
+                values.push((id, open.get(id)?));
             }
-            inst.set(head.id, true, &mut data.global)?;
+            open.set(head.id, true)?;
         }
         if let [("MinMemAlloc", min), ("MaxMemAlloc", max), ..] = &mut values[..]
             && min.to_int() > max.to_int()
@@ -189,7 +311,7 @@ pub fn save(dir: Option<&Path>, instance: &str, rows: &[Row]) -> Result<()> {
             std::mem::swap(min, max);
         }
         for (id, value) in values {
-            inst.set(id, value, &mut data.global)?;
+            open.set(id, value)?;
         }
     }
     Ok(())
@@ -209,11 +331,10 @@ mod tests {
         std::fs::write(root.join("instance.cfg"), "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=A\nPermGen=64\nnotes=mine\n").unwrap();
         std::fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nMaxMemAlloc=3000\nPermGen=200\n").unwrap();
         let get = |id: &str| {
-            let o = open(data, "a").unwrap();
-            o.inst.get(id, &o.data.global).unwrap().to_qstring()
+            open(data, Some("a")).unwrap().get(id).unwrap().to_qstring()
         };
         let edit = |changes: &[(&str, &str)]| {
-            let mut rows = load(data, "a").unwrap();
+            let mut rows = load(data, Some("a")).unwrap();
             for (id, text) in changes {
                 let row = rows.iter_mut().find(|r| r.id == *id).unwrap();
                 match row.kind {
@@ -221,14 +342,14 @@ mod tests {
                     _ => row.text = (*text).into(),
                 }
             }
-            save(data, "a", &rows)
+            save(data, Some("a"), &rows)
         };
 
         let memory = [("OverrideMemory", "true"), ("MinMemAlloc", "5000"), ("MaxMemAlloc", "1000")];
         edit(&[&memory[..], &[("name", "B"), ("OverrideEnv", "true"), ("Env", "B = 2=3\n\nA=1")]].concat()).unwrap();
         assert_eq!([get("MinMemAlloc"), get("MaxMemAlloc"), get("PermGen")], ["1000", "5000", "200"]);
         assert_eq!([get("name"), get("notes"), get("Env")], ["B", "mine", r#"{"A":"1","B":"2=3"}"#]);
-        assert_eq!(load(data, "a").unwrap().iter().find(|r| r.id == "Env").unwrap().text, "A=1\nB=2=3");
+        assert_eq!(load(data, Some("a")).unwrap().iter().find(|r| r.id == "Env").unwrap().text, "A=1\nB=2=3");
 
         // Invalid values change nothing.
         let before = std::fs::read(root.join("instance.cfg")).unwrap();
@@ -248,5 +369,33 @@ mod tests {
         edit(&[("JoinServerOnLaunch", "false")]).unwrap();
         assert_eq!(get("JoinServerOnLaunchAddress"), "");
         assert_eq!(std::fs::read_to_string(dir.path().join("prismlauncher.cfg")).unwrap().matches("MaxMemAlloc=3000").count(), 1);
+    }
+
+    #[test]
+    fn launcher_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = Some(dir.path());
+        std::fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nModUpdateReleaseTypes=\"[\\\"beta\\\",\\\"release\\\"]\"\n").unwrap();
+        let get = |id: &str| open(data, None).unwrap().get(id).unwrap().to_qstring();
+        let mut rows = load(data, None).unwrap();
+        assert!(rows.iter().all(|r| r.kind != Kind::Group || (r.id.is_empty() && r.checked)));
+        assert!(rows.iter().all(|r| r.id != "name" && r.kind != Kind::Account));
+        let mut edit = |id: &str, text: &str| {
+            let row = rows.iter_mut().find(|r| r.id == id).unwrap();
+            let old = std::mem::replace(&mut row.text, text.into());
+            (old, save(data, None, &rows))
+        };
+
+        let (old, saved) = edit("ModUpdateReleaseTypes", "Releases");
+        saved.unwrap();
+        assert_eq!((old.as_str(), get("ModUpdateReleaseTypes").as_str()), ("Releases and betas", r#"["release"]"#));
+        edit("ProxyType", "SOCKS5").1.unwrap();
+        edit("ProxyPass", " a b ").1.unwrap();
+        assert_eq!([get("ProxyType"), get("ProxyPass")], ["SOCKS5", " a b "]);
+        for (text, stored) in [("http://meta.example/v1", "https://meta.example/v1/"), ("http://localhost:80/x", "http://localhost/x/"), ("", "")] {
+            edit("MetaURLOverride", text).1.unwrap();
+            assert_eq!(get("MetaURLOverride"), stored);
+        }
+        assert!(edit("MetaURLOverride", "meta").1.is_err());
     }
 }

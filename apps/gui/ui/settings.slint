@@ -1,21 +1,23 @@
 import { Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
 
-export enum SettingKind { group, check, text, number, lines, account }
+export enum SettingKind { group, check, text, number, lines, choice, secret }
 
 export struct SettingRow {
     kind: SettingKind,
     label: string,
     text: string,
     checked: bool,
+    options: [string],
+    option: int,
     group: int,  // index of its group's row
     fixed: bool,  // a group that is always on
 }
 
-// Edit the settings of the selected instance.
+// Edit the settings of an instance or of the launcher.
 export component SettingsDialog inherits Rectangle {
     in property <string> title;
     in property <[SettingRow]> rows;
-    in property <[string]> accounts;
+    in property <string> hint;
     in property <string> message;
     callback save();
     callback close();
@@ -39,7 +41,7 @@ export component SettingsDialog inherits Rectangle {
                 overflow: elide;
             }
             Text {
-                text: "Groups that are not checked use the launcher's settings.";
+                text: root.hint;
                 color: #9aa3b2;
             }
             ScrollView {
@@ -71,10 +73,10 @@ export component SettingsDialog inherits Rectangle {
                             vertical-alignment: center;
                             wrap: word-wrap;
                         }
-                        if row.kind == SettingKind.text || row.kind == SettingKind.number: LineEdit {
+                        if row.kind == SettingKind.text || row.kind == SettingKind.number || row.kind == SettingKind.secret: LineEdit {
                             text: row.text;
                             enabled: on;
-                            input-type: row.kind == SettingKind.number ? InputType.number : InputType.text;
+                            input-type: row.kind == SettingKind.number ? InputType.number : row.kind == SettingKind.secret ? InputType.password : InputType.text;
                             edited(text) => { row.text = text; }
                         }
                         if row.kind == SettingKind.lines: TextEdit {
@@ -83,10 +85,10 @@ export component SettingsDialog inherits Rectangle {
                             height: 90px;
                             edited(text) => { row.text = text; }
                         }
-                        if row.kind == SettingKind.account: ComboBox {
-                            model: root.accounts;
-                            current-value: row.text;
-                            enabled: on && root.accounts.length > 0;
+                        if row.kind == SettingKind.choice: ComboBox {
+                            model: row.options;
+                            current-index: row.option;
+                            enabled: on && row.options.length > 0;
                             selected(name) => { row.text = name; }
                         }
                     }

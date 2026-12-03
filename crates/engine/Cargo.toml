@@ -18,6 +18,7 @@ rl-meta.workspace = true
 rl-net.workspace = true
 rl-modplatform.workspace = true
 rl-qtjson.workspace = true
+url = "2"
 serde_json.workspace = true
 rl-gamefiles.workspace = true
 rl-paths.workspace = true
