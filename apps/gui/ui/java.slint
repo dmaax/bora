@@ -1,0 +1,88 @@
+import { Button, CheckBox, ListView } from "std-widgets.slint";
+
+export struct JavaRow {
+    name: string,
+    path: string,
+}
+
+// Choose the Java of the selected instance.
+export component JavaDialog inherits Rectangle {
+    in property <string> title;
+    in property <[JavaRow]> rows;  // the first one is "not chosen"
+    in property <int> selected;
+    in property <bool> automatic;
+    in property <bool> busy;
+    in property <string> message;
+    callback pick(int);
+    callback browse();
+    callback set-automatic(bool);
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 620px);
+        height: min(root.height - 40px, 440px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: root.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for java[i] in root.rows: Rectangle {
+                    height: 42px;
+                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea { clicked => { root.pick(i); } }
+                    VerticalLayout {
+                        alignment: center;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text {
+                            text: java.name;
+                            color: #d8dce4;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: java.path;
+                            color: #9aa3b2;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            CheckBox {
+                text: "Choose and download Java automatically (all instances)";
+                checked: root.automatic;
+                toggled => { root.set-automatic(self.checked); }
+            }
+            Text {
+                text: root.busy ? "Looking for Java installations…" : root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: "Browse…";
+                    clicked => { root.browse(); }
+                }
+                Button {
+                    text: "Close";
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}

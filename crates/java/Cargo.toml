@@ -1,0 +1,25 @@
+[package]
+name = "rl-java"
+description = "Find installed Java versions and install the ones Minecraft needs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-net.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio-util.workspace = true
+tokio = { version = "1", features = ["macros", "sync"] }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+reqwest = { version = "0.12", default-features = false }
+tempfile.workspace = true
+tokio = { version = "1", features = ["rt", "macros", "net", "io-util"] }
+
+[lints]
+workspace = true

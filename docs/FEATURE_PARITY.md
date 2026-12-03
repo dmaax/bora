@@ -187,12 +187,12 @@ meta) except where noted.
 
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
-| JAVA-01 | Discovery: Linux (`/usr/lib/jvm`, `/usr/lib64/jvm`, `/usr/java`, `/opt/*`, sdkman, flatpak, gradle jdks, Gentoo), Windows registry keys (JavaSoft, Adoptium, Semeru, Microsoft, Zulu, Liberica…), macOS JVM dirs, `PATH`, managed `JavaDir`, `PinnedJavaPaths` | `java/JavaUtils.cpp` | | unit per platform (mock FS/registry) | NI |
+| JAVA-01 | Discovery: Linux (`/usr/lib/jvm`, `/usr/lib64/jvm`, `/usr/java`, `/opt/*`, sdkman, flatpak, gradle jdks, Gentoo), Windows registry keys (JavaSoft, Adoptium, Semeru, Microsoft, Zulu, Liberica…), macOS JVM dirs, `PATH`, managed `JavaDir`, `PinnedJavaPaths` | `java/JavaUtils.cpp` | | unit per platform (mock FS/registry) | P |
 | JAVA-02 | Java checker: version, arch, vendor, real arch (Prism uses `JavaCheck.jar`; we parse `-XshowSettings:properties -version`) with cache keyed by `JavaSignature` (path+mtime) | `java/JavaChecker.cpp`, `libraries/javacheck` | C! | oracle (same values) | IU |
 | JAVA-03 | `JavaVersion` parsing/comparison (1.8.0_xx, 17.0.2+8, ea builds) | `java/JavaVersion.cpp` | | fixture (`JavaVersion_test`) | IU |
 | JAVA-04 | Compatibility check vs component `compatibleJavaMajors`, `IgnoreJavaCompatibility`, VerifyJavaInstall/CheckJava steps | `launch/steps/CheckJava.cpp`, `minecraft/launch/VerifyJavaInstall.cpp` | | oracle | P |
-| JAVA-05 | Managed Java download: meta `net.minecraft.java`, `net.adoptium.java`, `com.azul.java` (archive + Mojang manifest kinds), symlink tasks | `java/download/*`, `ui/java/InstallJavaDialog.cpp` | C! | contract + e2e | NI |
-| JAVA-06 | Automatic Java switch & auto-download (`AutomaticJavaSwitch`, `AutomaticJavaDownload`, per-instance `AutomaticJava`) | `minecraft/launch/AutoInstallJava.cpp` | | oracle | NI |
+| JAVA-05 | Managed Java download: meta `net.minecraft.java`, `net.adoptium.java`, `com.azul.java` (archive + Mojang manifest kinds), symlink tasks | `java/download/*`, `ui/java/InstallJavaDialog.cpp` | C! | contract + e2e | P |
+| JAVA-06 | Automatic Java switch & auto-download (`AutomaticJavaSwitch`, `AutomaticJavaDownload`, per-instance `AutomaticJava`) | `minecraft/launch/AutoInstallJava.cpp` | | oracle | P |
 | JAVA-07 | Memory settings, low-memory warning, `EnsureAvailableMemory` | `minecraft/launch/EnsureAvailableMemory.cpp`, `SysInfo` | | unit | NI |
 
 ## 10. Downloads & networking
@@ -325,7 +325,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 0 | 0 | 6 | 9 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
-| 9. Java management | 7 | 0 | 2 | 1 | 4 |
+| 9. Java management | 7 | 0 | 2 | 4 | 1 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
 | 12. Console & logs | 8 | 2 | 0 | 1 | 5 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 34 | 93 |
+| **Total** | 186 | 31 | 28 | 37 | 90 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

@@ -4678,6 +4678,7 @@ dependencies = [
  "rl-config",
  "rl-gamefiles",
  "rl-instance",
+ "rl-java",
  "rl-launch",
  "rl-meta",
  "rl-modplatform",
@@ -4738,6 +4739,22 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rl-java"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "reqwest",
+ "rl-net",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "zip",
 ]
 
 [[package]]

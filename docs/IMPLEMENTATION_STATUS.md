@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M30) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M31) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -628,6 +628,18 @@ are UI pieces on top).
 - Missing: the other formats (CurseForge, Technic, Prism/MultiMC exports), URLs, drag and drop,
   `--import`, pack icons. Imported packs have no id, so they cannot be updated (as in Prism,
   which can update them from a file).
+
+## M31 — Java management (2026-12-03)
+
+- Launching picks a Java that fits the Minecraft version and downloads it from Mojang (or
+  Adoptium/Azul, as listed in `net.minecraft.java`) if needed: pinned paths, then the managed
+  Java, then installed ones. On by default when `JavaPath` is not set, as in Prism.
+- **Instance → Java…**: choose an installed Java for one instance, or turn the automatic
+  choice on or off for all. Updating a modpack forgets an automatic choice.
+- Evidence: tests; manual run in a container without any Java: 1.21.4 (Java 21) and 1.16.5
+  (Java 8) downloaded theirs and started. Offline, an installed Java was used.
+- Missing: finding Java on Windows and macOS, choosing which Java to download or removing
+  one, editing pinned paths, `*_JAVA_PATHS`. Archives (ARM) and macOS were only unit-tested.
 
 ## Next steps (in order)
 

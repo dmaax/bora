@@ -12,6 +12,7 @@ rl-api.workspace = true
 rl-auth.workspace = true
 rl-config.workspace = true
 rl-instance.workspace = true
+rl-java.workspace = true
 rl-launch.workspace = true
 rl-meta.workspace = true
 rl-net.workspace = true

@@ -189,3 +189,11 @@ name change in `instance.cfg`, and components the user added stay. A mod the use
 hand is recognised by its metadata, so it is not there twice. Without the old
 `modrinth.index.json` the update is refused; Prism warns about duplicates and goes on.
 Test: `modpack_updates_keep_the_users_files` in `crates/modplatform/tests/modrinth.rs`.
+
+## D-022 · 2026-12-03 · Accepted — A failed Java download falls back to an installed one
+
+With `AutomaticJavaDownload` on, Prism only uses Java it downloaded, and the launch fails if
+that is impossible (offline, for example). We then look for a compatible installed Java, as
+Prism does with downloads off. Runtimes are put together in a hidden folder and moved into
+place when complete, and downloads without a checksum are not used.
+Tests: `crates/java/tests/java.rs`; the fallback was checked by hand (M31).

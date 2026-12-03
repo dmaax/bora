@@ -31,6 +31,7 @@ use tokio_util::sync::CancellationToken;
 
 pub mod account;
 pub use account::Player;
+pub mod java;
 pub mod resources;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
@@ -307,10 +308,15 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         rl_config::fsx::atomic_write(&pack_path, &resolved)?;
     }
 
+    // Java (AutoInstallJava); what it needs does not depend on the architecture
+    let needs = instance_profile::build(&inst_root, &data.join("meta"), &early_runtime)?;
+    let choice = java::Choice { data: &data, profile: &needs.profile, meta: &meta, job: &job, mode, jars: opts.jars.as_deref(), sink: &sink };
+    choice.apply(&mut inst, &mut global).await?;
+
     // Java (CheckJava)
     let java_setting = inst.get("JavaPath", &global)?.to_qstring();
     if java_setting.is_empty() {
-        bail!("no Java configured (set JavaPath in prismlauncher.cfg)");
+        bail!("No Java was found for this instance. Install one, or choose it in the instance's Java settings.");
     }
     let java = find_executable(&java_setting).ok_or_else(|| anyhow!("The Java binary \"{java_setting}\" couldn't be found."))?;
     sink.launcher_line(format!("Java path is: {}", java.display()));

@@ -10,6 +10,7 @@ slint::include_modules!();
 
 mod accounts;
 mod downloads;
+mod java;
 mod list;
 
 use std::cell::RefCell;
@@ -190,10 +191,12 @@ fn main() -> anyhow::Result<()> {
     };
     rebuild();
     accounts::setup(&ui, &data);
-    downloads::setup(&ui, &data, {
+    let selected = {
         let entries = entries.clone();
         move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running })
-    });
+    };
+    java::setup(&ui, &data, selected.clone());
+    downloads::setup(&ui, &data, selected);
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {

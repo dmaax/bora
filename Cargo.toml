@@ -15,6 +15,7 @@ rl-instance = { path = "crates/instance" }
 rl-meta = { path = "crates/meta" }
 rl-config = { path = "crates/config" }
 rl-nbt = { path = "crates/nbt" }
+rl-java = { path = "crates/java" }
 rl-net = { path = "crates/net" }
 rl-paths = { path = "crates/paths" }
 rl-launch = { path = "crates/launch" }

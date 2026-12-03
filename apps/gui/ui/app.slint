@@ -1,4 +1,5 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
+import { JavaDialog, JavaRow } from "java.slint";
 import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 export { ProjectRow, UpdateRow }
@@ -120,6 +121,19 @@ export component MainWindow inherits Window {
     callback import-browse();
     callback import-path-edited();
     callback import-pack();
+
+    // Java dialog
+    in-out property <bool> show-java: false;
+    in property <string> java-title;
+    in property <[JavaRow]> java-rows;
+    in property <int> java-selected;
+    in property <bool> java-automatic;
+    in property <bool> java-busy;
+    in property <string> java-message;
+    callback open-java();
+    callback java-pick(int);
+    callback java-browse();
+    callback java-set-automatic(bool);
 
     // update dialog; shares title, busy and message with the download dialog
     in-out property <bool> show-updates: false;
@@ -433,6 +447,7 @@ export component MainWindow inherits Window {
                     VerticalLayout {
                         padding: 8px;
                         HorizontalLayout {
+                            spacing: 8px;
                             Text {
                                 text: root.details-title;
                                 color: #d8dce4;
@@ -441,6 +456,10 @@ export component MainWindow inherits Window {
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
+                            }
+                            if root.details.length > 0: Button {
+                                text: "Java…";
+                                clicked => { root.open-java(); }
                             }
                             if root.is-modpack: Button {
                                 text: "Update modpack…";
@@ -661,6 +680,19 @@ export component MainWindow inherits Window {
         path-edited => { root.import-path-edited(); }
         import => { root.import-pack(); }
         close => { root.show-import = false; }
+    }
+
+    if root.show-java: JavaDialog {
+        title: root.java-title;
+        rows: root.java-rows;
+        selected: root.java-selected;
+        automatic: root.java-automatic;
+        busy: root.java-busy;
+        message: root.java-message;
+        pick(i) => { root.java-pick(i); }
+        browse => { root.java-browse(); }
+        set-automatic(on) => { root.java-set-automatic(on); }
+        close => { root.show-java = false; root.refresh(); }
     }
 
     if root.show-updates: UpdateDialog {

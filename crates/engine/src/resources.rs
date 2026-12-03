@@ -91,7 +91,8 @@ impl Catalog {
 
     pub async fn update_pack(&self, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<()> {
         let root = self.instance_root()?;
-        Ok(rl_modplatform::packupdate::update(&self.api, &self.data, &root, &crate::game_root(&root), version, self.metadata, progress).await?)
+        rl_modplatform::packupdate::update(&self.api, &self.data, &root, &crate::game_root(&root), version, self.metadata, progress).await?;
+        crate::java::forget_automatic(&root, &mut crate::open_data(Some(&self.data))?.global)
     }
 
     pub async fn updates(&self) -> Result<Check> {
