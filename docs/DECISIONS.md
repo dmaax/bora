@@ -137,3 +137,21 @@ Prism's `VersionFilterData` lists a SHA-1 for every legacy FML library but
 `LegacyFMLLibrariesTask` downloads them without a validator. We verify them. Same
 files and locations, so this cannot break compatibility; a corrupted or tampered
 download is rejected instead of being copied into the instance.
+
+## D-016 · 2026-12-03 · Accepted — Our accounts live in `rl-accounts.json`
+
+Refines D-008. A data dir can be shared with Prism, so writing keychain references to
+`accounts.json` would log Prism out. We never write that file; ours is
+`rl-accounts.json` (same v3 schema). Only the Microsoft refresh token is kept, in the OS
+keychain: every launch refreshes first, so the other tokens are never stored. Without a
+keychain (e.g. Linux without a Secret Service) login is refused; there is no plaintext
+fallback. Prism's device-code step also keeps the whole token response, secrets
+included, as `msa.extra`; we drop the secrets.
+Accounts logged in through Prism need a new login here: their refresh tokens belong to
+Prism's client ID (D-007).
+
+## D-017 · 2026-12-03 · Accepted — A rejected refresh token means "expired"
+
+When Microsoft answers a refresh with `invalid_grant` we report the session as expired,
+forget the token and ask for a new login. Prism leaves this classification to Qt's OAuth
+classes; its behaviour for this case has not been captured by the oracle.

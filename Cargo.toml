@@ -19,6 +19,7 @@ rl-net = { path = "crates/net" }
 rl-paths = { path = "crates/paths" }
 rl-launch = { path = "crates/launch" }
 rl-gamefiles = { path = "crates/gamefiles" }
+rl-auth = { path = "crates/auth" }
 rl-api = { path = "crates/api" }
 rl-engine = { path = "crates/engine" }
 rl-resources = { path = "crates/resources" }

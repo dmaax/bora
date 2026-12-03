@@ -18,5 +18,13 @@ tokio-rustls = { version = "0.26", default-features = false, features = ["ring",
 rcgen = { version = "0.14", default-features = false, features = ["ring", "pem", "crypto"] }
 time = { version = "0.3", features = ["formatting"] }
 
+[dev-dependencies]
+rl-auth.workspace = true
+rl-engine.workspace = true
+rl-launch.workspace = true
+base64.workspace = true
+tempfile.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-02 (after M23) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M24) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -11,7 +11,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 |---|---|---|
 | 1 Research | **Done** | `FEATURE_PARITY.md`, `DATA_MODEL.md`; deeper reads per area as work reaches it (tag 12.0.0). |
 | 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
-| 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: auth, Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
+| 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
 | 4 UI | **Started** | D-004 accepted: Slint. `api` + `engine` crates, `rl-gui` main window (instance list, launch, live console) — M15. |
 | 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
@@ -531,6 +531,24 @@ are UI pieces on top).
   the server-list ping (SLP) and DNS SRV resolution (`McClient`/
   `McResolver`).
 
+## M24 — Microsoft accounts (2026-12-03)
+
+- **`crates/auth`** — port of `minecraft/auth`: device-code login, silent refresh,
+  Xbox Live → XSTS → Minecraft Services → entitlements → profile → skin, `accounts.json`
+  v3 codec, account list with the refresh token in the OS keychain (D-016).
+- **Engine/CLI** — `rl login`, `rl accounts`, `rl logout <name>`, `rl launch <id>
+  [--profile NAME]`; the default or per-instance account is used otherwise. When the auth
+  servers are unreachable the game starts offline. Tokens are censored in the console.
+- **Evidence**: against `mock-mcauth`, our refresh sends the same requests and yields the
+  same account as the recorded Prism run (`dot-minecraft` scenario), and the session line
+  of the launch script matches; Prism's `accounts.json` roundtrips byte for byte. The
+  keychain test (`cargo test -p rl-auth -- --ignored`) passed with gnome-keyring in a
+  container. E2E vanilla 1.21.4 (offline player) still reaches the menu.
+- Not verified: a login against the real Microsoft services (needs D-007).
+- Not yet: GUI login/account selector, browser login (AUTH-01), importing Prism's offline
+  accounts, demo mode, profile setup, skins; Prism's automatic request retries; a second
+  launch refreshes an account that is already in a running game (Prism does not).
+
 ## Blockers / owner decisions
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
@@ -545,5 +563,5 @@ are UI pieces on top).
    servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-3. Microsoft auth flow (device code + refresh against `tools/mock-mcauth`,
-   already captured as contract fixtures in the oracle scenarios).
+3. Accounts in the GUI: login dialog and account selector over `rl_engine::account`
+   (the GUI still launches as the offline player "Steve").

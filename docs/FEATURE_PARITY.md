@@ -170,18 +170,18 @@ meta) except where noted.
 | ID | Feature | Prism source | Compat | Parity test | Status |
 |---|---|---|---|---|---|
 | AUTH-01 | Microsoft OAuth (auth-code with local redirect / browser) | `minecraft/auth/steps/MSAStep.cpp` | | contract (mock IdP) | NI |
-| AUTH-02 | Device-code flow | `minecraft/auth/steps/MSADeviceCodeStep.cpp` | | contract | NI |
-| AUTH-03 | Xbox Live user token → XSTS (Minecraft relying party) | `XboxUserStep.cpp`, `XboxAuthorizationStep.cpp` | | contract | NI |
-| AUTH-04 | Minecraft Services login (`login_with_xbox`), entitlements, profile, skins/capes | `LauncherLoginStep.cpp`, `EntitlementsStep.cpp`, `MinecraftProfileStep.cpp`, `GetSkinStep.cpp` | | contract | NI |
-| AUTH-05 | Token refresh & expiry handling, account states (online/offline/expired/gone/errored) | `AuthFlow.cpp`, `MinecraftAccount.cpp` | | unit | NI |
-| AUTH-06 | `accounts.json` formatVersion 3 read (MSA + Offline; `msa`, `utoken`, `xrp-mc`, `ygg`, `profile`, `entitlement`, `active`) — **import only**; secrets moved to OS keychain | `minecraft/auth/AccountData.cpp`, `AccountList.cpp` | C! | fixture | NI |
+| AUTH-02 | Device-code flow | `minecraft/auth/steps/MSADeviceCodeStep.cpp` | | contract | IU |
+| AUTH-03 | Xbox Live user token → XSTS (Minecraft relying party) | `XboxUserStep.cpp`, `XboxAuthorizationStep.cpp` | | contract | IT |
+| AUTH-04 | Minecraft Services login (`login_with_xbox`), entitlements, profile, skins/capes | `LauncherLoginStep.cpp`, `EntitlementsStep.cpp`, `MinecraftProfileStep.cpp`, `GetSkinStep.cpp` | | contract | IU |
+| AUTH-05 | Token refresh & expiry handling, account states (online/offline/expired/gone/errored) | `AuthFlow.cpp`, `MinecraftAccount.cpp` | | unit | IU |
+| AUTH-06 | `accounts.json` formatVersion 3 read (MSA + Offline; `msa`, `utoken`, `xrp-mc`, `ygg`, `profile`, `entitlement`, `active`) — **import only**; secrets moved to OS keychain | `minecraft/auth/AccountData.cpp`, `AccountList.cpp` | C! | fixture | P |
 | AUTH-07 | Offline accounts (`ChooseOfflineNameDialog`, `LastOfflinePlayerName`, offline UUID = `OfflinePlayer:<name>` MD5 v3) | `minecraft/auth/AccountData.cpp` | C! | unit vs Prism value | IT |
-| AUTH-08 | Multiple accounts, default account, per-instance account (`UseAccountForInstance`, `InstanceAccountId`), profile select dialog on launch | `ui/dialogs/ProfileSelectDialog.cpp` | C! | oracle | NI |
+| AUTH-08 | Multiple accounts, default account, per-instance account (`UseAccountForInstance`, `InstanceAccountId`), profile select dialog on launch | `ui/dialogs/ProfileSelectDialog.cpp` | C! | oracle | P |
 | AUTH-09 | Profile setup (create Minecraft name) | `ui/dialogs/ProfileSetupDialog.cpp` | | contract | NI |
 | AUTH-10 | Skin manager (upload, cape select, local skins dir `SkinsDir`, preview) | `minecraft/skins/*`, `ui/dialogs/skins/*` | | contract | NI |
 | AUTH-11 | Demo mode for accounts without ownership | `AuthSession`, `LaunchController.cpp` | | oracle argv (`--demo`) | NI |
-| AUTH-12 | MSA client ID: **own registered ID via build config or `MSAClientIDOverride`**; Prism's ID is never reused | `CMakeLists.txt:274` | | unit | NI |
-| AUTH-13 | Secret censoring in logs (tokens, UUID, name) | `launch/LaunchTask.cpp censorPrivateInfo` | | unit | NI |
+| AUTH-12 | MSA client ID: **own registered ID via build config or `MSAClientIDOverride`**; Prism's ID is never reused | `CMakeLists.txt:274` | | unit | IU |
+| AUTH-13 | Secret censoring in logs (tokens, UUID, name) | `launch/LaunchTask.cpp censorPrivateInfo` | | unit | IU |
 
 ## 9. Java management
 
@@ -317,24 +317,24 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 <!-- parity-status:start -->
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
-| 1. Data directory, configuration and settings | 10 | 3 | 5 | 1 | 1 |
-| 2. Instance management | 22 | 1 | 3 | 1 | 17 |
-| 3. Components / version management (`mmc-pack.json`) | 15 | 7 | 3 | 2 | 3 |
-| 4. Mod loaders | 8 | 0 | 0 | 6 | 2 |
-| 5. Local resources (mods, packs, worlds) | 19 | 0 | 0 | 0 | 19 |
+| 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
+| 2. Instance management | 22 | 2 | 3 | 1 | 16 |
+| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
+| 4. Mod loaders | 8 | 5 | 0 | 1 | 2 |
+| 5. Local resources (mods, packs, worlds) | 19 | 1 | 0 | 5 | 13 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 0 | 6 |
 | 7. Modpacks | 15 | 0 | 0 | 0 | 15 |
-| 8. Accounts & authentication | 13 | 1 | 0 | 0 | 12 |
+| 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 1 | 4 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
-| 11. Launch pipeline | 19 | 4 | 6 | 4 | 5 |
-| 12. Console & logs | 8 | 0 | 0 | 0 | 8 |
+| 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
+| 12. Console & logs | 8 | 2 | 0 | 1 | 5 |
 | 13. Global settings UI pages | 9 | 0 | 0 | 0 | 9 |
 | 14. Main window & misc UX | 11 | 0 | 0 | 0 | 11 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 18 | 24 | 16 | 128 |
+| **Total** | 186 | 31 | 27 | 19 | 109 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

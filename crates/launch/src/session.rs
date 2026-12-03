@@ -1,5 +1,7 @@
 //! `AuthSession` and `MinecraftAccount::fillSession` / `uuidFromUsername`.
 
+use std::collections::BTreeMap;
+
 use md5::{Digest, Md5};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -61,14 +63,45 @@ impl AuthSession {
         self.launch_mode = LaunchMode::Demo;
     }
 
+    /// `MinecraftInstance::createCensorFilterFromSession`
+    pub fn censor_filter(&self) -> BTreeMap<String, &'static str> {
+        let mut filter = BTreeMap::new();
+        if self.session != "-" {
+            filter.insert(self.session.clone(), "<SESSION ID>");
+        }
+        if self.access_token != "0" {
+            filter.insert(self.access_token.clone(), "<ACCESS TOKEN>");
+        }
+        filter.insert(self.uuid.clone(), "<PROFILE ID>");
+        filter.retain(|k, _| !k.trim().is_empty());
+        filter
+    }
+
     /// Always an empty JSON object in Prism 12.0.0.
     pub fn serialize_user_properties(&self) -> String {
         "{}".into()
     }
 }
 
+/// `LaunchTask::censorPrivateInfo`: replacements run in key order.
+pub fn censor(filter: &BTreeMap<String, &'static str>, text: String) -> String {
+    filter.iter().fold(text, |t, (k, v)| if t.contains(k.as_str()) { t.replace(k.as_str(), v) } else { t })
+}
+
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    #[test]
+    fn tokens_are_censored() {
+        let s = AuthSession::for_account("msa", "eyJ0", "c0ffee", "Mock", LaunchMode::Normal);
+        let out = censor(&s.censor_filter(), "Session ID is token:eyJ0:c0ffee, --accessToken eyJ0 Mock".into());
+        assert!(!out.contains("eyJ0") && !out.contains("c0ffee"), "{out}");
+        // The offline token "0" must not be replaced inside ordinary text.
+        let s = AuthSession::for_account("offline", "0", "c0ffee", "Mock", LaunchMode::Normal);
+        assert_eq!(censor(&s.censor_filter(), "100% token:0:c0ffee c0ffee".into()), "100% token:0:<PROFILE ID> <PROFILE ID>");
+    }
+
     #[test]
     fn offline_uuid_matches_java() {
         // UUID.nameUUIDFromBytes("OfflinePlayer:Notch") = b50ad385-829d-3141-a216-7e7d7539ba7f

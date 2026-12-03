@@ -132,8 +132,8 @@ copies in `<data>/meta/` mirror the URL path.
       "profile": { "id": "…", "name": "…", "skin": {…}, "capes": [ … ], "cape": "…" },
       "entitlement": { "ownsMinecraft": true, "canPlayMinecraft": true } } ] }
 ```
-**(rl)** Our own `accounts.json` keeps this schema but `token`/`refresh_token` are
-replaced by `{"keyring": "<entry id>"}` references (D-008).
+**(rl)** Our own list, `rl-accounts.json`, keeps this schema; `msa.refresh_token` is a
+`{"keyring": "<entry id>"}` reference and the other tokens are not stored (D-016).
 
 ## 7. `metacache`
 

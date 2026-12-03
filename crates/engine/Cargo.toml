@@ -9,6 +9,7 @@ publish = false
 
 [dependencies]
 rl-api.workspace = true
+rl-auth.workspace = true
 rl-config.workspace = true
 rl-instance.workspace = true
 rl-launch.workspace = true

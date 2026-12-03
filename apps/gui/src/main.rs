@@ -385,7 +385,7 @@ fn main() -> anyhow::Result<()> {
             let opts = rl_engine::LaunchOptions {
                 dir: Some(data.clone()),
                 instance: id.clone(),
-                offline_name: "Steve".into(),
+                player: rl_engine::Player::Offline("Steve".into()),
                 net_offline: true,
                 jars: None,
             };

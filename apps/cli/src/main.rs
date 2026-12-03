@@ -1,7 +1,8 @@
 //! `rl` — headless launcher CLI (thin front-end over `rl-engine`).
 //!
 //! ```text
-//! rl [-d|--dir DIR] launch <instance-id> --offline <player> [--net-offline] [--jars DIR]
+//! rl [-d|--dir DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]
+//! rl [-d|--dir DIR] login | accounts | logout <name>
 //! ```
 //!
 //! The launch pipeline itself lives in `rl-engine` (shared with the GUI);
@@ -9,14 +10,11 @@
 
 use std::path::PathBuf;
 
-use rl_engine::LaunchOptions;
-
-const NAME: &str = "RustLauncher"; // working name, D-012
+use rl_engine::{LaunchOptions, Player, account};
 
 #[tokio::main]
 async fn main() {
-    let opts = parse_args();
-    let code = match rl_engine::run_launch(opts).await {
+    let code = match run(parse_args()).await {
         Ok(code) => code,
         Err(e) => {
             eprintln!("[launcher] error: {e:#}");
@@ -26,37 +24,60 @@ async fn main() {
     std::process::exit(code);
 }
 
-struct Args {
-    dir: Option<PathBuf>,
-    instance: String,
-    offline_name: String,
-    net_offline: bool,
-    jars: Option<PathBuf>,
+enum Command {
+    Launch(LaunchOptions),
+    Login(Option<PathBuf>),
+    Accounts(Option<PathBuf>),
+    Logout(Option<PathBuf>, String),
+}
+
+async fn run(command: Command) -> anyhow::Result<i32> {
+    match command {
+        Command::Launch(opts) => return rl_engine::run_launch(opts).await,
+        Command::Login(dir) => {
+            let name = account::login(dir.as_deref(), |c| println!("Open {} and enter the code {}", c.url, c.code)).await?;
+            println!("Logged in as {name}");
+        }
+        Command::Accounts(dir) => {
+            for (name, default) in account::accounts(dir.as_deref())? {
+                println!("{name}{}", if default { " (default)" } else { "" });
+            }
+        }
+        Command::Logout(dir, name) => account::logout(dir.as_deref(), &name)?,
+    }
+    Ok(0)
 }
 
 fn usage() -> ! {
-    eprintln!("usage: rl [-d DIR] launch <instance-id> --offline <player> [--net-offline] [--jars DIR]");
+    eprintln!("usage: rl [-d DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]\n       rl [-d DIR] login | accounts | logout <name>");
     std::process::exit(2)
 }
 
-fn parse_args() -> LaunchOptions {
+fn parse_args() -> Command {
     let mut it = std::env::args().skip(1);
-    let mut a = Args { dir: None, instance: String::new(), offline_name: String::new(), net_offline: false, jars: None };
-    let mut command = None;
+    let (mut dir, mut jars, mut player, mut net_offline) = (None, None, None, false);
+    let mut words = Vec::new();
     while let Some(arg) = it.next() {
+        let mut value = || it.next().unwrap_or_else(|| usage());
         match arg.as_str() {
-            "-d" | "--dir" => a.dir = Some(it.next().unwrap_or_else(|| usage()).into()),
-            "--offline" => a.offline_name = it.next().unwrap_or_else(|| usage()),
-            "--net-offline" => a.net_offline = true,
-            "--jars" => a.jars = Some(it.next().unwrap_or_else(|| usage()).into()),
-            "launch" if command.is_none() => command = Some("launch"),
-            other if command == Some("launch") && a.instance.is_empty() => a.instance = other.to_owned(),
-            _ => usage(),
+            "-d" | "--dir" => dir = Some(PathBuf::from(value())),
+            "--jars" => jars = Some(PathBuf::from(value())),
+            "--offline" if player.is_none() => player = Some(Player::Offline(value())),
+            "--profile" if player.is_none() => player = Some(Player::Account(Some(value()))),
+            "--net-offline" => net_offline = true,
+            a if a.starts_with('-') => usage(),
+            _ => words.push(arg),
         }
     }
-    if command != Some("launch") || a.instance.is_empty() || a.offline_name.is_empty() {
-        usage();
+    let launch_only = jars.is_some() || player.is_some() || net_offline;
+    match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        ["launch", instance] => {
+            let player = player.unwrap_or(Player::Account(None));
+            Command::Launch(LaunchOptions { dir, instance: instance.to_owned(), player, net_offline, jars })
+        }
+        ["login"] if !launch_only => Command::Login(dir),
+        ["accounts"] if !launch_only => Command::Accounts(dir),
+        ["logout", name] if !launch_only => Command::Logout(dir, name.to_owned()),
+        _ => usage(),
     }
-    let _ = NAME; // data-dir resolution happens in the engine
-    LaunchOptions { dir: a.dir, instance: a.instance, offline_name: a.offline_name, net_offline: a.net_offline, jars: a.jars }
 }

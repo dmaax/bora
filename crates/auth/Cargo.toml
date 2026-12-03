@@ -1,0 +1,25 @@
+[package]
+name = "rl-auth"
+description = "Microsoft account login and refresh, account list, secrets in the OS keychain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-config.workspace = true
+rl-qtjson.workspace = true
+base64.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+keyring = "4.2"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+time = { version = "0.3", features = ["parsing"] }
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[lints]
+workspace = true

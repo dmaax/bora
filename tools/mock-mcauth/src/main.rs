@@ -12,6 +12,7 @@
 
 use std::io::Write as _;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -24,6 +25,7 @@ const HOSTS: &[&str] = &[
     "user.auth.xboxlive.com",
     "xsts.auth.xboxlive.com",
     "api.minecraftservices.com",
+    "textures.minecraft.net",
 ];
 
 struct Config {
@@ -33,6 +35,13 @@ struct Config {
     profile_id: String,
     profile_name: String,
     owns_minecraft: bool,
+    has_profile: bool,
+    /// XSTS answers 401 with this `XErr`.
+    xerr: Option<i64>,
+    /// Device-code polls still answered with `authorization_pending`.
+    pending: AtomicUsize,
+    /// PNG served for every texture.
+    texture: Option<Vec<u8>>,
 }
 
 fn parse_args() -> Config {
@@ -43,6 +52,10 @@ fn parse_args() -> Config {
         profile_id: "c0ffee00c0ffee00c0ffee00c0ffee00".into(),
         profile_name: "MockPlayer".into(),
         owns_minecraft: true,
+        has_profile: true,
+        xerr: None,
+        pending: AtomicUsize::new(0),
+        texture: None,
     };
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
@@ -54,6 +67,10 @@ fn parse_args() -> Config {
             "--profile-id" => c.profile_id = val(),
             "--profile-name" => c.profile_name = val(),
             "--no-ownership" => c.owns_minecraft = false,
+            "--no-profile" => c.has_profile = false,
+            "--xerr" => c.xerr = Some(val().parse().expect("--xerr number")),
+            "--pending" => c.pending = AtomicUsize::new(val().parse().expect("--pending number")),
+            "--texture" => c.texture = Some(std::fs::read(val()).expect("read --texture")),
             other => panic!("unknown argument {other}"),
         }
     }
@@ -89,7 +106,32 @@ fn respond(cfg: &Config, host: &str, req: &Request) -> (u16, serde_json::Value) 
             "DisplayClaims": { "xui": [ { "uhs": "mockuhs" } ] }
         })
     };
+    let body = String::from_utf8_lossy(&req.body);
     match (req.method.as_str(), host, path) {
+        ("POST", "login.microsoftonline.com", "/consumers/oauth2/v2.0/devicecode") => (
+            200,
+            serde_json::json!({
+                "device_code": "mock-device-code",
+                "user_code": "MOCKCODE",
+                "verification_uri": "https://www.microsoft.com/link",
+                "expires_in": 900,
+                "interval": 1,
+                "message": "mock"
+            }),
+        ),
+        ("POST", "login.microsoftonline.com", "/consumers/oauth2/v2.0/token")
+            if body.contains("device_code") && cfg.pending.load(Ordering::SeqCst) > 0 =>
+        {
+            cfg.pending.fetch_sub(1, Ordering::SeqCst);
+            (400, serde_json::json!({ "error": "authorization_pending", "error_description": "mock: not yet" }))
+        }
+        ("POST", "login.microsoftonline.com", "/consumers/oauth2/v2.0/token") if body.contains("refresh_token=expired") => {
+            (400, serde_json::json!({ "error": "invalid_grant", "error_description": "mock: expired" }))
+        }
+        ("POST", "xsts.auth.xboxlive.com", "/xsts/authorize") if cfg.xerr.is_some() => {
+            (401, serde_json::json!({ "Identity": "0", "XErr": cfg.xerr, "Message": "", "Redirect": "" }))
+        }
+        ("GET", "api.minecraftservices.com", "/minecraft/profile") if !cfg.has_profile => (404, serde_json::json!({ "error": "NOT_FOUND" })),
         ("POST", "login.microsoftonline.com" | "login.live.com", "/consumers/oauth2/v2.0/token") => (
             200,
             serde_json::json!({
@@ -211,7 +253,7 @@ async fn main() -> std::io::Result<()> {
     })));
 
     let listener = TcpListener::bind(&cfg.listen).await?;
-    eprintln!("mock-mcauth listening on {} (CA written to {})", cfg.listen, cfg.ca_out);
+    eprintln!("mock-mcauth listening on {} (CA written to {})", listener.local_addr()?, cfg.ca_out);
     loop {
         let (sock, _) = listener.accept().await?;
         let acceptor = acceptor.clone();
@@ -232,14 +274,17 @@ async fn main() -> std::io::Result<()> {
                     });
                     let _ = writeln!(f, "{rec}");
                 }
-                let payload = body.to_string();
-                let reason = if status == 200 { "OK" } else { "Not Found" };
+                let (status, payload) = match &cfg.texture {
+                    Some(png) if host == "textures.minecraft.net" => (200, png.clone()),
+                    _ => (status, body.to_string().into_bytes()),
+                };
+                let reason = if status == 200 { "OK" } else { "Error" };
                 let head = format!(
                     "HTTP/1.1 {status} {reason}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n",
                     payload.len()
                 );
                 let w = stream.get_mut();
-                if w.write_all(head.as_bytes()).await.is_err() || w.write_all(payload.as_bytes()).await.is_err() {
+                if w.write_all(head.as_bytes()).await.is_err() || w.write_all(&payload).await.is_err() {
                     break;
                 }
                 let _ = w.flush().await;

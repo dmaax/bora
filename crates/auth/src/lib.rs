@@ -1,0 +1,20 @@
+//! Microsoft accounts: port of Prism 12.0.0 `launcher/minecraft/auth`.
+//!
+//! * [`data`] — `AccountData` and its `accounts.json` v3 form.
+//! * [`flow`] — device-code login and silent refresh (`AuthFlow`, `steps/*`).
+//! * [`store`] — our own account list, secrets in the OS keychain (D-008, D-016).
+
+pub mod data;
+pub mod flow;
+mod parsers;
+pub mod store;
+
+pub use data::{Account, AccountType};
+pub use flow::{AuthError, AuthFlow, DeviceCode, Failure};
+pub use store::{AccountStore, Keychain, SecretStore, StoreError};
+
+/// `Application::getMSAClientID`: the user's override, else our build-time ID.
+/// `None` means Microsoft login is not configured (D-007: Prism's is never used).
+pub fn msa_client_id(setting_override: &str) -> Option<String> {
+    [setting_override, option_env!("RL_MSA_CLIENT_ID").unwrap_or_default()].into_iter().find(|s| !s.is_empty()).map(str::to_owned)
+}

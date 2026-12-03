@@ -21,14 +21,16 @@ use rl_instance::pack::PackProfileFile;
 use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
 use rl_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
 use rl_launch::runtime::{self, GameOutput};
-use rl_launch::session::offline_uuid;
-use rl_launch::{AuthSession, Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
+use rl_launch::{Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
 use rl_meta::resolve::{DirSource, ResolveError, Resolver};
 use rl_meta::{instance_profile, RuntimeContext};
 use rl_net::job::{build_client, Proxy};
 use rl_net::{JobConfig, MetaCache, NetJob};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
+
+pub mod account;
+pub use account::Player;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
 const DISPLAY_NAME: &str = "Rust Launcher";
@@ -40,7 +42,7 @@ pub struct LaunchOptions {
     /// Data-dir override (`-d`, portable detection otherwise).
     pub dir: Option<PathBuf>,
     pub instance: String,
-    pub offline_name: String,
+    pub player: Player,
     pub net_offline: bool,
     pub jars: Option<PathBuf>,
 }
@@ -103,7 +105,14 @@ fn proxy_from(global: &GlobalSettings) -> Proxy {
     }
 }
 
-pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) -> Result<i32> {
+struct Data {
+    path: PathBuf,
+    adjusted_by: rl_paths::AdjustedBy,
+    global: GlobalSettings,
+}
+
+/// Resolve the data directory and load the global settings.
+fn open_data(dir: Option<&Path>) -> Result<Data> {
     let cwd = std::env::current_dir()?;
     let env = |k: &str| std::env::var(k).ok();
     let exe_dir = std::env::current_exe()?.parent().map(Path::to_owned).unwrap_or_default();
@@ -111,21 +120,18 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let data_dir = rl_paths::resolve(&rl_paths::Inputs {
         os: rl_paths::Os::current(),
         app_name: NAME,
-        dir_arg: opts.dir.as_deref(),
+        dir_arg: dir,
         root_path: &exe_dir,
         cwd: &cwd,
         env: &env,
         exists: &|p: &Path| p.exists(),
         home: &home,
     });
-    let data = data_dir.path.canonicalize().unwrap_or(data_dir.path.clone());
-    std::fs::create_dir_all(&data)?;
-    sink.launcher_line(format!("data directory: {} ({:?})", data.display(), data_dir.adjusted_by));
-
-    // Settings
-    let global_file = SettingsFile::load(&data.join("prismlauncher.cfg"), Flavor::native())?;
+    let path = data_dir.path.canonicalize().unwrap_or(data_dir.path.clone());
+    std::fs::create_dir_all(&path)?;
+    let global_file = SettingsFile::load(&path.join("prismlauncher.cfg"), Flavor::native())?;
     let java_unset = global_file.ini().get("JavaPath").map(|v| v.to_qstring().is_empty()).unwrap_or(true);
-    let mut global = GlobalSettings::new(
+    let global = GlobalSettings::new(
         global_file,
         DynamicDefaults {
             console_font: "Monospace".into(),
@@ -136,6 +142,36 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
             jvisualvm_path: String::new(),
         },
     );
+    Ok(Data { path, adjusted_by: data_dir.adjusted_by, global })
+}
+
+fn user_agent(global: &GlobalSettings) -> Result<String> {
+    let ua = global.get("UserAgentOverride")?.to_qstring();
+    Ok(if ua.is_empty() { format!("{NAME}/{VERSION}") } else { ua.replace("$LAUNCHER_VER", VERSION) })
+}
+
+/// `LaunchTask::censorPrivateInfo` for everything the launch reports.
+struct Censored {
+    inner: Arc<dyn EventSink>,
+    filter: BTreeMap<String, &'static str>,
+}
+
+impl EventSink for Censored {
+    fn launcher_line(&self, text: String) {
+        self.inner.launcher_line(rl_launch::session::censor(&self.filter, text));
+    }
+    fn game_line(&self, instance: &str, mut line: rl_api::LogLine) {
+        line.text = rl_launch::session::censor(&self.filter, line.text);
+        self.inner.game_line(instance, line);
+    }
+    fn crashed(&self, instance: &str) {
+        self.inner.crashed(instance);
+    }
+}
+
+pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) -> Result<i32> {
+    let Data { path: data, adjusted_by, mut global } = open_data(opts.dir.as_deref())?;
+    sink.launcher_line(format!("data directory: {} ({adjusted_by:?})", data.display()));
     let instance_dir = global.get("InstanceDir")?.to_qstring();
     let additional = global.get("AdditionalInstanceDirs")?.to_qstring();
     let roots = rl_instance::discovery::roots(&data, &instance_dir, &additional);
@@ -152,6 +188,11 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         let uuid = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
         inst.set("uuid", uuid, &mut global)?;
     }
+    // LaunchController::login
+    let instance_account = inst.get("InstanceAccountId", &global)?.to_qstring();
+    let session = account::session(&opts.player, &instance_account, opts.net_offline, &data, &global).await?;
+    let sink: Arc<dyn EventSink> = Arc::new(Censored { inner: sink, filter: session.censor_filter() });
+    sink.launcher_line(format!("Launched instance in {} mode", if session.launch_mode == LaunchMode::Normal { "online" } else { "offline" }));
     // LaunchController::launchInstance → BaseInstance::reloadSettings: every
     // registered setting is re-set to its resolved value before the launch
     // task is created, materialising inherited globals and defaults into
@@ -161,20 +202,18 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     sink.launcher_line(format!("instance: {name} ({})", inst_root.display()));
 
     // Network
-    let mut ua = global.get("UserAgentOverride")?.to_qstring();
-    ua = if ua.is_empty() { format!("{NAME}/{VERSION}") } else { ua.replace("$LAUNCHER_VER", VERSION) };
     let job_cfg = JobConfig {
         concurrency: global.get("NumberOfConcurrentDownloads")?.to_int().max(1) as usize,
         retry_limit: global.get("NetworkRetryLimit")?.to_int().max(0) as usize,
         transfer_timeout: Duration::from_secs(global.get("RequestTimeout")?.to_int().max(1) as u64),
-        user_agent: ua,
+        user_agent: user_agent(&global)?,
     };
     let cache = Arc::new(Mutex::new(MetaCache::with_prism_bases(&data)));
     cache.lock().await.load();
     let job = Arc::new(NetJob::new(build_client(&proxy_from(&global)).map_err(|e| anyhow!("{e}"))?, job_cfg, Some(cache.clone())));
     let meta_url = Some(global.get("MetaURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_META_URL.to_owned());
     let meta = MetaFiles::new(&meta_url, data.join("meta"), job.clone(), cache.clone());
-    let mode = if opts.net_offline { NetMode::Offline } else { NetMode::Online };
+    let mode = if opts.net_offline || session.launch_mode == LaunchMode::Offline { NetMode::Offline } else { NetMode::Online };
 
     // Game folders (CreateGameFolders)
     let game_root = if inst_root.join(".minecraft").exists() && !inst_root.join("minecraft").exists() { inst_root.join(".minecraft") } else { inst_root.join("minecraft") };
@@ -340,8 +379,6 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // Command line
     let settings = LaunchSettings::from_settings(&inst, &global)?;
     let c = LaunchContext { instance: &instance, settings: &settings, profile, runtime: &ctx, host: &host, branding: &branding };
-    let uuid = offline_uuid(&opts.offline_name);
-    let session = AuthSession::for_account("offline", "0", &uuid, &opts.offline_name, LaunchMode::Normal);
     let target = settings.join_server_on_launch.then(|| {
         if !settings.join_server_on_launch_address.is_empty() {
             MinecraftTarget::parse(&settings.join_server_on_launch_address, false)

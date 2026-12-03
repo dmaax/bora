@@ -168,7 +168,7 @@ pub enum Event   { TaskProgress(TaskProgress), InstanceChanged(InstanceId), LogL
 | INI files | `qsettings` crate reproduces QSettings read *and* write rules (key escaping, quoting, string lists, `@ByteArray`, `[General]`, groups) plus Prism's MultiMC legacy parser and 1.1/1.2 → 1.3 migration. |
 | Meta | Same server and JSON formats as Prism (meta.prismlauncher.org v1) → identical libraries/args/traits → identical launch. |
 | Launch | Same JVM argv, same launch script protocol, same in-JVM entry point class name, so oracle diffs are exact. |
-| Accounts | Read Prism `accounts.json` v3; we never write tokens to it. Our own `accounts.json` mirror (same schema, tokens replaced by keychain references) is written only to our own data dir. |
+| Accounts | Read Prism `accounts.json` v3; we never write it. Our own list is `rl-accounts.json` (same schema, the refresh token replaced by a keychain reference, D-016). |
 | Mod metadata | Same `.index/*.pw.toml` files so Prism and we see the same update metadata. |
 
 ## 7. Security architecture (GOAL §7)
