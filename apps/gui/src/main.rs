@@ -8,6 +8,7 @@
 #![allow(missing_docs)]
 slint::include_modules!();
 
+mod accounts;
 mod list;
 
 use std::cell::RefCell;
@@ -26,7 +27,7 @@ const CAP: usize = 100_000;
 #[derive(Clone)]
 enum PumpMsg {
     Row(ConsoleRow),
-    Done { id: String, ok: bool, code: i32 },
+    Done { id: String, result: Result<i32, String> },
 }
 
 /// Default data-dir resolution for the GUI (`--dir` arg or portable/env).
@@ -111,7 +112,7 @@ fn main() -> anyhow::Result<()> {
         let search = search.clone();
         let _pump = slint::Timer::default();
         _pump.start(slint::TimerMode::Repeated, Duration::from_millis(50), move || {
-            let mut done: Option<(String, bool, i32)> = None;
+            let mut done: Option<(String, Result<i32, String>)> = None;
             while let Ok(msg) = line_rx.try_recv() {
                 match msg {
                     PumpMsg::Row(row) => {
@@ -135,21 +136,24 @@ fn main() -> anyhow::Result<()> {
                             }
                         }
                     }
-                    PumpMsg::Done { id, ok, code } => done = Some((id, ok, code)),
+                    PumpMsg::Done { id, result } => done = Some((id, result)),
                 }
             }
-            if let (Some((id, ok, code)), Some(ui)) = (done, weak.upgrade()) {
+            if let (Some((id, result)), Some(ui)) = (done, weak.upgrade()) {
                 ui.set_busy(false);
                 {
                     let mut list = entries.borrow_mut();
                     if let Some(e) = list.iter_mut().find(|e| e.id == id) {
-                        e.status = if ok { Status::Idle } else { Status::Crashed };
+                        e.status = if result.is_ok() { Status::Idle } else { Status::Crashed };
                     }
                     rebuild_rows(&mut rows.borrow_mut(), &list);
                     ui.set_row_count(rows.borrow().len() as i32);
                     ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
                 }
-                ui.set_status_text(SharedString::from(format!("Instance {id} exited with code {code}")));
+                ui.set_status_text(SharedString::from(match result {
+                    Ok(code) => format!("Instance {id} exited with code {code}"),
+                    Err(e) => format!("Instance {id}: {e}"),
+                }));
             }
         });
         std::mem::forget(_pump); // keep pumping for the whole run
@@ -179,6 +183,7 @@ fn main() -> anyhow::Result<()> {
         }
     };
     rebuild();
+    accounts::setup(&ui, &data);
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {
@@ -382,28 +387,33 @@ fn main() -> anyhow::Result<()> {
             }
             ui_handle.set_instances(Rc::new(rows_of(&rows.borrow())).into());
 
-            let opts = rl_engine::LaunchOptions {
+            let player = accounts::player(&ui_handle);
+            let mut opts = rl_engine::LaunchOptions {
                 dir: Some(data.clone()),
                 instance: id.clone(),
-                player: rl_engine::Player::Offline("Steve".into()),
-                net_offline: true,
+                player,
+                net_offline: ui_handle.get_work_offline(),
                 jars: None,
             };
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();
             std::thread::spawn(move || {
                 let sink: std::sync::Arc<dyn rl_engine::EventSink> = std::sync::Arc::new(ChannelSink { tx: line_tx });
-                let code = tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .unwrap()
-                    .block_on(rl_engine::launch(opts, sink));
-                let (ok, code) = match code {
-                    Ok(c) => (true, c),
-                    Err(_) => (false, 1),
-                };
+                let errors = sink.clone();
+                let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+                    rl_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
+                    // The chosen account is the default now; an instance may override it.
+                    if let rl_engine::Player::Account(name) = &mut opts.player {
+                        *name = None;
+                    }
+                    rl_engine::launch(opts, sink).await
+                });
+                let result = result.map_err(|e| format!("{e:#}"));
+                if let Err(e) = &result {
+                    errors.game_line(&id, rl_api::LogLine { text: format!("[launcher] error: {e}"), level: rl_api::MessageLevel::Error });
+                }
                 // The pump timer (event loop) applies the state on Done.
-                let _ = done_tx.send(PumpMsg::Done { id, ok, code });
+                let _ = done_tx.send(PumpMsg::Done { id, result });
             });
         });
     }

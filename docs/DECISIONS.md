@@ -93,7 +93,7 @@ Prism-run service; respect caching and be a good citizen (ETag, no aggressive po
 ## D-011 · 2026-12-01 · Accepted — TLS via rustls, no OpenSSL
 
 The build host has no OpenSSL headers and rustls simplifies cross-platform builds.
-`reqwest` with `rustls-tls` + platform verifier.
+`reqwest` with `rustls-tls`, trusting the bundled Mozilla roots and the system's store.
 
 ## D-012 · 2026-12-01 · Proposed (Needs owner) — Product name / branding
 

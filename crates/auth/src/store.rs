@@ -120,6 +120,14 @@ impl<S: SecretStore> AccountStore<S> {
         self.default
     }
 
+    pub fn set_default(&mut self, index: Option<usize>) -> Result<(), StoreError> {
+        if self.default == index {
+            return Ok(());
+        }
+        self.default = index;
+        self.save()
+    }
+
     /// By profile name (ignoring case) or profile id.
     pub fn find(&self, name_or_id: &str) -> Option<usize> {
         if name_or_id.is_empty() {

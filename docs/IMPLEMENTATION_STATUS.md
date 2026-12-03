@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M24) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M25) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -545,9 +545,25 @@ are UI pieces on top).
   keychain test (`cargo test -p rl-auth -- --ignored`) passed with gnome-keyring in a
   container. E2E vanilla 1.21.4 (offline player) still reaches the menu.
 - Not verified: a login against the real Microsoft services (needs D-007).
-- Not yet: GUI login/account selector, browser login (AUTH-01), importing Prism's offline
+- Not yet: browser login (AUTH-01), importing Prism's offline
   accounts, demo mode, profile setup, skins; Prism's automatic request retries; a second
   launch refreshes an account that is already in a running game (Prism does not).
+
+## M25 — GUI v6: accounts (2026-12-03)
+
+- **Player selector** (accounts or an offline name, remembered between starts; the chosen
+  account becomes the default one) and **accounts dialog** (device-code login with cancel,
+  log out), over `rl_engine::account`.
+- Launches now download missing files unless "Work offline" is checked (they never did),
+  and launch errors are shown in the console and status bar (they were dropped).
+- Fixed: the status bar sat in the middle of the window; the palette is always dark, as
+  the colours assume.
+- The HTTP client also trusts the system's certificates (D-011).
+- Evidence: driven with xdotool in a container (Xvfb, software renderer, gnome-keyring,
+  `mock-mcauth` with its CA installed): login, restart, lost session, launch of vanilla
+  1.21.4 to the menu as the logged-in player and as an offline one, logout, cancel. This
+  run is manual, not a script. With OpenGL (llvmpipe) in that container the window can
+  stay on its first frame; M23's build does it too.
 
 ## Blockers / owner decisions
 
@@ -563,5 +579,4 @@ are UI pieces on top).
    servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-3. Accounts in the GUI: login dialog and account selector over `rl_engine::account`
-   (the GUI still launches as the offline player "Steve").
+3. Accounts: per-instance account choice, import of Prism's offline accounts, skins.

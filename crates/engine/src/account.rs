@@ -5,9 +5,14 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-use rl_auth::{AccountStore, AccountType, AuthFlow, DeviceCode, Failure, SecretStore};
+pub use rl_auth::DeviceCode;
+use rl_auth::{AccountStore, AccountType, AuthFlow, Failure, SecretStore};
 use rl_config::GlobalSettings;
 use rl_launch::{AuthSession, LaunchMode};
+
+/// Every change rewrites the whole account file, so a login must not overlap with
+/// the refresh of a starting game.
+static CHANGES: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Who plays.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,15 +38,16 @@ fn auth_flow(global: &GlobalSettings) -> Result<AuthFlow> {
 pub async fn login(dir: Option<&Path>, show: impl FnMut(DeviceCode)) -> Result<String> {
     let data = crate::open_data(dir)?;
     let flow = auth_flow(&data.global)?;
-    let mut store = AccountStore::open(&data.path, rl_auth::Keychain)?;
-    store.check_keychain()?;
+    AccountStore::open(&data.path, rl_auth::Keychain)?.check_keychain()?;
     let account = flow.login(show).await?;
     // Without a profile there is nothing to identify the account by later.
     if !account.has_profile() {
         bail!("This account has no Minecraft profile yet. Create one on minecraft.net first.");
     }
     let name = account.profile.name.clone();
-    store.add(account)?;
+    // The list may have changed while the user was logging in.
+    let _guard = CHANGES.lock().await;
+    AccountStore::open(&data.path, rl_auth::Keychain)?.add(account)?;
     Ok(name)
 }
 
@@ -51,7 +57,28 @@ pub fn accounts(dir: Option<&Path>) -> Result<Vec<(String, bool)>> {
     Ok(store.accounts().enumerate().map(|(i, a)| (a.profile.name.clone(), store.default_index() == Some(i))).collect())
 }
 
-pub fn logout(dir: Option<&Path>, name: &str) -> Result<()> {
+/// Keep the choice for the next start: the default account, or (with none) the
+/// offline name.
+pub async fn remember(dir: Option<&Path>, player: &Player) -> Result<()> {
+    let mut data = crate::open_data(dir)?;
+    let _guard = CHANGES.lock().await;
+    let mut store = AccountStore::open(&data.path, rl_auth::Keychain)?;
+    match player {
+        Player::Account(None) => Ok(()),
+        Player::Account(Some(name)) => Ok(store.set_default(store.find(name))?),
+        Player::Offline(name) => {
+            data.global.set("LastOfflinePlayerName", name.as_str())?;
+            Ok(store.set_default(None)?)
+        }
+    }
+}
+
+pub fn offline_name(dir: Option<&Path>) -> Result<String> {
+    Ok(crate::open_data(dir)?.global.get("LastOfflinePlayerName")?.to_qstring())
+}
+
+pub async fn logout(dir: Option<&Path>, name: &str) -> Result<()> {
+    let _guard = CHANGES.lock().await;
     let mut store = AccountStore::open(&crate::open_data(dir)?.path, rl_auth::Keychain)?;
     let index = store.find(name).ok_or_else(|| anyhow!("no account named '{name}'"))?;
     Ok(store.remove(index)?)
@@ -65,6 +92,7 @@ pub(crate) async fn session(player: &Player, instance_account: &str, net_offline
         }
         Player::Account(name) => name,
     };
+    let _guard = CHANGES.lock().await;
     let mut store = AccountStore::open(data, rl_auth::Keychain)?;
     let index = match name {
         Some(n) => store.find(n).ok_or_else(|| anyhow!("no account named '{n}'"))?,

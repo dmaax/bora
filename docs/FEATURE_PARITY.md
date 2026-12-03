@@ -258,7 +258,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | UI-SET-03 | Appearance (theme, icon theme, cat pack + opacity/fit, preview) | `ui/pages/global/AppearancePage.h`, `ui/themes/*` | NI |
 | UI-SET-04 | Minecraft (window size/maximized, game time, console, native workarounds, performance, legacy fixes, commands, env vars) | `ui/pages/global/MinecraftPage.h` | NI |
 | UI-SET-05 | Java (path, auto detect, test, memory, args, managed Javas, auto switch/download) | `ui/pages/global/JavaPage.*` | NI |
-| UI-SET-06 | Accounts | `ui/pages/global/AccountListPage.*` | NI |
+| UI-SET-06 | Accounts | `ui/pages/global/AccountListPage.*` | P |
 | UI-SET-07 | APIs (paste service, meta URL, resource URL, MSA client ID, CF key, Modrinth token, Technic client ID, user agent) | `ui/pages/global/APIPage.*` | NI |
 | UI-SET-08 | External tools (JProfiler, JVisualVM, MCEdit, JSON editor) | `ui/pages/global/ExternalToolsPage.*` | NI |
 | UI-SET-09 | Proxy | `ui/pages/global/ProxyPage.*` | NI |
@@ -271,7 +271,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | UI-MAIN-02 | Instance toolbar actions: launch (+offline/demo/account), kill, edit, change group, folder, export (zip/mrpack/CF), copy, delete, shortcut, rename, change icon | `ui/MainWindow.cpp` | NI |
 | UI-MAIN-03 | Folders menu: instances, central mods, launcher root, icons, logs, java, skins, catpacks, icon/widget themes, template | `ui/MainWindow.cpp` | NI |
 | UI-MAIN-04 | Help menu: report bug, Discord/Matrix/Reddit, wiki, about (credits, license), news (RSS), check for update | `ui/dialogs/AboutDialog.*`, `news/*` | NI |
-| UI-MAIN-05 | Account selector in toolbar, add/manage accounts, default account | `ui/MainWindow.cpp` | NI |
+| UI-MAIN-05 | Account selector in toolbar, add/manage accounts, default account | `ui/MainWindow.cpp` | P |
 | UI-MAIN-06 | Cat (background image) with packs `CatPacks`, seasonal | `ui/themes/CatPack.cpp` | NI |
 | UI-MAIN-07 | Themes: system, Fusion light/dark, custom `themes/` (QSS + colors JSON), icon themes (`iconthemes/`) | `ui/themes/*` | NI |
 | UI-MAIN-08 | Drag & drop of zips/URLs onto main window → import | `ui/MainWindow.cpp` | NI |
@@ -329,12 +329,12 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
 | 12. Console & logs | 8 | 2 | 0 | 1 | 5 |
-| 13. Global settings UI pages | 9 | 0 | 0 | 0 | 9 |
-| 14. Main window & misc UX | 11 | 0 | 0 | 0 | 11 |
+| 13. Global settings UI pages | 9 | 0 | 0 | 1 | 8 |
+| 14. Main window & misc UX | 11 | 0 | 0 | 1 | 10 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 27 | 19 | 109 |
+| **Total** | 186 | 31 | 27 | 21 | 107 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

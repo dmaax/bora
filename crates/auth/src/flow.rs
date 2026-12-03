@@ -136,7 +136,7 @@ impl AuthFlow {
             }
             let expires_in = Duration::from_secs(v.get("expires_in").and_then(Value::as_u64).unwrap_or(0));
             let (device_code, code, url) = (text(&v, "device_code"), text(&v, "user_code"), text(&v, "verification_uri"));
-            if device_code.is_empty() || code.is_empty() || url.is_empty() || expires_in.is_zero() {
+            if device_code.is_empty() || code.is_empty() || !url.starts_with("https://") || expires_in.is_zero() {
                 return fail(Failure::Hard, "Device authorization failed: required fields missing");
             }
             if let Some(s) = v.get("interval").and_then(Value::as_u64).filter(|s| *s != 0) {

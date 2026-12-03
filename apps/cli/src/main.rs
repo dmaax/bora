@@ -43,7 +43,7 @@ async fn run(command: Command) -> anyhow::Result<i32> {
                 println!("{name}{}", if default { " (default)" } else { "" });
             }
         }
-        Command::Logout(dir, name) => account::logout(dir.as_deref(), &name)?,
+        Command::Logout(dir, name) => account::logout(dir.as_deref(), &name).await?,
     }
     Ok(0)
 }

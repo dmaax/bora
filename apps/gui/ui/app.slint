@@ -1,4 +1,4 @@
-import { Button, CheckBox, LineEdit, ListView, TabWidget } from "std-widgets.slint";
+import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 
 export struct InstanceRow {
     label: string,
@@ -38,6 +38,8 @@ export component MainWindow inherits Window {
     preferred-height: 700px;
     min-width: 700px;
     min-height: 420px;
+    // every colour below is chosen for a dark window
+    init => { Palette.color-scheme = ColorScheme.dark; }
 
     in-out property <[InstanceRow]> instances;
     in-out property <[ConsoleRow]> console;
@@ -67,6 +69,23 @@ export component MainWindow inherits Window {
     in property <int> console-cap: 100000;
     in property <bool> console-capped: false;
 
+    // player selector: the accounts, then "Offline player"
+    in property <[string]> accounts;
+    in property <[string]> players;
+    in-out property <int> player-index;
+    in-out property <string> offline-name;
+    in-out property <bool> work-offline: false;
+    property <bool> plays-offline: root.player-index >= root.accounts.length;
+    // accounts dialog
+    in-out property <bool> show-accounts: false;
+    in property <bool> account-busy: false;
+    in property <string> account-error;
+    in property <string> login-url;
+    in property <string> login-code;
+    callback login();
+    callback cancel-login();
+    callback logout(string);
+
     callback launch-selected();
     callback refresh();
     callback select(int);
@@ -79,6 +98,8 @@ export component MainWindow inherits Window {
     callback resource-packs-refresh();
 
     HorizontalLayout {
+        y: 0px;
+        height: root.height - (root.status-text != "" ? 22px : 0px);
         // ---- instance list ----
         VerticalLayout {
             preferred-width: 320px;
@@ -158,9 +179,42 @@ export component MainWindow inherits Window {
             }
             HorizontalLayout {
                 padding: 4px;
+                padding-bottom: 0px;
+                spacing: 4px;
+                ComboBox {
+                    model: root.players;
+                    current-index <=> root.player-index;
+                    enabled: !root.busy;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Accounts…";
+                    clicked => { root.show-accounts = true; }
+                }
+            }
+            if root.plays-offline: HorizontalLayout {
+                padding: 4px;
+                padding-bottom: 0px;
+                LineEdit {
+                    text <=> root.offline-name;
+                    placeholder-text: "Player name";
+                    enabled: !root.busy;
+                }
+            }
+            HorizontalLayout {
+                padding: 4px;
+                padding-bottom: 0px;
+                CheckBox {
+                    text: "Work offline (no downloads)";
+                    checked <=> root.work-offline;
+                    enabled: !root.busy;
+                }
+            }
+            HorizontalLayout {
+                padding: 4px;
                 Button {
                     text: root.busy ? "Launching…" : "Launch";
-                    enabled: !root.busy;
+                    enabled: !root.busy && (!root.plays-offline || root.offline-name != "");
                     clicked => { root.launch-selected(); }
                     horizontal-stretch: 1;
                 }
@@ -407,8 +461,102 @@ export component MainWindow inherits Window {
         }
     }
 
+    // ---- accounts dialog ----
+    if root.show-accounts: Rectangle {
+        background: #000000aa;
+        TouchArea { }
+        Rectangle {
+            width: 440px;
+            height: 340px;
+            background: #1d2026;
+            border-width: 1px;
+            border-color: #3a4150;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text {
+                    text: "Accounts";
+                    color: #d8dce4;
+                    font-weight: 800;
+                    font-size: 15px;
+                }
+                if root.login-code == "": ListView {
+                    vertical-stretch: 1;
+                    for name in root.accounts: HorizontalLayout {
+                        height: 36px;
+                        Text {
+                            text: name;
+                            color: #d8dce4;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Button {
+                            text: "Log out";
+                            enabled: !root.account-busy;
+                            clicked => { root.logout(name); }
+                        }
+                    }
+                }
+                if root.login-code != "": VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    spacing: 10px;
+                    Text {
+                        text: "Open " + root.login-url + " and enter this code:";
+                        color: #9aa3b2;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                    code := TextInput {
+                        text: root.login-code;
+                        read-only: true;
+                        color: #ffffff;
+                        font-size: 28px;
+                        font-weight: 800;
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        Button {
+                            text: "Copy code";
+                            clicked => { code.select-all(); code.copy(); }
+                        }
+                        Button {
+                            text: "Open page";
+                            clicked => { Platform.open-url(root.login-url); }
+                        }
+                    }
+                }
+                if root.account-error != "": Text {
+                    text: root.account-error;
+                    color: #cc6666;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button {
+                        text: root.login-code != "" ? "Waiting for sign-in…" : root.account-busy ? "Please wait…" : "Add Microsoft account";
+                        enabled: !root.account-busy;
+                        clicked => { root.login(); }
+                        horizontal-stretch: 1;
+                    }
+                    Button {
+                        text: root.login-code != "" ? "Cancel" : "Close";
+                        clicked => {
+                            root.cancel-login();
+                            root.show-accounts = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // status bar
     if root.status-text != "": Rectangle {
+        y: root.height - self.height;
         height: 22px;
         background: #1d2026;
         Text {

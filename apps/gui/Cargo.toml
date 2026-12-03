@@ -20,7 +20,7 @@ rl-paths.workspace = true
 rl-resources.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
-tokio = { version = "1", features = ["rt"] }
+tokio = { version = "1", features = ["rt", "macros", "sync"] }
 slint = "1"
 
 [build-dependencies]
