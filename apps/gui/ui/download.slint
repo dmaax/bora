@@ -88,7 +88,7 @@ export component DownloadDialog inherits Rectangle {
                 }
             }
             Text {
-                text: root.busy ? "Please wait…" : root.message;
+                text: root.busy && root.message == "" ? "Please wait…" : root.message;
                 color: #f0c674;
                 wrap: word-wrap;
             }
@@ -188,7 +188,7 @@ export component UpdateDialog inherits Rectangle {
                 vertical-stretch: 1;
             }
             Text {
-                text: root.busy ? "Please wait…" : root.message;
+                text: root.busy && root.message == "" ? "Please wait…" : root.message;
                 color: #f0c674;
                 wrap: word-wrap;
                 overflow: elide;

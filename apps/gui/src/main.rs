@@ -291,6 +291,7 @@ fn main() -> anyhow::Result<()> {
                 name,
                 icon_key: "default".into(),
                 group,
+                managed: None,
             };
             match rl_instance::create::create_vanilla(&data, &id, &create) {
                 Ok(path) => {
@@ -544,7 +545,10 @@ impl rl_engine::EventSink for ChannelSink {
         let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: SharedString::from(format!("[launcher] {text}")), level: 0 }));
     }
     fn game_line(&self, _instance: &str, line: rl_api::LogLine) {
-        let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: SharedString::from(line.text), level: api_level_index(line.level) }));
+        // Every row is one line high.
+        for text in line.text.split('\n') {
+            let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: text.into(), level: api_level_index(line.level) }));
+        }
     }
     fn crashed(&self, _instance: &str) {}
 }

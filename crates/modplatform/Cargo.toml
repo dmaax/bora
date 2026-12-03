@@ -8,13 +8,16 @@ rust-version.workspace = true
 
 [dependencies]
 rl-config.workspace = true
+rl-instance.workspace = true
 rl-meta.workspace = true
 rl-net.workspace = true
 rl-resources.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio-util.workspace = true
+tokio = { version = "1", features = ["macros", "sync"] }
 toml = "0.9"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 reqwest = { version = "0.12", default-features = false }

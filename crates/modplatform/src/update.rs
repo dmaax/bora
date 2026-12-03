@@ -23,13 +23,18 @@ pub struct Check {
     pub skipped: Vec<(String, &'static str)>,
 }
 
+/// The resources that can have metadata.
+pub(crate) fn files(folder: &ResourceFolder) -> Vec<&Resource> {
+    folder.resources().iter().filter(|r| !matches!(r.kind, ResourceKind::Folder | ResourceKind::Unknown)).collect()
+}
+
 impl Target {
     fn sha512(&self, r: &Resource) -> Result<String, Error> {
         Ok(digest_hex(Algorithm::Sha512, &std::fs::read(self.folder.join(&r.file_name))?))
     }
 
     /// Looks files without metadata up by hash and writes their metadata.
-    async fn identify(&self, api: &Modrinth, resources: &[&Resource]) -> Result<(), Error> {
+    pub(crate) async fn identify(&self, api: &Modrinth, resources: &[&Resource], locked: bool) -> Result<(), Error> {
         let index = packwiz::read_all(&self.index());
         let (known, unknown): (Vec<&Resource>, Vec<&Resource>) = resources.iter().partition(|r| index.iter().any(|m| m.file_name == r.effective_name()));
         // A second copy of an installed project must not take over its metadata.
@@ -52,7 +57,7 @@ impl Target {
             let Some(project) = projects.iter().find(|p| p.id == version.project_id && !taken.contains(&p.id)) else { continue };
             taken.push(project.id.clone());
             version.file_name = resource.effective_name().to_owned();
-            packwiz::write(&self.index(), project, &version)?;
+            packwiz::write(&self.index(), project, &version, locked)?;
         }
         Ok(())
     }
@@ -60,15 +65,15 @@ impl Target {
     /// `release_types`: `release`, `beta`, `alpha`; empty = all.
     pub async fn check(&self, api: &Modrinth, release_types: &[String]) -> Result<Check, Error> {
         let folder = ResourceFolder::new(&self.folder);
-        let resources: Vec<&Resource> = folder.resources().iter().filter(|r| !matches!(r.kind, ResourceKind::Folder | ResourceKind::Unknown)).collect();
-        self.identify(api, &resources).await?;
+        let resources = files(&folder);
+        self.identify(api, &resources, false).await?;
 
         let index = packwiz::read_all(&self.index());
         let mut out = Check::default();
         let mut pending: Vec<(String, &Metadata, bool)> = Vec::new();
         for r in resources {
             match index.iter().find(|m| m.file_name == r.effective_name()) {
-                Some(m) if m.locked => {}
+                Some(m) if m.locked => out.skipped.push((r.file_name.clone(), "locked to the installed version")),
                 Some(m) if m.provider == "modrinth" => {
                     let hash = if m.hash_format == "sha512" { m.hash.clone() } else { self.sha512(r)? };
                     pending.push((hash, m, r.enabled));
@@ -80,7 +85,7 @@ impl Target {
 
         let rounds: Vec<Option<&str>> = match self.kind {
             Kind::Mod => self.loaders.iter().copied().chain(LOADERS.into_iter().filter(|l| !self.loaders.contains(l))).map(Some).collect(),
-            Kind::ResourcePack => vec![None],
+            Kind::ResourcePack | Kind::Modpack => vec![None],
         };
         for loader in rounds {
             // Only mods made for none of the instance's loaders (run through a

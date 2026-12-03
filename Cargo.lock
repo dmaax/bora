@@ -4756,6 +4756,7 @@ version = "0.1.0"
 dependencies = [
  "reqwest",
  "rl-config",
+ "rl-instance",
  "rl-meta",
  "rl-net",
  "rl-resources",
@@ -4765,6 +4766,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "toml",
+ "zip",
 ]
 
 [[package]]

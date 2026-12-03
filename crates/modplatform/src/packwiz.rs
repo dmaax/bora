@@ -65,7 +65,7 @@ pub fn read_all(index: &Path) -> Vec<Metadata> {
 }
 
 /// `V1::createModFormat` + `V1::updateModIndex`
-pub fn write(index: &Path, project: &Project, version: &Version) -> Result<(), Error> {
+pub fn write(index: &Path, project: &Project, version: &Version, locked: bool) -> Result<(), Error> {
     let s = |v: &str| Value::String(v.to_owned());
     let table = |entries: Vec<(&str, Value)>| Value::Table(entries.into_iter().map(|(k, v)| (k.to_owned(), v)).collect());
     let mut minecraft = version.minecraft.clone();
@@ -86,7 +86,7 @@ pub fn write(index: &Path, project: &Project, version: &Version) -> Result<(), E
         ("x-prismlauncher-release-type", s(version.release_type)),
         ("x-prismlauncher-version-number", s(&version.number)),
         ("x-prismlauncher-dependencies", Value::Array(dependencies.collect())),
-        ("x-prismlauncher-lock-update", Value::Boolean(false)),
+        ("x-prismlauncher-lock-update", Value::Boolean(locked)),
         ("download", table(vec![("mode", s("url")), ("url", s(&version.url)), ("hash-format", s(version.hash_format)), ("hash", s(&version.hash))])),
         ("update", table(vec![("modrinth", table(vec![("mod-id", s(&project.id)), ("version", s(&version.id))]))])),
     ]);

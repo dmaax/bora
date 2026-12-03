@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rl_modplatform::{Item, Kind, Modrinth, Target, packwiz};
+use rl_instance::create::Staging;
+use rl_modplatform::{Item, Kind, Modrinth, Project, Target, Version, packwiz};
 use rl_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
@@ -183,7 +184,68 @@ async fn updates_are_found_for_files_without_metadata() {
 
     edit("lock-update = false", "lock-update = true");
     let check = t.check(&api, &[]).await.unwrap();
-    assert_eq!((check.updates.len(), check.skipped.len()), (0, 1));
+    assert_eq!(check.updates.len(), 0);
+    assert!(check.skipped.contains(&("renamed.jar".to_owned(), "locked to the installed version")));
+}
+
+fn mrpack(path: &Path, index: serde_json::Value, files: &[&str]) {
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    let options = zip::write::SimpleFileOptions::default();
+    zip.start_file("modrinth.index.json", options).unwrap();
+    std::io::Write::write_all(&mut zip, index.to_string().as_bytes()).unwrap();
+    for name in files {
+        zip.start_file(*name, options).unwrap();
+        std::io::Write::write_all(&mut zip, name.as_bytes()).unwrap();
+    }
+    zip.finish().unwrap();
+}
+
+#[tokio::test]
+async fn modpacks_become_instances() {
+    let (api, _) = server().await;
+    let data = tempfile::tempdir().unwrap();
+    let file = |path: &str, client: &str, sha512: &str| {
+        serde_json::json!({ "path": path, "hashes": { "sha512": sha512 }, "env": { "client": client, "server": "required" },
+            "downloads": [format!("{}/gone", api.base), format!("{}/jar", api.base)] })
+    };
+    let hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+    let index = |files: Vec<serde_json::Value>| {
+        serde_json::json!({ "formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "My Pack", "files": files,
+            "dependencies": { "minecraft": "1.21.4", "fabric-loader": "0.16.10" } })
+    };
+    let project = Project { id: "PACK".into(), name: "My: Pack".into(), ..Project::default() };
+    let version = Version { id: "VER".into(), name: "v1".into(), ..Version::default() };
+    let install = async |index: serde_json::Value, files: &[&str]| {
+        let archive = data.path().join("pack.mrpack");
+        mrpack(&archive, index, files);
+        rl_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version, true, &|_, _| {}).await
+    };
+    let files = vec![file("mods/modmenu.jar", "required", &hash), file("resourcepacks/extra.zip", "optional", &hash), file("mods/server.jar", "unsupported", &hash)];
+    let extra = ["overrides/config/a.txt", "client-overrides/options.txt", "server-overrides/b.txt", "instance.cfg"];
+    let created = install(index(files.clone()), &extra).await.unwrap();
+    assert_eq!((created.id.as_str(), created.name.as_str(), created.optional), ("My- Pack", "My: Pack v1", 1));
+
+    let root = data.path().join("instances/My- Pack");
+    let exists = |p: &str| root.join(p).exists();
+    assert!(exists("minecraft/mods/modmenu.jar") && exists("minecraft/resourcepacks/extra.zip.disabled"));
+    assert!(exists("minecraft/config/a.txt") && exists("minecraft/options.txt") && exists("mrpack/modrinth.index.json"));
+    assert!(!exists("minecraft/mods/server.jar") && !exists("server-overrides") && !exists("pack.mrpack"));
+    assert_eq!(std::fs::read_to_string(root.join("mrpack/overrides.txt")).unwrap(), "config/a.txt\n");
+    assert!(packwiz::read(&root.join("minecraft/mods/.index/modmenu.pw.toml")).unwrap().locked);
+    let cfg = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
+    for line in ["ManagedPack=true", "ManagedPackID=PACK", "ManagedPackName=My Pack", "ManagedPackType=modrinth", "ManagedPackVersionID=VER", "ManagedPackVersionName=v1"] {
+        assert!(cfg.lines().any(|l| l == line), "{line} in {cfg}");
+    }
+    let pack = std::fs::read_to_string(root.join("mmc-pack.json")).unwrap();
+    assert!(pack.contains("net.fabricmc.fabric-loader") && pack.contains("0.16.10"));
+    assert_eq!(install(index(files), &[]).await.unwrap().id, "My- Pack(1)");
+
+    // Failures leave nothing behind.
+    assert!(install(index(vec![file("../evil.jar", "required", &hash)]), &[]).await.is_err());
+    assert!(install(index(vec![]), &["overrides/../../evil.txt"]).await.is_err());
+    assert!(install(index(vec![file("mods/a.jar", "required", "00")]), &[]).await.is_err());
+    assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
+    assert_eq!(std::fs::read_dir(data.path().join("instances")).unwrap().count(), 2);
 }
 
 /// `tests/Packwiz_test.cpp`
@@ -204,7 +266,7 @@ async fn written_metadata_has_prisms_layout() {
     let (api, _) = server().await;
     let dir = tempfile::tempdir().unwrap();
     let p = plan(&api, &target(dir.path())).await;
-    packwiz::write(dir.path(), &p.items[0].project, &p.items[0].version).unwrap();
+    packwiz::write(dir.path(), &p.items[0].project, &p.items[0].version, false).unwrap();
     let text = std::fs::read_to_string(dir.path().join("modmenu.pw.toml")).unwrap();
     let t: toml::Table = text.parse().unwrap();
     assert_eq!(t["side"].as_str(), Some("client"));

@@ -17,6 +17,7 @@ pub const PAGE_SIZE: usize = 25;
 pub enum Kind {
     Mod,
     ResourcePack,
+    Modpack,
 }
 
 impl Kind {
@@ -24,6 +25,7 @@ impl Kind {
         match self {
             Kind::Mod => "mod",
             Kind::ResourcePack => "resourcepack",
+            Kind::Modpack => "modpack",
         }
     }
 }
@@ -191,13 +193,16 @@ impl Modrinth {
         }
     }
 
-    /// One page of results, best match first. Mods are filtered by loader.
+    /// One page of results, best match first. Mods are filtered by loader; an
+    /// empty `minecraft` means any version.
     pub async fn search(&self, kind: Kind, query: &str, minecraft: &str, loaders: &[&str], offset: usize) -> Result<Vec<Project>, Error> {
         let mut facets = Vec::new();
         if kind == Kind::Mod && !loaders.is_empty() {
             facets.push(loaders.iter().map(|l| format!("categories:{l}")).collect());
         }
-        facets.push(vec![format!("versions:{}", to_modrinth(minecraft))]);
+        if !minecraft.is_empty() {
+            facets.push(vec![format!("versions:{}", to_modrinth(minecraft))]);
+        }
         facets.push(vec![format!("project_type:{}", kind.project_type())]);
         let path = format!("/search?offset={offset}&limit={PAGE_SIZE}&query={}&index=relevance&facets={}", encode(query), encode(&json!(facets).to_string()));
         let v = self.get(&path).await?;
@@ -210,11 +215,14 @@ impl Modrinth {
 
     /// Installable versions for the instance, newest first.
     pub async fn versions(&self, kind: Kind, project: &str, minecraft: &str, loaders: &[&str]) -> Result<Vec<Version>, Error> {
-        let mut path = format!("/project/{}/version?game_versions={}", encode(project), encode(&json!([to_modrinth(minecraft)]).to_string()));
+        let mut path = format!("/project/{}/version?include_changelog=false", encode(project));
+        if !minecraft.is_empty() {
+            path += &format!("&game_versions={}", encode(&json!([to_modrinth(minecraft)]).to_string()));
+        }
         if kind == Kind::Mod {
             path += &format!("&loaders={}", encode(&json!(loaders).to_string()));
         }
-        let v = self.get(&(path + "&include_changelog=false")).await?;
+        let v = self.get(&path).await?;
         let mut out: Vec<Version> = v.as_array().ok_or(Error::Response)?.iter().filter_map(|v| version(v, "")).collect();
         out.sort_by(|a, b| b.date.cmp(&a.date));
         Ok(out)
@@ -225,8 +233,13 @@ impl Modrinth {
     }
 
     pub async fn projects(&self, ids: &[&str]) -> Result<Vec<Project>, Error> {
-        let v = self.get(&format!("/projects?ids={}", encode(&json!(ids).to_string()))).await?;
-        Ok(v.as_array().ok_or(Error::Response)?.iter().filter_map(project).collect())
+        let mut out = Vec::new();
+        // The ids go into the URL, which must not get too long.
+        for ids in ids.chunks(200) {
+            let v = self.get(&format!("/projects?ids={}", encode(&json!(ids).to_string()))).await?;
+            out.extend(v.as_array().ok_or(Error::Response)?.iter().filter_map(project));
+        }
+        Ok(out)
     }
 
     /// `currentVersions`: the versions these sha512 hashes belong to.

@@ -98,6 +98,7 @@ export component MainWindow inherits Window {
     in property <bool> download-busy;
     in property <bool> download-can-load-more;
     in property <string> download-message;
+    callback open-modpacks();
     callback open-download(/* mods, else resource packs */ bool);
     callback download-search(string);
     callback download-load-more();
@@ -497,6 +498,10 @@ export component MainWindow inherits Window {
                         horizontal-stretch: 1;
                     }
                     Button {
+                        text: "Modpacks…";
+                        clicked => { root.show-create = false; root.open-modpacks(); }
+                    }
+                    Button {
                         text: "Cancel";
                         clicked => { root.cancel-create(); }
                     }
@@ -628,12 +633,14 @@ export component MainWindow inherits Window {
         y: root.height - self.height;
         height: 22px;
         background: #1d2026;
+        clip: true;  // only the first line of a long error
         Text {
             text: root.status-text;
             color: #9aa3b2;
             font-size: 11px;
-            vertical-alignment: center;
             x: 6px;
+            y: 4px;
+            width: parent.width - 12px;
             overflow: elide;
         }
     }

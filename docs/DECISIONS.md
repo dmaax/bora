@@ -169,3 +169,11 @@ other loaders, and may then offer e.g. a Forge build in a Fabric instance. We do
 for mods that support none of the instance's loaders (run through a compatibility layer).
 Updating also installs dependencies the new version requires; Prism leaves that to its
 separate "Verify Dependencies" action. Test: `crates/modplatform/tests/modrinth.rs`.
+
+## D-020 · 2026-12-03 · Accepted — Only the pack's own files are taken from an `.mrpack`
+
+Prism extracts the whole archive into the new instance, so a pack could bring its own
+`instance.cfg` (with commands to run) and leaves `server-overrides` behind. We take the
+index, `overrides` and `client-overrides`, and refuse links and paths that leave the game
+directory. Optional files are installed disabled, which is what Prism's dialog does unless
+they are ticked. Tests: `crates/modplatform/tests/modrinth.rs`, `src/mrpack.rs`.

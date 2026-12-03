@@ -1,14 +1,16 @@
-//! Finding and installing mods and resource packs for an instance.
+//! Finding and installing mods and resource packs for an instance, and modpacks.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use rl_modplatform::modrinth;
+pub use rl_modplatform::mrpack::Created;
 pub use rl_modplatform::{Check, Item, Kind, Project, Update, Version};
 use rl_modplatform::{Modrinth, Plan, Target};
 
 pub struct Catalog {
+    data: PathBuf,
     api: Modrinth,
     target: Target,
     metadata: bool,
@@ -18,8 +20,29 @@ pub struct Catalog {
 }
 
 impl Catalog {
+    /// `instance` is ignored for modpacks.
     pub fn open(dir: Option<&Path>, instance: &str, kind: Kind) -> Result<Catalog> {
         let data = crate::open_data(dir)?;
+        let target = if kind == Kind::Modpack {
+            Target { kind, folder: data.path.join("instances"), minecraft: String::new(), loaders: Vec::new() }
+        } else {
+            Self::target(&data, instance, kind)?
+        };
+        let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, None));
+        let flag = |id: &str| data.global.get(id).map(|v| v.to_bool());
+        let release_types: Vec<String> = serde_json::from_str(&data.global.get("ModUpdateReleaseTypes")?.to_qstring()).unwrap_or_default();
+        Ok(Catalog {
+            release_types: release_types.iter().map(|t| t.to_lowercase()).filter(|t| ["release", "beta", "alpha"].contains(&t.as_str())).collect(),
+            api: Modrinth { job, base: modrinth::API.into(), token: data.global.get("ModrinthToken")?.to_qstring() },
+            target,
+            data: data.path,
+            metadata: !flag("ModMetadataDisabled")?,
+            dependencies: kind == Kind::Mod && !flag("ModDependenciesDisabled")?,
+        })
+    }
+
+    fn target(data: &crate::Data, instance: &str, kind: Kind) -> Result<Target> {
         let root = crate::find_instance(&data.path, &data.global, instance)?;
         let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
         let enabled = || pack.components.iter().filter(|c| !c.disabled);
@@ -30,19 +53,9 @@ impl Catalog {
         }
         let folder = crate::game_root(&root).join(match kind {
             Kind::Mod => "mods",
-            Kind::ResourcePack => "resourcepacks",
+            _ => "resourcepacks",
         });
-        let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-        let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, None));
-        let flag = |id: &str| data.global.get(id).map(|v| v.to_bool());
-        let release_types: Vec<String> = serde_json::from_str(&data.global.get("ModUpdateReleaseTypes")?.to_qstring()).unwrap_or_default();
-        Ok(Catalog {
-            release_types: release_types.iter().map(|t| t.to_lowercase()).filter(|t| ["release", "beta", "alpha"].contains(&t.as_str())).collect(),
-            api: Modrinth { job, base: modrinth::API.into(), token: data.global.get("ModrinthToken")?.to_qstring() },
-            target: Target { kind, folder, minecraft, loaders },
-            metadata: !flag("ModMetadataDisabled")?,
-            dependencies: kind == Kind::Mod && !flag("ModDependenciesDisabled")?,
-        })
+        Ok(Target { kind, folder, minecraft, loaders })
     }
 
     pub async fn search(&self, query: &str, offset: usize) -> Result<Vec<Project>> {
@@ -52,6 +65,11 @@ impl Catalog {
     /// Versions that fit the instance, newest first.
     pub async fn versions(&self, project: &str) -> Result<Vec<Version>> {
         Ok(self.api.versions(self.target.kind, project, &self.target.minecraft, &self.target.loaders).await?)
+    }
+
+    /// Creates an instance from a modpack. `progress` gets finished and total files.
+    pub async fn install_pack(&self, project: &Project, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<Created> {
+        Ok(rl_modplatform::mrpack::install(&self.api, &self.data, project, version, self.metadata, progress).await?)
     }
 
     pub async fn updates(&self) -> Result<Check> {

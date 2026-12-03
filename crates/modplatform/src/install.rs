@@ -160,6 +160,6 @@ impl Target {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
             _ => {}
         }
-        packwiz::write(&self.index(), &item.project, &item.version)
+        packwiz::write(&self.index(), &item.project, &item.version, false)
     }
 }

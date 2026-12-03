@@ -28,6 +28,19 @@ pub struct VanillaCreate {
     pub icon_key: String,
     /// Group to record in `instgroups.json` on commit.
     pub group: Option<String>,
+    /// The modpack it comes from.
+    pub managed: Option<ManagedPack>,
+}
+
+/// `BaseInstance::setManagedPack`
+#[derive(Debug, Clone)]
+pub struct ManagedPack {
+    /// `modrinth`
+    pub kind: String,
+    pub id: String,
+    pub name: String,
+    pub version_id: String,
+    pub version_name: String,
 }
 
 /// Staging + commit of a vanilla instance (`InstanceList::addInstance`
@@ -38,55 +51,77 @@ pub struct VanillaCreate {
 ///
 /// Returns the committed instance dir.
 pub fn create_vanilla(data_root: &Path, id: &str, create: &VanillaCreate) -> Result<PathBuf, CreateError> {
-    if id.is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == ".." {
-        return Err(CreateError::BadId(id.to_owned()));
-    }
-    let instances = data_root.join("instances");
-    let target = instances.join(id);
-    if target.exists() {
-        return Err(CreateError::Exists(target));
-    }
-    std::fs::create_dir_all(&instances)?;
+    Staging::new(data_root)?.commit(id, create)
+}
 
-    // staging folder under the data root (Prism: getStagedInstancePath)
-    let staging_base = data_root.join(".staging");
-    std::fs::create_dir_all(&staging_base)?;
-    let staging = staging_base.join(format!("{id}-{}", std::process::id()));
+/// An instance being built; deleted on drop unless committed.
+#[derive(Debug)]
+pub struct Staging {
+    data_root: PathBuf,
+    path: PathBuf,
+}
 
-    let result = build_staged(&staging, create);
-    match result {
-        Ok(()) => {
-            // commitStagedInstance: move staging -> instances/<id>
-            if let Err(e) = std::fs::rename(&staging, &target) {
-                // commit retry only handles antivirus locks on Windows;
-                // a plain rename failure is fatal here.
-                let _ = std::fs::remove_dir_all(&staging);
-                return Err(CreateError::Io(e));
+impl Staging {
+    pub fn new(data_root: &Path) -> Result<Staging, CreateError> {
+        let key = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+        let path = data_root.join(".staging").join(key);
+        std::fs::create_dir_all(&path)?;
+        Ok(Staging { data_root: data_root.to_owned(), path })
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// `FS::DirNameFromString`: an unused folder name for this instance name.
+    pub fn free_id(&self, name: &str) -> String {
+        let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"|?*!\\/".contains(c) { '-' } else { c }).collect();
+        let base = match clean.trim().trim_start_matches('.') {
+            "" => "instance",
+            base => base,
+        };
+        let mut id = base.to_owned();
+        for n in 1.. {
+            if !self.data_root.join("instances").join(&id).exists() {
+                break;
             }
-            // record the group (InstanceList::commitStagedInstance → setGroup)
-            if let Some(group) = &create.group {
-                let instance_dir = instances.clone();
-                let (mut groups, _src) =
-                    crate::groups::GroupList::load(data_root, &instance_dir).map_err(CreateError::Io)?;
-                groups.groups.entry(group.clone()).or_default().instances.insert(id.to_owned());
-                let path = crate::groups::GroupList::path(data_root);
-                rl_config::fsx::atomic_write(&path, &groups.to_bytes()).map_err(CreateError::Io)?;
-            }
-            Ok(target)
+            id = format!("{base}({n})");
         }
-        Err(e) => {
-            // childFailed: delete the staging folder again
-            let _ = std::fs::remove_dir_all(&staging);
-            Err(e)
+        id
+    }
+
+    /// Writes the instance's files and moves it to `instances/<id>`.
+    pub fn commit(self, id: &str, create: &VanillaCreate) -> Result<PathBuf, CreateError> {
+        if id.is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == ".." {
+            return Err(CreateError::BadId(id.to_owned()));
         }
+        let instances = self.data_root.join("instances");
+        let target = instances.join(id);
+        if target.exists() {
+            return Err(CreateError::Exists(target));
+        }
+        std::fs::create_dir_all(&instances)?;
+        build_staged(&self.path, create)?;
+        // commitStagedInstance; its retries only handle antivirus locks on Windows.
+        std::fs::rename(&self.path, &target)?;
+        if let Some(group) = &create.group {
+            let (mut groups, _src) = crate::groups::GroupList::load(&self.data_root, &instances)?;
+            groups.groups.entry(group.clone()).or_default().instances.insert(id.to_owned());
+            rl_config::fsx::atomic_write(&crate::groups::GroupList::path(&self.data_root), &groups.to_bytes())?;
+        }
+        Ok(target)
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.path);
     }
 }
 
 /// The staged build itself: `instance.cfg` + `mmc-pack.json`.
 fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateError> {
     use rl_config::{Flavor, InstanceSettings, SettingsFile};
-
-    std::fs::create_dir(staging).map_err(CreateError::Io)?;
 
     // instance.cfg — written through the settings machinery (ConfigVersion,
     // InstanceType, name, iconKey), matching BaseInstance's registrations.
@@ -96,6 +131,13 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
 
     inst.set("name", create.name.as_str(), &mut global)?;
     inst.set("iconKey", create.icon_key.as_str(), &mut global)?;
+    if let Some(m) = &create.managed {
+        inst.set("ManagedPack", true, &mut global)?;
+        let values = [("Type", &m.kind), ("ID", &m.id), ("Name", &m.name), ("VersionID", &m.version_id), ("VersionName", &m.version_name)];
+        for (key, value) in values {
+            inst.set(&format!("ManagedPack{key}"), value.as_str(), &mut global)?;
+        }
+    }
     drop(global);
 
     // mmc-pack.json — buildingFromScratch + setComponentVersion("net.minecraft",
@@ -169,6 +211,7 @@ mod tests {
             name: "Test 1.21.4".into(),
             icon_key: "default".into(),
             group: Some("Vanilla".into()),
+            managed: None,
         };
         let path = create_vanilla(dir.path(), "test", &create).unwrap();
         assert!(path.join("instance.cfg").exists());
@@ -195,6 +238,7 @@ mod tests {
             name: "Fabric".into(),
             icon_key: "default".into(),
             group: None,
+            managed: None,
         };
         let path = create_vanilla(dir.path(), "fabric", &create).unwrap();
         let pack = crate::pack::PackProfileFile::parse(&std::fs::read(path.join("mmc-pack.json")).unwrap()).unwrap();

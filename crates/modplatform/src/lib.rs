@@ -4,10 +4,12 @@
 //! * [`packwiz`] — `.index/<slug>.pw.toml`, shared with Prism (`Packwiz.cpp`).
 //! * [`install`] — dependency resolution and installation
 //!   (`GetModDependenciesTask.cpp`, `ResourceDownloadTask.cpp`).
+//! * [`mrpack`] — modpacks (`ModrinthInstanceCreationTask.cpp`).
 //! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 
 pub mod install;
 pub mod modrinth;
+pub mod mrpack;
 pub mod packwiz;
 pub mod update;
 
@@ -25,6 +27,10 @@ pub enum Error {
     FileName(String),
     #[error("{0}")]
     Io(#[from] std::io::Error),
+    #[error("invalid modpack: {0}")]
+    Pack(String),
+    #[error("{0}")]
+    Create(#[from] rl_instance::create::CreateError),
 }
 
 /// `ModPlatform::loaderList` order (the ones Modrinth versions are parsed for).
@@ -52,10 +58,15 @@ pub fn supported_loaders<'a>(uids: impl IntoIterator<Item = &'a str>, minecraft:
     out
 }
 
+/// `RemoveInvalidPathChars`
+fn clean(name: &str) -> String {
+    name.chars().map(|c| if c.is_control() || "<>:\"|?*!".contains(c) { '-' } else { c }).collect()
+}
+
 /// A name from the network used as a file name. Prism's `RemoveInvalidPathChars`
 /// keeps path separators, so those are refused here (D-018).
 fn safe_file_name(name: &str) -> Result<String, Error> {
-    let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"|?*!".contains(c) { '-' } else { c }).collect();
+    let clean = clean(name);
     if clean.is_empty() || clean.starts_with('.') || clean.contains(['/', '\\']) {
         return Err(Error::FileName(name.to_owned()));
     }
