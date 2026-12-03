@@ -33,6 +33,7 @@ pub mod account;
 pub use account::Player;
 pub mod java;
 pub mod create;
+pub mod manage;
 pub mod resources;
 pub mod settings;
 

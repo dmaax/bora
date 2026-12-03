@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M34) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M35) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -670,6 +670,15 @@ are UI pieces on top).
 - Evidence: tests; manual run in a container: Fabric and NeoForge instances created here reach
   the game's menu.
 - Missing: icon, template folder, downloading the game files on creation.
+
+## M35 — Copy, rename and delete instances (2026-12-03)
+
+- Buttons below the instance list, over `crates/engine/src/manage.rs`. A copy can leave out
+  worlds, mods and so on; renaming can include the folder; deleting moves to the trash and can
+  be undone (Linux, Windows). Refused while the instance runs. Differences from Prism: D-023.
+- Evidence: tests; manual run in a container: copied, renamed, deleted and restored with
+  identical files; without a trash, a second confirmation deletes.
+- Missing: copies made of links, icon choice, deleting an instance's shortcuts.
 
 ## Next steps (in order)
 

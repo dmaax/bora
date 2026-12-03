@@ -1,6 +1,7 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
+import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
@@ -140,6 +141,21 @@ export component MainWindow inherits Window {
     callback import-path-edited();
     callback import-pack();
 
+    // copy, rename or delete dialog
+    in-out property <bool> show-manage: false;
+    in property <ManageAction> manage-action;
+    in property <string> manage-title;
+    in property <string> manage-message;
+    in property <string> manage-confirm;
+    in property <bool> manage-busy;
+    in property <[ManageOption]> manage-options;
+    in-out property <string> manage-name;
+    in-out property <string> manage-group;
+    in property <bool> can-undo-delete;
+    callback open-manage(ManageAction);
+    callback accept-manage();
+    callback undo-delete();
+
     // settings dialog
     in-out property <bool> show-settings: false;
     in property <string> settings-title;
@@ -260,6 +276,26 @@ export component MainWindow inherits Window {
                             vertical-alignment: center;
                         }
                     }
+                }
+            }
+            HorizontalLayout {
+                padding: 4px;
+                padding-bottom: 0px;
+                spacing: 4px;
+                Button {
+                    text: "Copy…";
+                    enabled: root.details-title != "";  // an instance is selected
+                    clicked => { root.open-manage(ManageAction.copy); }
+                }
+                Button {
+                    text: "Rename…";
+                    enabled: root.details-title != "";
+                    clicked => { root.open-manage(ManageAction.rename); }
+                }
+                Button {
+                    text: "Delete…";
+                    enabled: root.details-title != "";
+                    clicked => { root.open-manage(ManageAction.delete); }
                 }
             }
             HorizontalLayout {
@@ -679,6 +715,19 @@ export component MainWindow inherits Window {
         close => { root.show-import = false; }
     }
 
+    if root.show-manage: ManageDialog {
+        action: root.manage-action;
+        title: root.manage-title;
+        message: root.manage-message;
+        confirm: root.manage-confirm;
+        busy: root.manage-busy;
+        options: root.manage-options;
+        name <=> root.manage-name;
+        group <=> root.manage-group;
+        accept => { root.accept-manage(); }
+        close => { root.show-manage = false; }
+    }
+
     if root.show-settings: SettingsDialog {
         title: root.settings-title;
         rows: root.settings-rows;
@@ -722,8 +771,19 @@ export component MainWindow inherits Window {
             font-size: 11px;
             x: 6px;
             y: 4px;
-            width: parent.width - 12px;
+            width: parent.width - 12px - (root.can-undo-delete ? 100px : 0px);
             overflow: elide;
+        }
+        if root.can-undo-delete: TouchArea {
+            x: parent.width - self.width;
+            width: 100px;
+            mouse-cursor: pointer;
+            clicked => { root.undo-delete(); }
+            Text {
+                text: "Undo delete";
+                color: #8ab4f8;
+                font-size: 11px;
+            }
         }
     }
 }

@@ -45,6 +45,15 @@ pub fn create_vanilla(data_root: &Path, id: &str, create: &VanillaCreate) -> Res
     Staging::new(data_root)?.commit(id, create)
 }
 
+/// The folder for an instance of this name, if it is free.
+pub fn folder_name(name: &str) -> String {
+    let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"|?*!\\/".contains(c) { '-' } else { c }).collect();
+    match clean.trim().trim_start_matches('.') {
+        "" => "instance".to_owned(),
+        base => base.to_owned(),
+    }
+}
+
 /// An instance being built; deleted on drop unless committed.
 #[derive(Debug)]
 pub struct Staging {
@@ -66,12 +75,8 @@ impl Staging {
 
     /// `FS::DirNameFromString`: an unused folder name for this instance name.
     pub fn free_id(&self, name: &str) -> String {
-        let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"|?*!\\/".contains(c) { '-' } else { c }).collect();
-        let base = match clean.trim().trim_start_matches('.') {
-            "" => "instance",
-            base => base,
-        };
-        let mut id = base.to_owned();
+        let base = folder_name(name);
+        let mut id = base.clone();
         for n in 1.. {
             if !self.data_root.join("instances").join(&id).exists() {
                 break;
@@ -83,21 +88,32 @@ impl Staging {
 
     /// Writes the instance's files and moves it to `instances/<id>`.
     pub fn commit(self, id: &str, create: &VanillaCreate) -> Result<PathBuf, CreateError> {
+        self.target(id)?;
+        build_staged(&self.path, create)?;
+        self.place(id, create.group.as_deref())
+    }
+
+    fn target(&self, id: &str) -> Result<PathBuf, CreateError> {
         if id.is_empty() || id.contains('/') || id.contains('\\') || id == "." || id == ".." {
             return Err(CreateError::BadId(id.to_owned()));
         }
-        let instances = self.data_root.join("instances");
-        let target = instances.join(id);
+        let target = self.data_root.join("instances").join(id);
         if target.exists() {
             return Err(CreateError::Exists(target));
         }
+        Ok(target)
+    }
+
+    /// Moves the finished instance to `instances/<id>`.
+    pub fn place(self, id: &str, group: Option<&str>) -> Result<PathBuf, CreateError> {
+        let target = self.target(id)?;
+        let instances = self.data_root.join("instances");
         std::fs::create_dir_all(&instances)?;
-        build_staged(&self.path, create)?;
         // commitStagedInstance; its retries only handle antivirus locks on Windows.
         std::fs::rename(&self.path, &target)?;
-        if let Some(group) = &create.group {
+        if let Some(group) = group {
             let (mut groups, _src) = crate::groups::GroupList::load(&self.data_root, &instances)?;
-            groups.groups.entry(group.clone()).or_default().instances.insert(id.to_owned());
+            groups.groups.entry(group.to_owned()).or_default().instances.insert(id.to_owned());
             rl_config::fsx::atomic_write(&crate::groups::GroupList::path(&self.data_root), &groups.to_bytes())?;
         }
         Ok(target)

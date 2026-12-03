@@ -197,3 +197,12 @@ that is impossible (offline, for example). We then look for a compatible install
 Prism does with downloads off. Runtimes are put together in a hidden folder and moved into
 place when complete, and downloads without a checksum are not used.
 Tests: `crates/java/tests/java.rs`; the fallback was checked by hand (M31).
+
+## D-023 · 2026-12-03 · Accepted — Deleting and renaming instances never surprises
+
+When the trash fails, Prism deletes the instance for good; we ask again first. Restoring does
+not pick another folder name if the old one is taken. Renaming a folder is refused if its name
+is taken or other instances link to it; Prism picks a numbered name, or asks. Running instances
+cannot be copied, as their worlds may be half written. Copies contain what links point to, and
+leave out exactly the listed files, where Prism also drops names that start the same way.
+Tests: `crates/engine/src/manage.rs`; the trash was checked by hand (M35).

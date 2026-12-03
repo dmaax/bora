@@ -57,16 +57,16 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-04 | Groups: `instgroups.json` v1 (`groups{name:{hidden,instances[]}}`, `ungrouped.hidden`), legacy location in instance dir | `InstanceList.cpp:750-900` | C! | oracle | IU |
 | INST-05 | Create vanilla instance (name, group, icon, MC version, optional loader) | `minecraft/VanillaInstanceCreationTask.cpp`, `ui/pages/modplatform/CustomPage.cpp` | C! | oracle (resulting dir tree) | P |
 | INST-06 | Instance template dir (`TemplateDir`) copied into new instances | `InstanceCreationTask.cpp` | | oracle | NI |
-| INST-07 | Copy/clone instance (options: keep playtime, copy saves, game options, resource/shader packs, servers, mods; link vs copy; symlink/hardlink/reflink (`filelink` helper)) | `InstanceCopyTask.cpp`, `ui/dialogs/CopyInstanceDialog.cpp`, `filelink/` | C! | oracle | NI |
-| INST-08 | Rename (display name vs folder renaming modes `InstRenamingMode`) | `BaseInstance.cpp`, `InstanceDirUpdate.cpp` | C! | oracle | NI |
-| INST-09 | Delete to trash with undo (`actionUndoTrashInstance`), permanent delete fallback | `InstanceList.cpp`, `FileSystem.cpp` | C! | unit | NI |
+| INST-07 | Copy/clone instance (options: keep playtime, copy saves, game options, resource/shader packs, servers, mods; link vs copy; symlink/hardlink/reflink (`filelink` helper)) | `InstanceCopyTask.cpp`, `ui/dialogs/CopyInstanceDialog.cpp`, `filelink/` | C! | oracle | P |
+| INST-08 | Rename (display name vs folder renaming modes `InstRenamingMode`) | `BaseInstance.cpp`, `InstanceDirUpdate.cpp` | C! | oracle | P |
+| INST-09 | Delete to trash with undo (`actionUndoTrashInstance`), permanent delete fallback | `InstanceList.cpp`, `FileSystem.cpp` | C! | unit | P |
 | INST-10 | Export instance as Prism zip (file tree selection, `.packignore`) | `ui/dialogs/ExportInstanceDialog.cpp`, `MMCZip.cpp` | C! | oracle (archive listing) | NI |
 | INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | P |
 | INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
 | INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
 | INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
-| INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | NI |
+| INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | P |
 | INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | NI |
 | INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | NI |
 | INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | NI |
@@ -318,7 +318,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 4 | 13 |
+| 2. Instance management | 22 | 2 | 3 | 8 | 9 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 2 | 2 |
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 45 | 82 |
+| **Total** | 186 | 31 | 28 | 49 | 78 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

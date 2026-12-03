@@ -12,6 +12,7 @@ mod accounts;
 mod downloads;
 mod create;
 mod java;
+mod manage;
 mod settings;
 mod list;
 
@@ -200,7 +201,7 @@ fn main() -> anyhow::Result<()> {
     create::setup(&ui, &data);
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
-    downloads::setup(&ui, &data, selected);
+    downloads::setup(&ui, &data, selected.clone());
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {
@@ -219,7 +220,8 @@ fn main() -> anyhow::Result<()> {
     };
 
     // ---- selection ----
-    {
+    // Shows this instance, or none.
+    let select: manage::Select = {
         let weak = ui.as_weak();
         let rows = rows.clone();
         let entries = entries.clone();
@@ -229,28 +231,51 @@ fn main() -> anyhow::Result<()> {
         let resource_packs = resource_packs.clone();
         let packs_dir = packs_dir.clone();
         let data = data.clone();
-        ui.on_select(move |i| {
-            let picked = {
-                let list = rows.borrow();
-                let Some(row) = list.get(i as usize) else { return };
-                let Some(picked) = &row.entry else { return };
-                picked.id.clone()
-            };
+        Rc::new(move |picked| {
             for e in entries.borrow_mut().iter_mut() {
-                e.selected = e.id == picked;
+                e.selected = Some(e.id.as_str()) == picked;
             }
             rebuild_rows(&mut rows.borrow_mut(), &entries.borrow());
             let new_rows = rows_of(&rows.borrow());
-            if let Some(ui) = weak.upgrade() {
-                ui.set_instances(Rc::new(new_rows).into());
-                show_details(&ui, &details, &data, &picked);
-                let game_root = rl_engine::game_root(&data.join("instances").join(&picked));
-                *mods_dir.borrow_mut() = Some(game_root.join("mods"));
+            let Some(ui) = weak.upgrade() else { return };
+            ui.set_instances(Rc::new(new_rows).into());
+            let game_root = picked.map(|id| rl_engine::game_root(&data.join("instances").join(id)));
+            *mods_dir.borrow_mut() = game_root.as_ref().map(|r| r.join("mods"));
+            *packs_dir.borrow_mut() = game_root.map(|r| r.join("resourcepacks"));
+            if let Some(id) = picked {
+                show_details(&ui, &details, &data, id);
                 refresh_mods(&ui, &mods, &mods_dir);
-                *packs_dir.borrow_mut() = Some(game_root.join("resourcepacks"));
                 refresh_resource_packs(&ui, &resource_packs, &packs_dir);
+            } else {
+                details.set_vec(Vec::new());
+                mods.set_vec(Vec::new());
+                resource_packs.set_vec(Vec::new());
+                ui.set_is_modpack(false);
+                ui.set_has_mods(false);
+                ui.set_has_resource_packs(false);
+                ui.set_details_title("".into());
+                ui.set_mods_title("Mods".into());
+                ui.set_resource_packs_title("Resource Packs".into());
+            }
+        })
+    };
+    {
+        let rows = rows.clone();
+        let select = select.clone();
+        ui.on_select(move |i| {
+            let picked = rows.borrow().get(i as usize).and_then(|row| row.entry.as_ref().map(|e| e.id.clone()));
+            if let Some(id) = picked {
+                select(Some(&id));
             }
         });
+    }
+    {
+        let rebuild = rebuild.clone();
+        let select = select.clone();
+        manage::setup(&ui, &data, selected, Rc::new(move |id| {
+            rebuild();
+            select(id);
+        }));
     }
 
     // ---- refresh ----
@@ -261,8 +286,10 @@ fn main() -> anyhow::Result<()> {
         ui.on_refresh(move || {
             rebuild();
             if let Some(ui) = weak.upgrade() {
-                if let Some(e) = entries.borrow().iter().find(|e| e.selected) {
-                    show_details(&ui, &details, &data, &e.id);
+                let picked = entries.borrow().iter().find(|e| e.selected).map(|e| e.id.clone());
+                match picked {
+                    Some(id) => show_details(&ui, &details, &data, &id),
+                    None => select(None),
                 }
                 ui.set_status_text(SharedString::from("Instance list refreshed"));
             }

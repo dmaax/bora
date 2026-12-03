@@ -1,0 +1,76 @@
+import { Button, CheckBox, LineEdit } from "std-widgets.slint";
+
+export enum ManageAction { copy, rename, delete }
+
+export struct ManageOption {
+    label: string,
+    checked: bool,
+}
+
+// Copy, rename or delete the selected instance.
+export component ManageDialog inherits Rectangle {
+    in property <ManageAction> action;
+    in property <string> title;
+    in property <string> message;
+    in property <string> confirm;
+    in property <bool> busy;
+    in property <[ManageOption]> options;
+    in-out property <string> name;
+    in-out property <string> group;
+    callback accept();
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 440px);
+        height: layout.preferred-height;
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: root.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            if root.action != ManageAction.delete: HorizontalLayout {
+                Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.name; enabled: !root.busy; }
+            }
+            if root.action == ManageAction.copy: HorizontalLayout {
+                Text { text: "Group"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.group; placeholder-text: "(none)"; enabled: !root.busy; }
+            }
+            for option in root.options: CheckBox {
+                text: option.label;
+                checked: option.checked;
+                enabled: !root.busy;
+                toggled => { option.checked = self.checked; }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: root.confirm;
+                    enabled: !root.busy;
+                    clicked => { root.accept(); }
+                }
+                Button {
+                    text: "Cancel";
+                    enabled: !root.busy;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}
