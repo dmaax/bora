@@ -43,7 +43,7 @@ fn show(ui: &MainWindow, state: &Shared, worlds: Vec<World>) {
 }
 
 /// Runs `work` in the background, then `done` with the window.
-fn spawn<T: Send + 'static>(ui: &MainWindow, work: impl FnOnce() -> anyhow::Result<T> + Send + 'static, done: impl FnOnce(MainWindow, anyhow::Result<T>) + 'static) {
+pub fn spawn<T: Send + 'static>(ui: &MainWindow, work: impl FnOnce() -> anyhow::Result<T> + Send + 'static, done: impl FnOnce(MainWindow, anyhow::Result<T>) + 'static) {
     let (tx, rx) = tokio::sync::oneshot::channel();
     std::thread::spawn(move || tx.send(work()));
     let weak = ui.as_weak();

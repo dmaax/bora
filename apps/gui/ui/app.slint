@@ -2,6 +2,7 @@ import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } fr
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
 import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
+import { ScreenshotAction, ScreenshotRow, ScreenshotView, ScreenshotsPage } from "screenshots.slint";
 import { ServerAction, ServerDialog, ServerRow, ServersPage } from "servers.slint";
 import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
@@ -188,6 +189,25 @@ export component MainWindow inherits Window {
     in-out property <int> server-dialog-textures;
     callback server-action(ServerAction);
     callback accept-server-dialog();
+
+    // screenshots tab and its dialogs
+    in property <[ScreenshotRow]> screenshots;
+    in property <string> screenshots-message;
+    in-out property <int> screenshot-selected: -1;
+    out property <bool> screenshots-shown: tabs.current-index == 5;
+    changed screenshots-shown => {
+        if (self.screenshots-shown) { root.screenshot-action(ScreenshotAction.refresh); }
+    }
+    in property <image> screenshot-view;
+    in-out property <bool> show-screenshot: false;
+    in-out property <bool> show-screenshot-dialog: false;
+    in property <ManageAction> screenshot-dialog-kind;
+    in property <string> screenshot-dialog-title;
+    in property <string> screenshot-dialog-message;
+    in property <string> screenshot-dialog-confirm;
+    in-out property <string> screenshot-dialog-name;
+    callback screenshot-action(ScreenshotAction);
+    callback accept-screenshot-dialog();
 
     // settings dialog
     in-out property <bool> show-settings: false;
@@ -378,7 +398,7 @@ export component MainWindow inherits Window {
         // ---- right side ----
         VerticalLayout {
             padding: 4px;
-            TabWidget {
+            tabs := TabWidget {
                 Tab {
                     title: "Console";
                     VerticalLayout {
@@ -560,6 +580,16 @@ export component MainWindow inherits Window {
                         message: root.servers-message;
                         selected <=> root.server-selected;
                         action(a) => { root.server-action(a); }
+                    }
+                }
+                Tab {
+                    title: "Screenshots";  // see screenshots-shown
+                    ScreenshotsPage {
+                        screenshots: root.screenshots;
+                        has-instance: root.details-title != "";
+                        message: root.screenshots-message;
+                        selected <=> root.screenshot-selected;
+                        action(a) => { root.screenshot-action(a); }
                     }
                 }
                 Tab {
@@ -808,6 +838,21 @@ export component MainWindow inherits Window {
         textures <=> root.server-dialog-textures;
         accept => { root.accept-server-dialog(); }
         close => { root.show-server-dialog = false; }
+    }
+
+    if root.show-screenshot: ScreenshotView {
+        source: root.screenshot-view;
+        close => { root.show-screenshot = false; }
+    }
+
+    if root.show-screenshot-dialog: ManageDialog {
+        action: root.screenshot-dialog-kind;
+        title: root.screenshot-dialog-title;
+        message: root.screenshot-dialog-message;
+        confirm: root.screenshot-dialog-confirm;
+        name <=> root.screenshot-dialog-name;
+        accept => { root.accept-screenshot-dialog(); }
+        close => { root.show-screenshot-dialog = false; }
     }
 
     if root.show-settings: SettingsDialog {

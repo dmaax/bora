@@ -1,0 +1,91 @@
+import { Button, ScrollView } from "std-widgets.slint";
+
+export enum ScreenshotAction { refresh, view, rename, delete }
+
+export struct ScreenshotRow {
+    name: string,
+    image: image,
+}
+
+// The screenshots of the selected instance.
+export component ScreenshotsPage inherits VerticalLayout {
+    in property <[ScreenshotRow]> screenshots;
+    in property <bool> has-instance;
+    in property <string> message;
+    in-out property <int> selected: -1;
+    property <bool> has-screenshot: root.selected >= 0 && root.selected < root.screenshots.length;
+    callback action(ScreenshotAction);
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: "Screenshots (" + root.screenshots.length + ")";
+            color: #d8dce4;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Button { text: "View"; enabled: root.has-screenshot; clicked => { root.action(ScreenshotAction.view); } }
+        Button { text: "Rename…"; enabled: root.has-screenshot; clicked => { root.action(ScreenshotAction.rename); } }
+        Button { text: "Delete…"; enabled: root.has-screenshot; clicked => { root.action(ScreenshotAction.delete); } }
+        Button { text: "Refresh"; enabled: root.has-instance; clicked => { root.action(ScreenshotAction.refresh); } }
+    }
+    if root.message != "": Text {
+        text: root.message;
+        color: #7d8391;
+    }
+    view := ScrollView {
+        property <int> columns: max(1, floor(self.visible-width / 184px));
+        vertical-stretch: 1;
+        viewport-width: self.visible-width;
+        viewport-height: ceil(root.screenshots.length / self.columns) * 134px;
+        for s[i] in root.screenshots: Rectangle {
+            x: Math.mod(i, view.columns) * 184px;
+            y: floor(i / view.columns) * 134px;
+            width: 180px;
+            height: 130px;
+            background: i == root.selected ? #3d6ea5 : #262930;
+            TouchArea {
+                clicked => { root.selected = i; }
+                double-clicked => { root.selected = i; root.action(ScreenshotAction.view); }
+            }
+            Image {
+                x: 4px;
+                y: 4px;
+                width: 172px;
+                height: 98px;
+                source: s.image;
+                image-fit: contain;
+            }
+            Text {
+                x: 4px;
+                y: 106px;
+                width: 172px;
+                text: s.name;
+                color: #d8dce4;
+                font-size: 11px;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+// One screenshot over the whole window.
+export component ScreenshotView inherits Rectangle {
+    in property <image> source;
+    callback close();
+
+    background: #000000e0;
+    TouchArea { clicked => { root.close(); } }
+    Image {
+        x: 20px;
+        y: 20px;
+        width: root.width - 40px;
+        height: root.height - 40px;
+        source: root.source;
+        image-fit: contain;
+    }
+}

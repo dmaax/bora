@@ -13,6 +13,7 @@ mod downloads;
 mod create;
 mod java;
 mod manage;
+mod screenshots;
 mod servers;
 mod settings;
 mod worlds;
@@ -164,6 +165,7 @@ fn main() -> anyhow::Result<()> {
                 // The game may have changed them.
                 ui.invoke_world_action(WorldAction::Refresh);
                 ui.invoke_server_action(ServerAction::Refresh);
+                ui.invoke_screenshot_action(ScreenshotAction::Refresh);
             }
         });
         std::mem::forget(_pump); // keep pumping for the whole run
@@ -208,6 +210,7 @@ fn main() -> anyhow::Result<()> {
     java::setup(&ui, &data, selected.clone());
     worlds::setup(&ui, &data, selected.clone());
     servers::setup(&ui, &data, selected.clone());
+    screenshots::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected.clone());
 
     // refresh the rows from the cached entries/groups (collapse toggles)
@@ -266,6 +269,7 @@ fn main() -> anyhow::Result<()> {
             }
             ui.invoke_world_action(WorldAction::Refresh);
             ui.invoke_server_action(ServerAction::Refresh);
+            ui.invoke_screenshot_action(ScreenshotAction::Refresh);
         })
     };
     {

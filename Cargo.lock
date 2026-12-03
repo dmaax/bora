@@ -4786,6 +4786,7 @@ name = "rl-gui"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "image",
  "rfd",
  "rl-api",
  "rl-config",

@@ -35,6 +35,7 @@ pub mod java;
 pub mod create;
 pub mod manage;
 pub mod resources;
+pub mod screenshots;
 pub mod servers;
 pub mod settings;
 pub mod worlds;

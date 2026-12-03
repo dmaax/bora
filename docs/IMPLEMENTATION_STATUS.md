@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M38) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M39) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -703,12 +703,19 @@ are UI pieces on top).
   made it connect to the address (nothing listened there, so no server was entered).
 - Missing: server status (players online, SRV records) and icons.
 
+## M39 — Screenshots (2026-12-03)
+
+- **Screenshots** tab (`engine::screenshots`): thumbnails, view, rename, delete. Thumbnails are made
+  in the background, and only while the tab is open.
+- Evidence: tests; manual run in a container with a screenshot taken in Minecraft 1.21.4.
+- Missing: opening the folder, copying, several at once, upload (needs the owner's Imgur client ID, D-007).
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,
    the rest of the version page (VER-09),
    shader packs / texture packs pages on the same resourcepack core,
-   screenshots, server status (RES-10).
+   server status (RES-10).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

@@ -228,3 +228,9 @@ Prism drops unknown fields of `servers.dat`, such as `hidden`, so direct connect
 game's list. We keep them and do not show hidden servers. A list that is damaged, or was changed
 since it was shown, is not overwritten.
 Tests: `crates/engine/src/servers.rs`, `crates/resources/src/servers.rs`.
+
+## D-027 · 2026-12-03 · Accepted — Screenshots open inside the launcher
+
+Prism opens them in the system's image viewer. We show them over the window, which works the same
+on every system. Renaming never replaces another screenshot.
+Tests: `crates/engine/src/screenshots.rs`.
