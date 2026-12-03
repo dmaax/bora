@@ -1,0 +1,120 @@
+import { Button, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+
+export struct ProjectRow {
+    name: string,
+    details: string,
+    description: string,
+}
+
+// Search Modrinth and install into the selected instance.
+export component DownloadDialog inherits Rectangle {
+    in property <string> title;
+    in property <[ProjectRow]> projects;
+    in property <int> selected: -1;
+    in property <[string]> versions;
+    in-out property <int> version;
+    in property <bool> busy;
+    in property <bool> can-load-more;
+    in property <string> message;
+    callback search(string);
+    callback load-more();
+    callback pick(int);
+    callback install(int);
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 720px);
+        height: min(root.height - 40px, 560px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: root.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                query := LineEdit {
+                    placeholder-text: "Search Modrinth";
+                    accepted(text) => { if !root.busy { root.search(text); } }
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Search";
+                    enabled: !root.busy;
+                    clicked => { root.search(query.text); }
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for p[i] in root.projects: Rectangle {
+                    height: 48px;
+                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea { clicked => { if !root.busy { root.pick(i); } } }
+                    VerticalLayout {
+                        alignment: center;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: p.name;
+                                color: #d8dce4;
+                                font-weight: 700;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: p.details;
+                                color: #9aa3b2;
+                                font-size: 11px;
+                            }
+                        }
+                        Text {
+                            text: p.description;
+                            color: #9aa3b2;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            Text {
+                text: root.busy ? "Please wait…" : root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ComboBox {
+                    model: root.versions;
+                    current-index <=> root.version;
+                    enabled: !root.busy && root.versions.length > 0;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Install";
+                    enabled: !root.busy && root.versions.length > 0;
+                    clicked => { root.install(root.version); }
+                }
+                Button {
+                    text: "More results";
+                    enabled: !root.busy && root.can-load-more;
+                    clicked => { root.load-more(); }
+                }
+                Button {
+                    text: "Close";
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}

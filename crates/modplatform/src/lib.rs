@@ -1,0 +1,60 @@
+//! Mod platforms: port of Prism 12.0.0 `launcher/modplatform`, Modrinth only so far.
+//!
+//! * [`modrinth`] — API client (`ModrinthAPI.cpp`, `ModrinthPackIndex.cpp`).
+//! * [`packwiz`] — `.index/<slug>.pw.toml`, shared with Prism (`Packwiz.cpp`).
+//! * [`install`] — dependency resolution and installation
+//!   (`GetModDependenciesTask.cpp`, `ResourceDownloadTask.cpp`).
+
+pub mod install;
+pub mod modrinth;
+pub mod packwiz;
+
+pub use install::{Installed, Item, Plan, Target};
+pub use modrinth::{Dependency, Kind, Modrinth, Project, Version};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("{0}")]
+    Network(#[from] rl_net::DownloadError),
+    #[error("Modrinth's response could not be understood")]
+    Response,
+    #[error("refusing the unsafe file name {0:?}")]
+    FileName(String),
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// `ModPlatform::loaderList` order (the ones Modrinth versions are parsed for).
+const LOADERS: [&str; 6] = ["neoforge", "forge", "cauldron", "liteloader", "quilt", "fabric"];
+
+/// `PackProfile::getSupportedModLoaders` for the enabled component uids.
+pub fn supported_loaders<'a>(uids: impl IntoIterator<Item = &'a str>, minecraft: &str) -> Vec<&'static str> {
+    let mut out: Vec<&str> = uids
+        .into_iter()
+        .filter_map(|uid| match uid {
+            "net.neoforged" => Some("neoforge"),
+            "net.minecraftforge" => Some("forge"),
+            "net.fabricmc.fabric-loader" => Some("fabric"),
+            "org.quiltmc.quilt-loader" => Some("quilt"),
+            "com.mumfrey.liteloader" => Some("liteloader"),
+            _ => None,
+        })
+        .collect();
+    if out.contains(&"quilt") && !out.contains(&"fabric") {
+        out.push("fabric");
+    }
+    if minecraft == "1.20.1" && out.contains(&"neoforge") && !out.contains(&"forge") {
+        out.push("forge");
+    }
+    out
+}
+
+/// A name from the network used as a file name. Prism's `RemoveInvalidPathChars`
+/// keeps path separators, so those are refused here (D-018).
+fn safe_file_name(name: &str) -> Result<String, Error> {
+    let clean: String = name.chars().map(|c| if c.is_control() || "<>:\"|?*!".contains(c) { '-' } else { c }).collect();
+    if clean.is_empty() || clean.starts_with('.') || clean.contains(['/', '\\']) {
+        return Err(Error::FileName(name.to_owned()));
+    }
+    Ok(clean)
+}

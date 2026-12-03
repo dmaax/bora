@@ -9,6 +9,7 @@
 slint::include_modules!();
 
 mod accounts;
+mod downloads;
 mod list;
 
 use std::cell::RefCell;
@@ -184,6 +185,10 @@ fn main() -> anyhow::Result<()> {
     };
     rebuild();
     accounts::setup(&ui, &data);
+    downloads::setup(&ui, &data, {
+        let entries = entries.clone();
+        move || entries.borrow().iter().find(|e| e.selected).map(|e| (e.id.clone(), e.label.clone()))
+    });
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {
@@ -227,9 +232,10 @@ fn main() -> anyhow::Result<()> {
             if let Some(ui) = weak.upgrade() {
                 ui.set_instances(Rc::new(new_rows).into());
                 show_details(&ui, &details, &data, &picked);
-                *mods_dir.borrow_mut() = Some(data.join("instances").join(&picked).join("minecraft").join("mods"));
+                let game_root = rl_engine::game_root(&data.join("instances").join(&picked));
+                *mods_dir.borrow_mut() = Some(game_root.join("mods"));
                 refresh_mods(&ui, &mods, &mods_dir);
-                *packs_dir.borrow_mut() = Some(data.join("instances").join(&picked).join("minecraft").join("resourcepacks"));
+                *packs_dir.borrow_mut() = Some(game_root.join("resourcepacks"));
                 refresh_resource_packs(&ui, &resource_packs, &packs_dir);
             }
         });

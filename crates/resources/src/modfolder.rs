@@ -120,6 +120,10 @@ impl ResourceFolder {
         for entry in rd.flatten() {
             let path = entry.path();
             let Some(file_name) = path.file_name().and_then(|n| n.to_str()).map(str::to_owned) else { continue };
+            // QDir without QDir::Hidden; `.index` holds the metadata.
+            if file_name.starts_with('.') {
+                continue;
+            }
             let kind = classify(&path);
             let enabled = !file_name.ends_with(".disabled");
             let details = match kind {

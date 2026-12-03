@@ -108,7 +108,7 @@ meta) except where noted.
 | LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | IT |
 | LDR-06 | LiteLoader | `com.mumfrey.liteloader` | oracle argv | P |
 | LDR-07 | "Install loader" dialog: list compatible loader versions for current MC, recommended marking | `ui/dialogs/InstallLoaderDialog.cpp` | e2e (UI) | NI |
-| LDR-08 | Loader detection for mod platform queries (`ModPlatform::ModLoaderType`), override per instance (`ModDownloadLoaders`) | `modplatform/ModIndex.cpp` | unit | NI |
+| LDR-08 | Loader detection for mod platform queries (`ModPlatform::ModLoaderType`), override per instance (`ModDownloadLoaders`) | `modplatform/ModIndex.cpp` | unit | P |
 
 ## 5. Local resources (mods, packs, worlds)
 
@@ -116,7 +116,7 @@ meta) except where noted.
 |---|---|---|---|---|---|
 | RES-01 | Mod folder model: list, enable/disable via `.disabled` suffix, delete, rename, open folder, drag&drop install, view on platform | `minecraft/mod/ModFolderModel.cpp`, `ResourceFolderModel.cpp` | C! | fixture (`ResourceFolderModel_test`) | P |
 | RES-02 | Mod metadata parsing: `fabric.mod.json`, `quilt.mod.json`, `mods.toml` / `neoforge.mods.toml`, `mcmod.info`, `META-INF/MANIFEST.MF`, litemod `litemod.json`, nil mods, jar-in-jar, folder mods | `minecraft/mod/tasks/LocalModParseTask.cpp` | | fixture (`tests/testdata`) | P |
-| RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | NI |
+| RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | P |
 | RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | NI |
 | RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | IT |
 | RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | P |
@@ -127,7 +127,7 @@ meta) except where noted.
 | RES-11 | Screenshots: thumbnail grid, rename, delete, open folder, upload (Imgur — needs client ID) | `ui/pages/instance/ScreenshotsPage.cpp` | | e2e (UI) | NI |
 | RES-12 | Resource updates: check updates for mods/packs with metadata (Modrinth/CurseForge), `ModUpdateReleaseTypes` filter, changelogs, select updates | `modplatform/*CheckUpdate.cpp`, `ui/dialogs/ResourceUpdateDialog.cpp` | C! | contract | NI |
 | RES-13 | Ensure metadata: compute hashes (sha1/sha512/murmur2-CF fingerprint) and look up existing files on platforms | `modplatform/EnsureMetadataTask.cpp`, `modplatform/helpers/HashUtils.cpp` | C! | contract + unit (murmur2 vectors) | NI |
-| RES-14 | Mod dependencies resolution on download (`ModDependenciesDisabled`) | `minecraft/mod/tasks/GetModDependenciesTask.cpp` | | contract | NI |
+| RES-14 | Mod dependencies resolution on download (`ModDependenciesDisabled`) | `minecraft/mod/tasks/GetModDependenciesTask.cpp` | | contract | IU |
 | RES-15 | Export mod list (HTML/Markdown/plaintext/JSON/CSV/custom template) | `modplatform/helpers/ExportToModList.cpp` | | oracle | NI |
 | RES-16 | Downloads-folder watcher (`DownloadsDir`, recursive, move vs copy) for blocked mods | `ui/dialogs/BlockedModsDialog.cpp` | | unit | NI |
 | RES-17 | Central mods folder (`CentralModsDir`) | `Application.cpp` | C! | fixture | NI |
@@ -138,10 +138,10 @@ meta) except where noted.
 
 | ID | Feature | Prism source | Parity test | Status |
 |---|---|---|---|---|
-| PLT-01 | Modrinth API v2: search (facets, sort, loaders, versions, categories), project/versions, hashes lookup, dependencies, rate-limit headers, optional token `ModrinthToken` | `modplatform/modrinth/ModrinthAPI.cpp` | contract | NI |
+| PLT-01 | Modrinth API v2: search (facets, sort, loaders, versions, categories), project/versions, hashes lookup, dependencies, rate-limit headers, optional token `ModrinthToken` | `modplatform/modrinth/ModrinthAPI.cpp` | contract | P |
 | PLT-02 | CurseForge API v1: search, files, fingerprints, game versions/categories; API key **must be supplied by user/build config, never Prism's** (`FlameKeyOverride`) | `modplatform/flame/FlameAPI.cpp` | contract | NI |
 | PLT-03 | CurseForge blocked-mod handling (third-party download disabled → manual download dialog, `FallbackMRBlockedMods` Modrinth fallback by hash) | `ui/dialogs/BlockedModsDialog.cpp` | contract | NI |
-| PLT-04 | Resource download dialog for mods, resource packs, texture packs, shader packs, data packs (multi-select queue, version choice, dependency prompt) | `ui/dialogs/ResourceDownloadDialog.cpp`, `ui/pages/modplatform/*` | e2e (UI) | NI |
+| PLT-04 | Resource download dialog for mods, resource packs, texture packs, shader packs, data packs (multi-select queue, version choice, dependency prompt) | `ui/dialogs/ResourceDownloadDialog.cpp`, `ui/pages/modplatform/*` | e2e (UI) | P |
 | PLT-05 | Untrusted/unknown-host download warning | `ui/dialogs/UntrustedModsDialog.cpp` | unit | NI |
 | PLT-06 | Provider choice dialog when a mod exists on both platforms | `ui/dialogs/ChooseProviderDialog.cpp` | e2e (UI) | NI |
 
@@ -320,9 +320,9 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
 | 2. Instance management | 22 | 2 | 3 | 1 | 16 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
-| 4. Mod loaders | 8 | 5 | 0 | 1 | 2 |
-| 5. Local resources (mods, packs, worlds) | 19 | 1 | 0 | 5 | 13 |
-| 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 0 | 6 |
+| 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
+| 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 6 | 11 |
+| 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 0 | 0 | 0 | 15 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 1 | 4 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 27 | 21 | 107 |
+| **Total** | 186 | 31 | 28 | 25 | 102 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

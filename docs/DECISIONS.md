@@ -155,3 +155,9 @@ Prism's client ID (D-007).
 When Microsoft answers a refresh with `invalid_grant` we report the session as expired,
 forget the token and ask for a new login. Prism leaves this classification to Qt's OAuth
 classes; its behaviour for this case has not been captured by the oracle.
+
+## D-018 · 2026-12-03 · Accepted — Stricter checks on files from mod platforms
+
+Prism's `RemoveInvalidPathChars` keeps path separators, and a file without a known hash is
+downloaded unchecked. We refuse names that contain separators or start with a dot, and
+skip versions whose file has neither a sha512 nor a sha1. Tests: `crates/modplatform/src/modrinth.rs`.

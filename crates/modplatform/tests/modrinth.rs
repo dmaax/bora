@@ -1,0 +1,157 @@
+//! Against responses recorded from api.modrinth.com (2026-12-03,
+//! `tests/fixtures/modrinth`) and Prism's own packwiz test data.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use rl_modplatform::{Item, Kind, Modrinth, Target, packwiz};
+use rl_net::{Algorithm, JobConfig, NetJob};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
+const MOD_MENU: &str = "mOgUt4GM";
+const FABRIC_API: &str = "P7dR8mSH";
+const JAR: &[u8] = b"not really a jar";
+
+fn fixtures() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures")
+}
+
+/// Serves the recordings; returns the client and the requested paths.
+async fn server() -> (Modrinth, Arc<Mutex<Vec<String>>>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let log = Arc::new(Mutex::new(Vec::new()));
+    let seen = log.clone();
+    tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            let mut line = String::new();
+            socket.read_line(&mut line).await.unwrap();
+            let target = line.split(' ').nth(1).unwrap().to_owned();
+            let mut header = String::new();
+            while socket.read_line(&mut header).await.unwrap() > 2 {
+                header.clear();
+            }
+            let parts: Vec<&str> = target.split('?').next().unwrap().split('/').skip(1).collect();
+            let file = match parts[..] {
+                ["search"] => "search.json".to_owned(),
+                ["project", id] => format!("project-{id}.json"),
+                ["project", id, "version"] => format!("versions-{id}.json"),
+                _ => String::new(),
+            };
+            let body = match parts[..] {
+                ["jar"] => Ok(JAR.to_vec()),
+                // Quilted Fabric API has no version for this game version.
+                ["project", "qvIfYCYJ", "version"] => Ok(b"[]".to_vec()),
+                _ => std::fs::read(fixtures().join("modrinth").join(file)),
+            };
+            seen.lock().unwrap().push(target);
+            let (status, body) = body.map_or(("404 Not Found", Vec::new()), |b| ("200 OK", b));
+            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let _ = socket.write_all(&[head.as_bytes(), &body].concat()).await;
+        }
+    });
+    let client = reqwest::Client::builder().no_proxy().build().unwrap();
+    let job = Arc::new(NetJob::new(client, JobConfig { retry_limit: 0, ..JobConfig::default() }, None));
+    (Modrinth { job, base, token: String::new() }, log)
+}
+
+fn target(folder: &Path) -> Target {
+    Target { kind: Kind::Mod, folder: folder.to_owned(), minecraft: "1.21.4".into(), loaders: vec!["fabric"] }
+}
+
+#[tokio::test]
+async fn search_sends_prisms_facets() {
+    let (api, log) = server().await;
+    let hits = api.search(Kind::Mod, "mod menu", "1.21.4", &["fabric"], 0).await.unwrap();
+    assert_eq!((hits[0].name.as_str(), hits[0].id.as_str(), hits[0].slug.as_str()), ("Mod Menu", MOD_MENU, "modmenu"));
+    assert!(hits[0].downloads > 0 && !hits[0].author.is_empty());
+    let url = log.lock().unwrap()[0].replace("%22", "\"").replace("%5B", "[").replace("%5D", "]").replace("%3A", ":").replace("%2C", ",");
+    assert!(url.ends_with(r#"facets=[["categories:fabric"],["versions:1.21.4"],["project_type:mod"]]"#), "{url}");
+}
+
+async fn plan(api: &Modrinth, t: &Target) -> rl_modplatform::Plan {
+    let version = api.versions(t.kind, MOD_MENU, &t.minecraft, &t.loaders).await.unwrap().remove(0);
+    t.plan(api, api.project(MOD_MENU).await.unwrap(), version, true).await.unwrap()
+}
+
+#[tokio::test]
+async fn dependencies_are_installed_once() {
+    let (api, _) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let t = target(dir.path());
+    let mut p = plan(&api, &t).await;
+    let names: Vec<&str> = p.items.iter().map(|i| i.project.name.as_str()).collect();
+    assert_eq!((names, p.missing.len()), (vec!["Mod Menu", "Text Placeholder API", "Fabric API"], 0));
+
+    // The recorded hashes belong to the real jars: a different file is rejected.
+    for i in &mut p.items {
+        i.version.url = format!("{}/jar", api.base);
+    }
+    let bad = t.install(&api.job, &p.items[..1], true).await;
+    assert_eq!((bad.names.len(), bad.failed.len()), (0, 1));
+    assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+
+    for i in &mut p.items {
+        i.version.hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+    }
+    let done = t.install(&api.job, &p.items, true).await;
+    assert!(done.failed.is_empty(), "{:?}", done.failed);
+    assert!(dir.path().join("modmenu-13.0.4.jar").is_file());
+    assert_eq!(plan(&api, &t).await.items.len(), 1, "installed dependencies are skipped");
+
+    // Updating replaces the old file, even a disabled one, and the metadata.
+    std::fs::rename(dir.path().join("modmenu-13.0.4.jar"), dir.path().join("modmenu-13.0.4.jar.disabled")).unwrap();
+    let mut new: Item = p.items[0].clone();
+    new.version.file_name = "modmenu-14.jar".into();
+    assert!(t.install(&api.job, &[new], true).await.failed.is_empty());
+    assert!(dir.path().join("modmenu-14.jar").is_file() && !dir.path().join("modmenu-13.0.4.jar.disabled").exists());
+    assert_eq!(packwiz::read(&dir.path().join(".index/modmenu.pw.toml")).unwrap().file_name, "modmenu-14.jar");
+}
+
+#[tokio::test]
+async fn quilt_falls_back_to_fabric_api() {
+    let (api, log) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let t = Target { loaders: vec!["quilt", "fabric"], ..target(dir.path()) };
+    let mut p = plan(&api, &t).await;
+    assert!(log.lock().unwrap().iter().any(|u| u.starts_with("/project/qvIfYCYJ/version")));
+    assert!(p.missing.is_empty() && p.items.iter().any(|i| i.project.id == FABRIC_API));
+
+    // A dependency that is gone from Modrinth is reported; the rest still installs.
+    let mut item = p.items.remove(0);
+    item.version.dependencies[0].project_id = "gone".into();
+    let p = t.plan(&api, item.project, item.version, true).await.unwrap();
+    assert_eq!((p.missing, p.items.len()), (vec!["gone".to_owned()], 2));
+}
+
+/// `tests/Packwiz_test.cpp`
+#[test]
+fn packwiz_files_from_prisms_tests() {
+    let dir = fixtures().join("prism-src/Packwiz");
+    let m = packwiz::read(&dir.join("borderless-mining.pw.toml")).unwrap();
+    assert_eq!((m.name.as_str(), m.file_name.as_str(), m.side.as_str()), ("Borderless Mining", "borderless-mining-1.1.1+1.18.jar", "client"));
+    assert_eq!((m.provider, m.version_id.as_str(), m.project_id.as_str()), ("modrinth", "ug2qKTPR", "kYq5qkSL"));
+    let m = packwiz::read(&dir.join("screenshot-to-clipboard-fabric.pw.toml")).unwrap();
+    assert_eq!((m.name.as_str(), m.side.as_str()), ("Screenshot to Clipboard (Fabric)", "both"));
+    assert_eq!((m.provider, m.version_id.as_str(), m.project_id.as_str()), ("curseforge", "3509043", "327154"));
+}
+
+/// The keys and values `V1::updateModIndex` writes.
+#[tokio::test]
+async fn written_metadata_has_prisms_layout() {
+    let (api, _) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let p = plan(&api, &target(dir.path())).await;
+    packwiz::write(dir.path(), &p.items[0].project, &p.items[0].version).unwrap();
+    let text = std::fs::read_to_string(dir.path().join("modmenu.pw.toml")).unwrap();
+    let t: toml::Table = text.parse().unwrap();
+    assert_eq!(t["side"].as_str(), Some("client"));
+    assert_eq!(t["x-prismlauncher-release-type"].as_str(), Some("Release"));
+    assert!(t["x-prismlauncher-loaders"].as_array().unwrap().contains(&"fabric".into()));
+    assert_eq!(t["x-prismlauncher-dependencies"][0]["type"].as_str(), Some("REQUIRED"));
+    assert_eq!(t["download"]["hash-format"].as_str(), Some("sha512"));
+    assert_eq!(t["update"]["modrinth"]["mod-id"].as_str(), Some(MOD_MENU));
+    assert!(text.contains("\n[download]\n"), "{text}");
+}

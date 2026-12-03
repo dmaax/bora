@@ -1,0 +1,79 @@
+[
+ {
+  "game_versions": [
+   "1.21.2",
+   "1.21.3",
+   "1.21.4"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "environment": "client_or_server",
+  "id": "eeN3FuMY",
+  "project_id": "eXts2L7r",
+  "author_id": "L8RLwrF2",
+  "featured": false,
+  "name": "2.5.2+1.21.3",
+  "version_number": "2.5.2+1.21.3",
+  "changelog_url": null,
+  "date_published": "2025-01-27T19:06:13.340581Z",
+  "downloads": 4297139,
+  "version_type": "release",
+  "status": "listed",
+  "requested_status": null,
+  "files": [
+   {
+    "id": "nLbMylTO",
+    "hashes": {
+     "sha512": "06db18ada7973bd8cbe316faeebd25d89d79820da951208cc2ec69eb4058379d4e0c0233799d7043b5a19b62248f6a4d5f7031c110066fdf5d335e29385e3853",
+     "sha1": "841b1ef57880fc0f94a22ab268b737c3830b5595"
+    },
+    "url": "https://cdn.modrinth.com/data/eXts2L7r/versions/eeN3FuMY/placeholder-api-2.5.2%2B1.21.3.jar",
+    "filename": "placeholder-api-2.5.2+1.21.3.jar",
+    "primary": true,
+    "size": 237288,
+    "file_type": null
+   }
+  ],
+  "dependencies": []
+ },
+ {
+  "game_versions": [
+   "1.21.3",
+   "1.21.4"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "environment": "client_or_server",
+  "id": "GtmqzyeE",
+  "project_id": "eXts2L7r",
+  "author_id": "L8RLwrF2",
+  "featured": false,
+  "name": "2.5.1+1.21.3",
+  "version_number": "2.5.1+1.21.3",
+  "changelog_url": null,
+  "date_published": "2024-11-21T22:23:56.119622Z",
+  "downloads": 704990,
+  "version_type": "release",
+  "status": "listed",
+  "requested_status": null,
+  "files": [
+   {
+    "id": "KIRENaBZ",
+    "hashes": {
+     "sha512": "c5ef09ad639b8f02592e7da265412f8bf66caabfc1c09a3b8dd1e4f85c0df16def125990e6c0ab25fc83ce25b4d2c525fea76a95c2a04f67b155e85ba182ef7a",
+     "sha1": "a4d87827d31f51db009fdf4cf98e16c6a94312f3"
+    },
+    "url": "https://cdn.modrinth.com/data/eXts2L7r/versions/GtmqzyeE/placeholder-api-2.5.1%2B1.21.3.jar",
+    "filename": "placeholder-api-2.5.1+1.21.3.jar",
+    "primary": true,
+    "size": 237295,
+    "file_type": null
+   }
+  ],
+  "dependencies": []
+ }
+]

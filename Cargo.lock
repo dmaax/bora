@@ -4645,6 +4645,7 @@ dependencies = [
  "rl-instance",
  "rl-launch",
  "rl-meta",
+ "rl-modplatform",
  "rl-net",
  "rl-paths",
  "tempfile",
@@ -4746,6 +4747,23 @@ dependencies = [
  "time",
  "tokio",
  "tokio-rustls",
+]
+
+[[package]]
+name = "rl-modplatform"
+version = "0.1.0"
+dependencies = [
+ "reqwest",
+ "rl-config",
+ "rl-meta",
+ "rl-net",
+ "rl-resources",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "toml",
 ]
 
 [[package]]

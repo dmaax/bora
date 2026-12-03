@@ -20,6 +20,7 @@ rl-paths = { path = "crates/paths" }
 rl-launch = { path = "crates/launch" }
 rl-gamefiles = { path = "crates/gamefiles" }
 rl-auth = { path = "crates/auth" }
+rl-modplatform = { path = "crates/modplatform" }
 rl-api = { path = "crates/api" }
 rl-engine = { path = "crates/engine" }
 rl-resources = { path = "crates/resources" }

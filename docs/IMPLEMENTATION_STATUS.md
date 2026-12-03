@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M25) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M26) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -570,6 +570,21 @@ are UI pieces on top).
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
    provide later. Auth is fully testable meanwhile through `mock-mcauth`.
 2. D-012: product name — candidates in DECISIONS.md.
+
+## M26 — Modrinth: search and install (2026-12-03)
+
+- **`crates/modplatform`**: Modrinth v2 client (search, versions, projects), required
+  dependencies (with Prism's Quilt/Fabric substitutions), verified downloads that replace
+  the project's previous file, and packwiz metadata in `.index`.
+- **GUI**: "Download…" in the Mods and Resource Packs tabs, over `rl_engine::resources`.
+  Both tabs now follow `.minecraft` instances, and the mod list ignores hidden entries.
+- Evidence: 8 tests over recorded API responses and Prism's packwiz test data. Manual run
+  in a container against the real API: Mod Menu, Sodium Extra and their dependencies
+  installed, replaced by other versions, and loaded by Fabric 1.21.4 up to the game's first
+  screen. Prism reading our `.pw.toml` files has **not** been checked with the oracle.
+- Missing: CurseForge, shader/texture/data packs, sort and category filters, updates
+  (RES-12), hash lookup, `ModDownloadLoaders`, the `modrinth-download-meta` header, download
+  progress, and Prism's review step (dependencies are installed without asking).
 
 ## Next steps (in order)
 

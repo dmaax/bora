@@ -31,6 +31,7 @@ use tokio_util::sync::CancellationToken;
 
 pub mod account;
 pub use account::Player;
+pub mod resources;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
 const DISPLAY_NAME: &str = "Rust Launcher";
@@ -150,6 +151,28 @@ fn user_agent(global: &GlobalSettings) -> Result<String> {
     Ok(if ua.is_empty() { format!("{NAME}/{VERSION}") } else { ua.replace("$LAUNCHER_VER", VERSION) })
 }
 
+fn job_config(global: &GlobalSettings) -> Result<JobConfig> {
+    Ok(JobConfig {
+        concurrency: global.get("NumberOfConcurrentDownloads")?.to_int().max(1) as usize,
+        retry_limit: global.get("NetworkRetryLimit")?.to_int().max(0) as usize,
+        transfer_timeout: Duration::from_secs(global.get("RequestTimeout")?.to_int().max(1) as u64),
+        user_agent: user_agent(global)?,
+    })
+}
+
+/// The instance's root directory.
+fn find_instance(data: &Path, global: &GlobalSettings, id: &str) -> Result<PathBuf> {
+    let roots = rl_instance::discovery::roots(data, &global.get("InstanceDir")?.to_qstring(), &global.get("AdditionalInstanceDirs")?.to_qstring());
+    let found = rl_instance::discovery::discover(&roots).into_iter().find(|d| d.id == id).ok_or_else(|| anyhow!("instance '{id}' not found in {roots:?}"))?;
+    Ok(found.path.canonicalize()?)
+}
+
+/// The game directory inside an instance.
+pub fn game_root(instance: &Path) -> PathBuf {
+    let (old, new) = (instance.join(".minecraft"), instance.join("minecraft"));
+    if old.exists() && !new.exists() { old } else { new }
+}
+
 /// `LaunchTask::censorPrivateInfo` for everything the launch reports.
 struct Censored {
     inner: Arc<dyn EventSink>,
@@ -172,11 +195,7 @@ impl EventSink for Censored {
 pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) -> Result<i32> {
     let Data { path: data, adjusted_by, mut global } = open_data(opts.dir.as_deref())?;
     sink.launcher_line(format!("data directory: {} ({adjusted_by:?})", data.display()));
-    let instance_dir = global.get("InstanceDir")?.to_qstring();
-    let additional = global.get("AdditionalInstanceDirs")?.to_qstring();
-    let roots = rl_instance::discovery::roots(&data, &instance_dir, &additional);
-    let found = rl_instance::discovery::discover(&roots).into_iter().find(|d| d.id == opts.instance).ok_or_else(|| anyhow!("instance '{}' not found in {roots:?}", opts.instance))?;
-    let inst_root = found.path.canonicalize()?;
+    let inst_root = find_instance(&data, &global, &opts.instance)?;
     let mut inst = InstanceSettings::new(SettingsFile::load(&inst_root.join("instance.cfg"), Flavor::native())?);
     // BaseInstance's constructor: a negative totalTimePlayed is reset, and
     // every instance gets a uuid (`QUuid::createUuid().toString(Id128)`) on
@@ -202,12 +221,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     sink.launcher_line(format!("instance: {name} ({})", inst_root.display()));
 
     // Network
-    let job_cfg = JobConfig {
-        concurrency: global.get("NumberOfConcurrentDownloads")?.to_int().max(1) as usize,
-        retry_limit: global.get("NetworkRetryLimit")?.to_int().max(0) as usize,
-        transfer_timeout: Duration::from_secs(global.get("RequestTimeout")?.to_int().max(1) as u64),
-        user_agent: user_agent(&global)?,
-    };
+    let job_cfg = job_config(&global)?;
     let cache = Arc::new(Mutex::new(MetaCache::with_prism_bases(&data)));
     cache.lock().await.load();
     let job = Arc::new(NetJob::new(build_client(&proxy_from(&global)).map_err(|e| anyhow!("{e}"))?, job_cfg, Some(cache.clone())));
@@ -216,7 +230,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let mode = if opts.net_offline || session.launch_mode == LaunchMode::Offline { NetMode::Offline } else { NetMode::Online };
 
     // Game folders (CreateGameFolders)
-    let game_root = if inst_root.join(".minecraft").exists() && !inst_root.join("minecraft").exists() { inst_root.join(".minecraft") } else { inst_root.join("minecraft") };
+    let game_root = game_root(&inst_root);
     runtime::create_game_folders(&game_root)?;
 
     // Components: load meta (verified against the index chain) and resolve
@@ -231,7 +245,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // early environment, built from the stored settings and the components as
     // loaded from mmc-pack.json (org.lwjgl is only added by resolution, which
     // runs as a later launch step).
-    let instance_early = InstanceInfo { id: found.id.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
+    let instance_early = InstanceInfo { id: opts.instance.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
     let early_settings = LaunchSettings::from_settings(&inst, &global)?;
     let early_runtime = RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: RuntimeContext::current_system().into() };
     let early_profile = rl_meta::LaunchProfile::default();

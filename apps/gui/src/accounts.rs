@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use crate::MainWindow;
 
 /// Keychain and network calls block: they get their own thread and runtime.
-fn block_on<T>(f: impl Future<Output = anyhow::Result<T>>) -> anyhow::Result<T> {
+pub fn block_on<T>(f: impl Future<Output = anyhow::Result<T>>) -> anyhow::Result<T> {
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(f)
 }
 
