@@ -171,6 +171,37 @@ fn find_instance(data: &Path, global: &GlobalSettings, id: &str) -> Result<PathB
     Ok(found.path.canonicalize()?)
 }
 
+/// Loads the metadata of all components and resolves their dependencies.
+async fn resolve_components(pack: &mut PackProfileFile, patches: &Path, data: &Path, meta: &MetaFiles, mode: NetMode) -> Result<()> {
+    let fetch = async |uid: &str, version: &str| {
+        if patches.join(format!("{uid}.json")).exists() {
+            return Ok(());
+        }
+        meta.load_version(uid, version, mode).await.map(|_| ()).with_context(|| format!("loading meta for {uid}:{version}"))
+    };
+    if mode == NetMode::Online {
+        for c in &pack.components {
+            fetch(&c.uid, &c.version).await?;
+        }
+    }
+    let source = DirSource { patches_dir: patches.to_owned(), meta_root: data.join("meta") };
+    loop {
+        let mut attempt = pack.clone();
+        match (Resolver { source: &source }).resolve(&mut attempt, false) {
+            Ok(()) => {
+                *pack = attempt;
+                return Ok(());
+            }
+            Err(ResolveError::LoadFailed(missing)) => {
+                for (uid, version) in missing {
+                    fetch(&uid, &version).await?;
+                }
+            }
+            Err(e) => bail!("{e}"),
+        }
+    }
+}
+
 /// The game directory inside an instance.
 pub fn game_root(instance: &Path) -> PathBuf {
     let (old, new) = (instance.join(".minecraft"), instance.join("minecraft"));
@@ -274,38 +305,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
             sink.launcher_line(l);
         }
     }
-    let patches = inst_root.join("patches");
-    let fetch = |uid: String, ver: String| {
-        let meta = &meta;
-        let patches = patches.clone();
-        async move {
-            if patches.join(format!("{uid}.json")).exists() {
-                return Ok(());
-            }
-            meta.load_version(&uid, &ver, mode).await.map(|_| ())
-        }
-    };
-    if mode == NetMode::Online {
-        for c in pack.components.clone() {
-            fetch(c.uid.clone(), c.version.clone()).await.with_context(|| format!("loading meta for {}:{}", c.uid, c.version))?;
-        }
-    }
-    let source = DirSource { patches_dir: patches.clone(), meta_root: data.join("meta") };
-    loop {
-        let mut attempt = pack.clone();
-        match (Resolver { source: &source }).resolve(&mut attempt, false) {
-            Ok(()) => {
-                pack = attempt;
-                break;
-            }
-            Err(ResolveError::LoadFailed(missing)) => {
-                for (uid, ver) in missing {
-                    fetch(uid.clone(), ver.clone()).await.with_context(|| format!("loading meta for {uid}:{ver}"))?;
-                }
-            }
-            Err(e) => bail!("{e}"),
-        }
-    }
+    resolve_components(&mut pack, &inst_root.join("patches"), &data, &meta, mode).await?;
     let resolved = pack.to_bytes();
     if resolved != original {
         rl_config::fsx::atomic_write(&pack_path, &resolved)?;

@@ -198,7 +198,7 @@ fn main() -> anyhow::Result<()> {
         let entries = entries.clone();
         move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running })
     };
-    create::setup(&ui, &data);
+    create::setup(&ui, &data, selected.clone());
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected.clone());

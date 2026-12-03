@@ -86,7 +86,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-06 | LaunchProfile assembly: apply components in order → main class, applet class, MC args, tweakers, libraries, natives, maven files, jar mods, traits, JVM args, agents, assets index, problems/severity | `minecraft/LaunchProfile.cpp`, `Component.cpp` | C! | oracle (launch argv) | IT |
 | VER-07 | Library resolution: Gradle specifiers (`GradleSpecifier`), rules (OS name/arch/version), natives classifiers incl. `${arch}`, local libraries in instance `libraries/`, `hint=local`, `hint=always-stale` | `minecraft/Library.cpp`, `Rule.cpp`, `GradleSpecifier.h` | C! | fixture (`GradleSpecifier_test`, `Library_test`) | IU |
 | VER-08 | Version list UI: filter by type (release/snapshot/old_alpha/old_beta/experiments), "latest", recommended | `ui/pages/instance/VersionPage.cpp`, `ui/dialogs/VersionSelectDialog.cpp` | | e2e (UI) | P |
-| VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | NI |
+| VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | P |
 | VER-10 | "UseLatestMinecraftVersion" auto-update per type | `MinecraftInstance.cpp` | C! | unit | NI |
 | VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | P |
 | VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | IT |
@@ -107,7 +107,7 @@ meta) except where noted.
 | LDR-04 | Fabric (+ intermediary `net.fabricmc.intermediary`) | `net.fabricmc.fabric-loader` | e2e + oracle argv | IT |
 | LDR-05 | Quilt (+ hashed/intermediary) | `org.quiltmc.quilt-loader` | e2e + oracle argv | IT |
 | LDR-06 | LiteLoader | `com.mumfrey.liteloader` | oracle argv | P |
-| LDR-07 | "Install loader" dialog: list compatible loader versions for current MC, recommended marking | `ui/dialogs/InstallLoaderDialog.cpp` | e2e (UI) | NI |
+| LDR-07 | "Install loader" dialog: list compatible loader versions for current MC, recommended marking | `ui/dialogs/InstallLoaderDialog.cpp` | e2e (UI) | P |
 | LDR-08 | Loader detection for mod platform queries (`ModPlatform::ModLoaderType`), override per instance (`ModDownloadLoaders`) | `modplatform/ModIndex.cpp` | unit | P |
 
 ## 5. Local resources (mods, packs, worlds)
@@ -319,8 +319,8 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
 | 2. Instance management | 22 | 2 | 3 | 8 | 9 |
-| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 2 | 2 |
-| 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
+| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 3 | 1 |
+| 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 0 | 0 | 6 | 9 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 49 | 78 |
+| **Total** | 186 | 31 | 28 | 51 | 76 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

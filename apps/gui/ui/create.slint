@@ -5,10 +5,13 @@ export struct VersionRow {
     kind: string,
 }
 
-// Create an instance from a Minecraft version and a mod loader.
+// Choose the Minecraft version and mod loader of a new or existing instance.
 export component CreateDialog inherits Rectangle {
     in property <[VersionRow]> versions;
     in property <string> selected;
+    in property <string> title;
+    in property <bool> changing;  // an existing instance
+    in property <bool> busy;
     in property <[string]> loaders;
     in-out property <int> loader;
     in property <[string]> loader-versions;
@@ -43,16 +46,17 @@ export component CreateDialog inherits Rectangle {
             padding: 14px;
             spacing: 8px;
             Text {
-                text: "Create instance";
+                text: root.title;
+                overflow: elide;
                 color: #d8dce4;
                 font-weight: 800;
                 font-size: 15px;
             }
-            HorizontalLayout {
+            if !root.changing: HorizontalLayout {
                 Text { text: "Name"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
                 LineEdit { text <=> root.name; placeholder-text: root.suggested-name; }
             }
-            HorizontalLayout {
+            if !root.changing: HorizontalLayout {
                 Text { text: "Group"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
                 LineEdit { text <=> root.group; placeholder-text: "(none)"; }
             }
@@ -108,14 +112,14 @@ export component CreateDialog inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 Button {
-                    text: "Create";
-                    enabled: root.selected != "" && (root.loader == 0 || root.loader-versions.length > 0);
+                    text: root.changing ? "Change to " + root.suggested-name : "Create";
+                    enabled: !root.busy && root.selected != "" && (root.loader == 0 || root.loader-versions.length > 0);
                     clicked => { root.create(); }
                     horizontal-stretch: 1;
                 }
-                Button { text: "Modpacks…"; clicked => { root.modpacks(); } }
-                Button { text: "Import…"; clicked => { root.import(); } }
-                Button { text: "Cancel"; clicked => { root.close(); } }
+                if !root.changing: Button { text: "Modpacks…"; clicked => { root.modpacks(); } }
+                if !root.changing: Button { text: "Import…"; clicked => { root.import(); } }
+                Button { text: "Cancel"; enabled: !root.busy; clicked => { root.close(); } }
             }
         }
     }

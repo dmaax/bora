@@ -206,3 +206,11 @@ is taken or other instances link to it; Prism picks a numbered name, or asks. Ru
 cannot be copied, as their worlds may be half written. Copies contain what links point to, and
 leave out exactly the listed files, where Prism also drops names that start the same way.
 Tests: `crates/engine/src/manage.rs`; the trash was checked by hand (M35).
+
+## D-024 · 2026-12-03 · Accepted — Changing a version is all or nothing
+
+Prism stores a new version first and resolves it afterwards, which can leave an instance that
+does not start, and deletes customised components. We resolve first, write only what fits, and
+keep customised files as `patches/<uid>.json.old1`. Version and loader change together, so
+dependencies such as LWJGL are chosen anew when Minecraft changes.
+Tests: `crates/engine/src/create.rs`.

@@ -84,7 +84,10 @@ export component MainWindow inherits Window {
     in-out property <int> create-loader-version;
     in property <string> create-suggested-name;
     in property <string> create-message;
-    callback open-create();
+    in property <string> create-title;
+    in property <bool> create-changing;
+    in property <bool> create-busy;
+    callback open-create(/* else change the selected instance */ bool);
     callback create-filter();
     callback create-pick(string);
     callback create-loader-changed();
@@ -212,7 +215,7 @@ export component MainWindow inherits Window {
                 }
                 Button {
                     text: "New…";
-                    clicked => { root.open-create(); }
+                    clicked => { root.open-create(true); }
                 }
                 Button {
                     text: "Refresh";
@@ -524,6 +527,10 @@ export component MainWindow inherits Window {
                                 horizontal-stretch: 1;
                             }
                             if root.details.length > 0: Button {
+                                text: "Version…";
+                                clicked => { root.open-create(false); }
+                            }
+                            if root.details.length > 0: Button {
                                 text: "Settings…";
                                 clicked => { root.open-settings(true); }
                             }
@@ -568,6 +575,9 @@ export component MainWindow inherits Window {
     if root.show-create: CreateDialog {
         versions: root.create-versions;
         selected: root.create-version;
+        title: root.create-title;
+        changing: root.create-changing;
+        busy: root.create-busy;
         loaders: root.create-loaders;
         loader <=> root.create-loader;
         loader-versions: root.create-loader-versions;

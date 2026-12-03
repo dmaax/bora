@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M35) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M36) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -680,10 +680,18 @@ are UI pieces on top).
   identical files; without a trash, a second confirmation deletes.
 - Missing: copies made of links, icon choice, deleting an instance's shortcuts.
 
+## M36 — Change an instance's version and loader (2026-12-03)
+
+- **Instance → Version…** is the picker of M34 for an existing instance (`create::change`).
+  Dependencies are resolved before anything is written; components the user added stay (D-024).
+- Evidence: tests; manual run in a container: a Fabric 1.21.4 instance changed to Fabric 1.21.5,
+  then to Forge 1.20.1, and both reached the game's menu.
+- Missing: the rest of Prism's version page (jar mods, agents, order, customising, LWJGL version).
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,
-   changing the version or loader of an existing instance (VER-09, LDR-07),
+   the rest of the version page (VER-09),
    shader packs / texture packs pages on the same resourcepack core, the
    servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
