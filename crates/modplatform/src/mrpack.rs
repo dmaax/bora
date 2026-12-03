@@ -108,9 +108,11 @@ pub(crate) fn parse(data: &[u8]) -> Result<Index, Error> {
 /// Extracts the index and the client's overrides. Nothing else in the archive
 /// is used; Prism extracts all of it into the instance (D-020).
 fn extract(archive: &Path, instance: &Path) -> Result<Index, Error> {
-    let mut zip = zip::ZipArchive::new(std::fs::File::open(archive)?).map_err(bad)?;
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(archive).map_err(|e| bad(format!("{}: {e}", archive.display())))?).map_err(bad)?;
     let mut data = Vec::new();
-    std::io::copy(&mut zip.by_name("modrinth.index.json").map_err(bad)?, &mut data)?;
+    let mut entry = zip.by_name("modrinth.index.json").map_err(|_| bad("it has no modrinth.index.json, so it is not a Modrinth modpack"))?;
+    std::io::copy(&mut entry, &mut data)?;
+    drop(entry);
     let index = parse(&data)?;
     // Kept for later updates of the pack, as in Prism.
     let kept = instance.join("mrpack");
@@ -185,6 +187,12 @@ pub(crate) async fn fetch(api: &Modrinth, staging: &Staging, version: &Version) 
 pub(crate) async fn prepare(api: &Modrinth, staging: &Staging, archive: &Path, installed: &[PackFile], metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<Index, Error> {
     let index = extract(archive, staging.path())?;
     std::fs::remove_file(archive)?;
+    complete(api, staging, &index, installed, metadata, progress).await?;
+    Ok(index)
+}
+
+/// Downloads the files of an extracted pack.
+async fn complete(api: &Modrinth, staging: &Staging, index: &Index, installed: &[PackFile], metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<(), Error> {
     let game = staging.path().join("minecraft");
     std::fs::create_dir_all(&game)?;
     let files: Vec<&PackFile> = index.files.iter().filter(|f| !installed.iter().any(|i| crate::packupdate::same(f, i))).collect();
@@ -195,7 +203,69 @@ pub(crate) async fn prepare(api: &Modrinth, staging: &Staging, archive: &Path, i
         // Locked: the pack decides its mods' versions (`setUpdateLock(true)`).
         mods.identify(api, &crate::update::files(&ResourceFolder::new(&mods.folder)), true).await?;
     }
-    Ok(index)
+    Ok(())
+}
+
+/// A pack from a file on disk.
+#[derive(Debug, Clone, Default)]
+pub struct Import {
+    pub archive: PathBuf,
+    /// Empty = the file's name.
+    pub name: String,
+    pub group: Option<String>,
+    /// Files from unknown sources the user agreed to.
+    pub approved: Vec<String>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Imported {
+    Created(Created),
+    /// Nothing was installed: the user must agree to these files first.
+    Untrusted(Vec<String>),
+}
+
+/// `promptForUntrustedMods`: downloads from outside Modrinth and bundled mods.
+fn untrusted(index: &Index, game: &Path) -> Result<Vec<String>, Error> {
+    let foreign = |f: &&PackFile| !f.downloads.iter().all(|url| url.starts_with("https://cdn.modrinth.com/"));
+    let mut found: Vec<PathBuf> = index.files.iter().filter(foreign).map(|f| f.path.clone()).collect();
+    let mut bundled = Vec::new();
+    if game.exists() {
+        crate::packupdate::tree(game, &mut bundled)?;
+    }
+    let bundled = bundled.iter().filter_map(|f| f.strip_prefix(game).ok());
+    // Some file systems ignore case.
+    found.extend(bundled.filter(|f| f.iter().next().is_some_and(|dir| dir.eq_ignore_ascii_case("mods"))).map(Path::to_owned));
+    let mut names: Vec<String> = found.iter().map(|f| f.to_string_lossy().replace('\\', "/")).collect();
+    names.sort();
+    names.dedup();
+    Ok(names)
+}
+
+/// Creates an instance from a pack on disk, which is not changed.
+pub async fn import(api: &Modrinth, data: &Path, request: &Import, metadata: bool, progress: &dyn Fn(usize, usize)) -> Result<Imported, Error> {
+    let staging = Staging::new(data)?;
+    let index = extract(&request.archive, staging.path())?;
+    let untrusted = untrusted(&index, &staging.path().join("minecraft"))?;
+    if untrusted.iter().any(|f| !request.approved.contains(f)) {
+        return Ok(Imported::Untrusted(untrusted));
+    }
+    complete(api, &staging, &index, &[], metadata, progress).await?;
+    let name = match request.name.trim() {
+        "" => request.archive.file_stem().unwrap_or_default().to_string_lossy().into_owned(),
+        name => name.to_owned(),
+    };
+    let create = VanillaCreate {
+        minecraft_version: index.minecraft,
+        loader: index.loader,
+        name: name.clone(),
+        icon_key: "default".into(),
+        group: request.group.clone(),
+        // As in Prism, the pack's id is unknown.
+        managed: Some(ManagedPack { kind: "modrinth".into(), id: String::new(), name: name.clone(), version_id: String::new(), version_name: String::new() }),
+    };
+    let id = staging.free_id(&name);
+    staging.commit(&id, &create)?;
+    Ok(Imported::Created(Created { id, name, optional: index.optional }))
 }
 
 /// Creates an instance from a pack on Modrinth.

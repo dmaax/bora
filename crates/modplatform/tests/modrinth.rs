@@ -249,6 +249,48 @@ async fn modpacks_become_instances() {
     assert_eq!(std::fs::read_dir(data.path().join("instances")).unwrap().count(), 2);
 }
 
+#[tokio::test]
+async fn packs_on_disk_need_approval_for_unknown_files() {
+    use rl_modplatform::mrpack::{Import, Imported, import};
+    let (api, log) = server().await;
+    let data = tempfile::tempdir().unwrap();
+    let archive = data.path().join("Cool Pack 1.2.mrpack");
+    let file = |path: &str, url: String| serde_json::json!({ "path": path, "downloads": [url],
+        "hashes": { "sha512": rl_net::checksum::digest_hex(Algorithm::Sha512, JAR) } });
+    let index = |files: Vec<serde_json::Value>| serde_json::json!({ "formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "Pack",
+        "files": files, "dependencies": { "minecraft": "1.21.4", "fabric-loader": "0.16.10" } });
+    mrpack(&archive, index(vec![file("mods/far.jar", format!("{}/jar", api.base))]), &["overrides/Mods/in.jar", "overrides/config/a.txt"]);
+    let before = std::fs::read(&archive).unwrap();
+
+    let mut request = Import { archive: archive.clone(), group: Some("Packs".into()), ..Import::default() };
+    let all = vec!["Mods/in.jar".to_owned(), "mods/far.jar".to_owned()];
+    assert_eq!(import(&api, data.path(), &request, false, &|_, _| {}).await.unwrap(), Imported::Untrusted(all.clone()));
+    // Agreeing to one file is not agreeing to the others.
+    request.approved = all[..1].to_vec();
+    assert_eq!(import(&api, data.path(), &request, false, &|_, _| {}).await.unwrap(), Imported::Untrusted(all.clone()));
+    assert!(log.lock().unwrap().is_empty() && !data.path().join("instances").exists(), "nothing is downloaded or created before");
+
+    request.approved = all;
+    let Imported::Created(created) = import(&api, data.path(), &request, false, &|_, _| {}).await.unwrap() else { panic!() };
+    assert_eq!(created.id, "Cool Pack 1.2");
+    let root = data.path().join("instances/Cool Pack 1.2");
+    assert!(root.join("minecraft/mods/far.jar").exists() && root.join("minecraft/config/a.txt").exists());
+    assert_eq!(rl_instance::managed::read(&root).unwrap(), None);
+    assert!(std::fs::read_to_string(data.path().join("instgroups.json")).unwrap().contains("Packs"));
+    assert_eq!(std::fs::read(&archive).unwrap(), before);
+
+    // A look-alike host is not Modrinth; a pack with nothing to ask about needs no approval.
+    mrpack(&archive, index(vec![file("mods/a.jar", "https://cdn.modrinth.com.evil.example/a.jar".into())]), &[]);
+    request.approved.clear();
+    assert!(matches!(import(&api, data.path(), &request, false, &|_, _| {}).await.unwrap(), Imported::Untrusted(_)));
+    mrpack(&archive, index(vec![]), &["overrides/config/a.txt"]);
+    request.name = "Mine".into();
+    assert!(matches!(import(&api, data.path(), &request, false, &|_, _| {}).await.unwrap(), Imported::Created(c) if c.name == "Mine"));
+    std::fs::write(&archive, "not a zip").unwrap();
+    assert!(import(&api, data.path(), &request, false, &|_, _| {}).await.is_err());
+    assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
+}
+
 /// Every file under `dir` with its content.
 fn snapshot(dir: &Path) -> std::collections::BTreeMap<PathBuf, Vec<u8>> {
     let mut out = std::collections::BTreeMap::new();

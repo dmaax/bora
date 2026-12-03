@@ -1,4 +1,5 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
+import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 export { ProjectRow, UpdateRow }
 
@@ -107,6 +108,18 @@ export component MainWindow inherits Window {
     callback download-load-more();
     callback download-pick(int);
     callback download-install(int);
+
+    // import dialog; shares busy and message with the download dialog
+    in-out property <bool> show-import: false;
+    in-out property <string> import-path;
+    in-out property <string> import-name;
+    in-out property <string> import-group;
+    in property <[string]> import-untrusted;
+    in-out property <bool> import-trusted;
+    callback open-import();
+    callback import-browse();
+    callback import-path-edited();
+    callback import-pack();
 
     // update dialog; shares title, busy and message with the download dialog
     in-out property <bool> show-updates: false;
@@ -514,6 +527,10 @@ export component MainWindow inherits Window {
                         clicked => { root.show-create = false; root.open-modpacks(); }
                     }
                     Button {
+                        text: "Import…";
+                        clicked => { root.show-create = false; root.open-import(); }
+                    }
+                    Button {
                         text: "Cancel";
                         clicked => { root.cancel-create(); }
                     }
@@ -630,6 +647,20 @@ export component MainWindow inherits Window {
         pick(i) => { root.download-pick(i); }
         install(i) => { root.download-install(i); }
         close => { root.show-download = false; }
+    }
+
+    if root.show-import: ImportDialog {
+        path <=> root.import-path;
+        name <=> root.import-name;
+        group <=> root.import-group;
+        untrusted: root.import-untrusted;
+        trusted <=> root.import-trusted;
+        busy: root.download-busy;
+        message: root.download-message;
+        browse => { root.import-browse(); }
+        path-edited => { root.import-path-edited(); }
+        import => { root.import-pack(); }
+        close => { root.show-import = false; }
     }
 
     if root.show-updates: UpdateDialog {

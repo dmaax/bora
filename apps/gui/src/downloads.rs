@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rl_engine::resources::{Catalog, Item, Kind, Project, Update, Version};
+use rl_engine::resources::{Catalog, Created, Import, Imported, Item, Kind, Project, Update, Version};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;
@@ -79,9 +79,7 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
                 ui.set_status_text(status);
             }
             let mut s = state.lock().unwrap();
-            if let Err(e) = &result
-                && (s.session != session || !(ui.get_show_download() || ui.get_show_updates()))
-            {
+            if let Err(e) = &result {
                 ui.set_status_text(format!("{e:#}").into());
             }
             if s.session != session {
@@ -236,6 +234,83 @@ fn open_pack_update(ui: &MainWindow, state: &Shared, data: &Path, instance: Sele
     });
 }
 
+fn created(pack: &Created) -> String {
+    let note = match pack.optional {
+        0 => String::new(),
+        n => format!(" ({n} optional files are disabled)"),
+    };
+    format!("Created {}{note}", pack.name)
+}
+
+/// The files to agree to belong to one modpack file.
+fn set_untrusted(ui: &MainWindow, files: Vec<String>) {
+    let files: Vec<SharedString> = files.into_iter().map(Into::into).collect();
+    ui.set_import_untrusted(ModelRc::new(VecModel::from(files)));
+    ui.set_import_trusted(false);
+}
+
+fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
+    let (weak, shared) = (ui.as_weak(), state.clone());
+    ui.on_open_import(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        begin(&shared, Kind::Modpack, String::new());
+        ui.set_import_path("".into());
+        ui.set_import_name("".into());
+        ui.set_import_group("".into());
+        set_untrusted(&ui, Vec::new());
+        ui.set_download_busy(false);
+        ui.set_download_message("".into());
+        ui.set_show_import(true);
+    });
+
+    let weak = ui.as_weak();
+    ui.on_import_path_edited(move || {
+        if let Some(ui) = weak.upgrade() {
+            set_untrusted(&ui, Vec::new());
+            ui.set_download_message("".into());
+        }
+    });
+
+    let weak = ui.as_weak();
+    ui.on_import_browse(move || {
+        let weak = weak.clone();
+        let _ = slint::spawn_local(async move {
+            let picked = rfd::AsyncFileDialog::new().set_title("Choose modpack").add_filter("Modrinth pack", &["mrpack", "zip"]).pick_file().await;
+            if let (Some(file), Some(ui)) = (picked, weak.upgrade())
+                && !ui.get_download_busy()
+            {
+                ui.set_import_path(file.path().to_string_lossy().as_ref().into());
+                ui.invoke_import_path_edited();
+            }
+        });
+    });
+
+    let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    ui.on_import_pack(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let request = Import {
+            archive: PathBuf::from(ui.get_import_path().trim()),
+            name: ui.get_import_name().into(),
+            group: Some(ui.get_import_group().trim().to_owned()).filter(|g| !g.is_empty()),
+            // Import can only be clicked once the user agreed to the list.
+            approved: ui.get_import_untrusted().iter().map(Into::into).collect(),
+        };
+        let work = move |c: Catalog, report: Report| async move {
+            report("Importing the modpack…".into());
+            let done = c.import_pack(&request, &|done, total| report(format!("Importing the modpack: {done} of {total} files"))).await?;
+            report(match &done {
+                Imported::Created(pack) => created(pack),
+                Imported::Untrusted(_) => "The modpack was not imported yet: it needs your confirmation".into(),
+            });
+            Ok(done)
+        };
+        run(&ui, &shared, &dir, work, |ui, _, done| match done {
+            Imported::Created(_) => ui.set_show_import(false),
+            Imported::Untrusted(files) => set_untrusted(ui, files),
+        });
+    });
+}
+
 /// Opens the download dialog with the most relevant projects.
 fn open(ui: &MainWindow, state: &Shared, data: &Path, kind: Kind, instance: String) {
     show_empty(ui, state, kind, instance, false);
@@ -245,6 +320,7 @@ fn open(ui: &MainWindow, state: &Shared, data: &Path, kind: Kind, instance: Stri
 pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Option<Selected> + Clone + 'static) {
     let state = Shared::default();
     setup_updates(ui, data, &state, selected_instance.clone());
+    setup_import(ui, data, &state);
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     let selected = selected_instance.clone();
@@ -329,11 +405,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Optio
             let work = move |c: Catalog, report: Report| async move {
                 report(format!("Downloading {}…", project.name));
                 let pack = c.install_pack(&project, &version, &|done, total| report(format!("{}: {done} of {total} files", project.name))).await?;
-                let note = match pack.optional {
-                    0 => String::new(),
-                    n => format!(" ({n} optional files are disabled)"),
-                };
-                let text = format!("Created {}{note}", pack.name);
+                let text = created(&pack);
                 report(text.clone());
                 Ok(text)
             };

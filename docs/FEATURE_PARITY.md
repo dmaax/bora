@@ -61,7 +61,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-08 | Rename (display name vs folder renaming modes `InstRenamingMode`) | `BaseInstance.cpp`, `InstanceDirUpdate.cpp` | C! | oracle | NI |
 | INST-09 | Delete to trash with undo (`actionUndoTrashInstance`), permanent delete fallback | `InstanceList.cpp`, `FileSystem.cpp` | C! | unit | NI |
 | INST-10 | Export instance as Prism zip (file tree selection, `.packignore`) | `ui/dialogs/ExportInstanceDialog.cpp`, `MMCZip.cpp` | C! | oracle (archive listing) | NI |
-| INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | NI |
+| INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | P |
 | INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
 | INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
@@ -161,7 +161,7 @@ meta) except where noted.
 | PACK-10 | FTB (modern API) packs | `modplatform/ftb/*` (+ `ui/pages/modplatform/ftb`) | | contract | NI |
 | PACK-11 | Legacy FTB (public & private pack codes) | `modplatform/legacy_ftb/*` | | contract | NI |
 | PACK-12 | Import from FTB App installs (`FTBAppInstancesPath`) | `modplatform/import_ftb/*` | C! | fixture | NI |
-| PACK-13 | Import page: local file/folder/URL, drag&drop, `--import` CLI, `prismlauncher://` URL handler (`curseforge://` install links) | `ui/pages/modplatform/ImportPage.cpp`, `Application.cpp` | C! | oracle | NI |
+| PACK-13 | Import page: local file/folder/URL, drag&drop, `--import` CLI, `prismlauncher://` URL handler (`curseforge://` install links) | `ui/pages/modplatform/ImportPage.cpp`, `Application.cpp` | C! | oracle | P |
 | PACK-14 | Managed pack metadata in `instance.cfg` (`ManagedPack*`) and the "Modpack" instance page | `BaseInstance.cpp`, `ManagedPackPage.cpp` | C! | oracle | P |
 | PACK-15 | Safe archive extraction (zip-slip, symlinks, absolute paths, size bombs) | `MMCZip.cpp`, `archive/*` | | unit (malicious corpus) | P |
 
@@ -318,12 +318,12 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 1 | 16 |
+| 2. Instance management | 22 | 2 | 3 | 2 | 15 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 0 | 0 | 5 | 10 |
+| 7. Modpacks | 15 | 0 | 0 | 6 | 9 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 1 | 4 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 32 | 95 |
+| **Total** | 186 | 31 | 28 | 34 | 93 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

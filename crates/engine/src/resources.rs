@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use rl_modplatform::modrinth;
-pub use rl_modplatform::mrpack::Created;
+pub use rl_modplatform::mrpack::{Created, Import, Imported};
 pub use rl_modplatform::{Check, Item, Kind, Project, Update, Version};
 use rl_modplatform::{Modrinth, Plan, Target};
 
@@ -72,6 +72,11 @@ impl Catalog {
     /// Creates an instance from a modpack. `progress` gets finished and total files.
     pub async fn install_pack(&self, project: &Project, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<Created> {
         Ok(rl_modplatform::mrpack::install(&self.api, &self.data, project, version, self.metadata, progress).await?)
+    }
+
+    /// Creates an instance from an `.mrpack` file.
+    pub async fn import_pack(&self, request: &Import, progress: &dyn Fn(usize, usize)) -> Result<Imported> {
+        Ok(rl_modplatform::mrpack::import(&self.api, &self.data, request, self.metadata, progress).await?)
     }
 
     fn instance_root(&self) -> Result<PathBuf> {

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M29) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M30) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -604,8 +604,7 @@ are UI pieces on top).
 - Multi-line launch errors no longer cover the window or overlap in the console.
 - Evidence: tests with generated packs (including malicious ones); manual run in a container:
   Essentials++ (Fabric 1.21.11) installed from Modrinth and started to the game's first screen.
-- Missing: importing a local `.mrpack`, choosing
-  optional files, pack icons, cancelling. Not compared with Prism through the oracle.
+- Missing: choosing optional files, pack icons, cancelling. Not compared with Prism through the oracle.
   New instances always go to `<data>/instances`, whatever `InstanceDir` says.
 
 ## M29 — Modpack updates (2026-12-03)
@@ -617,6 +616,18 @@ are UI pieces on top).
   manual run in a container: Essentials++ from 1.21.11 to 1.21.8 and back, then started.
 - Missing: pack changelogs, updating from a file or URL (`ManagedPackURL`), offering an update
   when installing a pack that is already there (`SkipModpackUpdatePrompt`).
+
+## M30 — Importing `.mrpack` files (2026-12-03)
+
+- **New… → Import…**: create an instance from a Modrinth pack on disk, with a name and group.
+- As in Prism (`promptForUntrustedMods`), bundled mods and files from outside
+  `cdn.modrinth.com` are listed and must be agreed to; nothing is downloaded before.
+- The file picker is `rfd` (desktop portal, else zenity).
+- Evidence: tests; manual run in a container: a real pack and a copy with a bundled file
+  imported, the former started. The picker was only tried with zenity, not with a portal.
+- Missing: the other formats (CurseForge, Technic, Prism/MultiMC exports), URLs, drag and drop,
+  `--import`, pack icons. Imported packs have no id, so they cannot be updated (as in Prism,
+  which can update them from a file).
 
 ## Next steps (in order)
 

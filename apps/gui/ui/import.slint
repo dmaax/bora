@@ -1,0 +1,109 @@
+import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
+
+// Create an instance from a modpack file.
+export component ImportDialog inherits Rectangle {
+    in-out property <string> path;
+    in-out property <string> name;
+    in-out property <string> group;
+    in property <[string]> untrusted;  // files the user must agree to
+    in-out property <bool> trusted;
+    in property <bool> busy;
+    in property <string> message;
+    callback browse();
+    callback path-edited();
+    callback import();
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 560px);
+        height: min(root.height - 40px, root.untrusted.length > 0 ? 520px : 250px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: "Import a Modrinth modpack";
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "File:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit {
+                    text <=> root.path;
+                    enabled: !root.busy;
+                    placeholder-text: "/path/to/pack.mrpack";
+                    edited => { root.path-edited(); }
+                }
+                Button {
+                    text: "Browse…";
+                    enabled: !root.busy;
+                    clicked => { root.browse(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Name:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.name; enabled: !root.busy; placeholder-text: "(the file's name)"; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Group:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.group; enabled: !root.busy; placeholder-text: "(none)"; }
+            }
+            if root.untrusted.length > 0: warning := VerticalLayout {
+                property <bool> read;
+                vertical-stretch: 1;
+                spacing: 8px;
+                Text {
+                    text: "This modpack includes files that are not hosted on Modrinth. Malicious mods are often distributed through links sent on platforms such as Discord: only import modpacks from sources you trust.";
+                    color: #f0c674;
+                    wrap: word-wrap;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for file in root.untrusted: Text {
+                        text: file;
+                        height: 20px;
+                        color: #d8dce4;
+                        overflow: elide;
+                    }
+                }
+                // As in Prism: time to read the warning first.
+                Timer {
+                    interval: 3s;
+                    running: !warning.read;
+                    triggered => { warning.read = true; }
+                }
+                CheckBox {
+                    text: "I trust this modpack and wish to proceed regardless";
+                    enabled: warning.read && !root.busy;
+                    checked <=> root.trusted;
+                }
+            }
+            Text {
+                text: root.busy && root.message == "" ? "Please wait…" : root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: "Import";
+                    enabled: !root.busy && root.path != "" && (root.untrusted.length == 0 || root.trusted);
+                    clicked => { root.import(); }
+                }
+                Button {
+                    text: "Close";
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}
