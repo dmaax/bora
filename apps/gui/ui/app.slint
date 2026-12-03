@@ -1,5 +1,6 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
+import { CreateDialog, VersionRow } from "create.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
@@ -66,10 +67,26 @@ export component MainWindow inherits Window {
     in property <string> resource-packs-title: "Resource Packs";
     // instance creation dialog
     in-out property <bool> show-create: false;
-    in-out property <string> create-id: "";
     in-out property <string> create-name: "";
     in-out property <string> create-version: "";
     in-out property <string> create-group: "";
+    in-out property <string> create-query;
+    in-out property <bool> create-releases: true;
+    in-out property <bool> create-snapshots;
+    in-out property <bool> create-betas;
+    in-out property <bool> create-alphas;
+    in-out property <bool> create-experiments;
+    in property <[VersionRow]> create-versions;
+    in property <[string]> create-loaders;
+    in-out property <int> create-loader;
+    in property <[string]> create-loader-versions;
+    in-out property <int> create-loader-version;
+    in property <string> create-suggested-name;
+    in property <string> create-message;
+    callback open-create();
+    callback create-filter();
+    callback create-pick(string);
+    callback create-loader-changed();
     // console cap (Prism's ConsoleMaxLines semantics)
     in property <int> console-cap: 100000;
     in property <bool> console-capped: false;
@@ -157,7 +174,6 @@ export component MainWindow inherits Window {
     callback toggle-group(string);
     callback console-search-edited(string);
     callback create-instance();
-    callback cancel-create();
     callback toggle-mod(int);
     callback mods-refresh();
     callback resource-packs-refresh();
@@ -180,7 +196,7 @@ export component MainWindow inherits Window {
                 }
                 Button {
                     text: "New…";
-                    clicked => { root.show-create = true; }
+                    clicked => { root.open-create(); }
                 }
                 Button {
                     text: "Refresh";
@@ -513,67 +529,30 @@ export component MainWindow inherits Window {
         }
     }
 
-    // ---- create-instance dialog ----
-    if root.show-create: Rectangle {
-        background: #000000aa;
-        TouchArea {
-            // click outside does nothing (explicit buttons only, like a modal)
-            clicked => {}
-        }
-        Rectangle {
-            width: 380px;
-            height: 300px;
-            background: #1d2026;
-            border-width: 1px;
-            border-color: #3a4150;
-            VerticalLayout {
-                padding: 14px;
-                spacing: 8px;
-                Text {
-                    text: "Create instance";
-                    color: #d8dce4;
-                    font-weight: 800;
-                    font-size: 15px;
-                }
-                HorizontalLayout {
-                    Text { text: "Folder id:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
-                    LineEdit { text <=> root.create-id; placeholder-text: "my-instance"; }
-                }
-                HorizontalLayout {
-                    Text { text: "Name:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
-                    LineEdit { text <=> root.create-name; placeholder-text: "My Instance"; }
-                }
-                HorizontalLayout {
-                    Text { text: "Minecraft:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
-                    LineEdit { text <=> root.create-version; placeholder-text: "1.21.4"; }
-                }
-                HorizontalLayout {
-                    Text { text: "Group:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
-                    LineEdit { text <=> root.create-group; placeholder-text: "(none)"; }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Button {
-                        text: "Create";
-                        enabled: root.create-id != "" && root.create-version != "";
-                        clicked => { root.create-instance(); }
-                        horizontal-stretch: 1;
-                    }
-                    Button {
-                        text: "Modpacks…";
-                        clicked => { root.show-create = false; root.open-modpacks(); }
-                    }
-                    Button {
-                        text: "Import…";
-                        clicked => { root.show-create = false; root.open-import(); }
-                    }
-                    Button {
-                        text: "Cancel";
-                        clicked => { root.cancel-create(); }
-                    }
-                }
-            }
-        }
+    if root.show-create: CreateDialog {
+        versions: root.create-versions;
+        selected: root.create-version;
+        loaders: root.create-loaders;
+        loader <=> root.create-loader;
+        loader-versions: root.create-loader-versions;
+        loader-version <=> root.create-loader-version;
+        suggested-name: root.create-suggested-name;
+        message: root.create-message;
+        name <=> root.create-name;
+        group <=> root.create-group;
+        query <=> root.create-query;
+        releases <=> root.create-releases;
+        snapshots <=> root.create-snapshots;
+        betas <=> root.create-betas;
+        alphas <=> root.create-alphas;
+        experiments <=> root.create-experiments;
+        filter => { root.create-filter(); }
+        pick(version) => { root.create-pick(version); }
+        loader-changed => { root.create-loader-changed(); }
+        create => { root.create-instance(); }
+        modpacks => { root.show-create = false; root.open-modpacks(); }
+        import => { root.show-create = false; root.open-import(); }
+        close => { root.show-create = false; }
     }
 
     // ---- accounts dialog ----

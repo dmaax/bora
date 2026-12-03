@@ -1,0 +1,122 @@
+import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+
+export struct VersionRow {
+    version: string,
+    kind: string,
+}
+
+// Create an instance from a Minecraft version and a mod loader.
+export component CreateDialog inherits Rectangle {
+    in property <[VersionRow]> versions;
+    in property <string> selected;
+    in property <[string]> loaders;
+    in-out property <int> loader;
+    in property <[string]> loader-versions;
+    in-out property <int> loader-version;
+    in property <string> suggested-name;
+    in property <string> message;
+    in-out property <string> name;
+    in-out property <string> group;
+    in-out property <string> query;
+    in-out property <bool> releases;
+    in-out property <bool> snapshots;
+    in-out property <bool> betas;
+    in-out property <bool> alphas;
+    in-out property <bool> experiments;
+    callback filter();
+    callback pick(string);
+    callback loader-changed();
+    callback create();
+    callback modpacks();
+    callback import();
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 620px);
+        height: min(root.height - 40px, 560px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: "Create instance";
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            HorizontalLayout {
+                Text { text: "Name"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.name; placeholder-text: root.suggested-name; }
+            }
+            HorizontalLayout {
+                Text { text: "Group"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.group; placeholder-text: "(none)"; }
+            }
+            HorizontalLayout {
+                Text { text: "Minecraft"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit {
+                    text <=> root.query;
+                    placeholder-text: "Search versions";
+                    edited => { root.filter(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                CheckBox { text: "Releases"; checked <=> root.releases; toggled => { root.filter(); } }
+                CheckBox { text: "Snapshots"; checked <=> root.snapshots; toggled => { root.filter(); } }
+                CheckBox { text: "Betas"; checked <=> root.betas; toggled => { root.filter(); } }
+                CheckBox { text: "Alphas"; checked <=> root.alphas; toggled => { root.filter(); } }
+                CheckBox { text: "Experiments"; checked <=> root.experiments; toggled => { root.filter(); } }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for v[i] in root.versions: Rectangle {
+                    height: 26px;
+                    background: v.version == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea { clicked => { root.pick(v.version); } }
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 14px;
+                        Text { text: v.version; color: #d8dce4; vertical-alignment: center; horizontal-stretch: 1; }
+                        Text { text: v.kind; color: #9aa3b2; vertical-alignment: center; }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Mod loader"; width: 92px; color: #9aa3b2; vertical-alignment: center; }
+                ComboBox {
+                    model: root.loaders;
+                    current-index <=> root.loader;
+                    selected => { root.loader-changed(); }
+                }
+                ComboBox {
+                    model: root.loader-versions;
+                    current-index <=> root.loader-version;
+                    enabled: root.loader-versions.length > 0;
+                }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: "Create";
+                    enabled: root.selected != "" && (root.loader == 0 || root.loader-versions.length > 0);
+                    clicked => { root.create(); }
+                    horizontal-stretch: 1;
+                }
+                Button { text: "Modpacks…"; clicked => { root.modpacks(); } }
+                Button { text: "Import…"; clicked => { root.import(); } }
+                Button { text: "Cancel"; clicked => { root.close(); } }
+            }
+        }
+    }
+}

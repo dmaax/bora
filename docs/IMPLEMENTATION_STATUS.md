@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M33) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M34) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -662,10 +662,19 @@ are UI pieces on top).
 - Missing: folders, console, language, appearance, external tools, pinned Java versions,
   and everything M32 lists as missing.
 
+## M34 — Version and loader picker (2026-12-03)
+
+- **New…** lists the Minecraft versions (search, type filters) and the versions of NeoForge,
+  Forge, Fabric, Quilt or LiteLoader that fit (`crates/engine/src/create.rs`). The folder is
+  named after the instance, as in Prism. Offline, the lists of the last time are used.
+- Evidence: tests; manual run in a container: Fabric and NeoForge instances created here reach
+  the game's menu.
+- Missing: icon, template folder, downloading the game files on creation.
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,
-   loader picker for creation (needs meta index UI), version list (VER-08),
+   changing the version or loader of an existing instance (VER-09, LDR-07),
    shader packs / texture packs pages on the same resourcepack core, the
    servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's

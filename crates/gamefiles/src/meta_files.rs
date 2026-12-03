@@ -104,15 +104,20 @@ impl MetaFiles {
         Ok(bytes)
     }
 
-    /// Load `index.json`, `<uid>/index.json` and `<uid>/<version>.json`, each
-    /// verified against the level above. Returns the version file bytes.
-    pub async fn load_version(&self, uid: &str, version: &str, mode: NetMode) -> Result<Vec<u8>, MetaError> {
+    /// Load `index.json` and `<uid>/index.json`, verified against it.
+    pub async fn load_list(&self, uid: &str, mode: NetMode) -> Result<rl_meta::index::VersionList, MetaError> {
         let index = self.load("index.json", "", mode, false).await?;
         let index = rl_meta::index::MetaIndex::parse(&index).map_err(|_| MetaError::Invalid("index.json".into()))?;
         let pkg = index.get(uid).ok_or_else(|| MetaError::NotListed(uid.to_owned()))?;
         let list_rel = format!("{uid}/index.json");
         let list = self.load(&list_rel, &pkg.sha256, mode, false).await?;
-        let list = rl_meta::index::VersionList::parse(&list).map_err(|_| MetaError::Invalid(list_rel.clone()))?;
+        rl_meta::index::VersionList::parse(&list).map_err(|_| MetaError::Invalid(list_rel))
+    }
+
+    /// `load_list`, then `<uid>/<version>.json`, verified against the list.
+    /// Returns the version file bytes.
+    pub async fn load_version(&self, uid: &str, version: &str, mode: NetMode) -> Result<Vec<u8>, MetaError> {
+        let list = self.load_list(uid, mode).await?;
         let entry = list.get(version).ok_or_else(|| MetaError::NotListed(format!("{uid} {version}")))?;
         self.load(&format!("{uid}/{version}.json"), &entry.sha256, mode, false).await
     }

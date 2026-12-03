@@ -55,7 +55,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-02 | `instance.cfg` per-instance settings (name, iconKey, notes, times played, uuid, linkedInstances, shortcuts, ManagedPack*, Profiler, overrides…) | `BaseInstance.cpp:70-140`, `minecraft/MinecraftInstance.cpp:185-280` | C! | oracle | IT |
 | INST-03 | Instance types: `OneSix` (current), legacy `Legacy`/`Nostalgia` migration behavior | `InstanceList.cpp` | C! | fixture | IU |
 | INST-04 | Groups: `instgroups.json` v1 (`groups{name:{hidden,instances[]}}`, `ungrouped.hidden`), legacy location in instance dir | `InstanceList.cpp:750-900` | C! | oracle | IU |
-| INST-05 | Create vanilla instance (name, group, icon, MC version, optional loader) | `minecraft/VanillaInstanceCreationTask.cpp`, `ui/pages/modplatform/CustomPage.cpp` | C! | oracle (resulting dir tree) | NI |
+| INST-05 | Create vanilla instance (name, group, icon, MC version, optional loader) | `minecraft/VanillaInstanceCreationTask.cpp`, `ui/pages/modplatform/CustomPage.cpp` | C! | oracle (resulting dir tree) | P |
 | INST-06 | Instance template dir (`TemplateDir`) copied into new instances | `InstanceCreationTask.cpp` | | oracle | NI |
 | INST-07 | Copy/clone instance (options: keep playtime, copy saves, game options, resource/shader packs, servers, mods; link vs copy; symlink/hardlink/reflink (`filelink` helper)) | `InstanceCopyTask.cpp`, `ui/dialogs/CopyInstanceDialog.cpp`, `filelink/` | C! | oracle | NI |
 | INST-08 | Rename (display name vs folder renaming modes `InstRenamingMode`) | `BaseInstance.cpp`, `InstanceDirUpdate.cpp` | C! | oracle | NI |
@@ -85,7 +85,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-05 | Dependency resolution & update of components (`ComponentUpdateTask`): requires/equals/suggests, conflicts, volatile deps, removal of orphan dependency-only components | `minecraft/ComponentUpdateTask.cpp` | C! | oracle (resolved `mmc-pack.json`) | IT |
 | VER-06 | LaunchProfile assembly: apply components in order → main class, applet class, MC args, tweakers, libraries, natives, maven files, jar mods, traits, JVM args, agents, assets index, problems/severity | `minecraft/LaunchProfile.cpp`, `Component.cpp` | C! | oracle (launch argv) | IT |
 | VER-07 | Library resolution: Gradle specifiers (`GradleSpecifier`), rules (OS name/arch/version), natives classifiers incl. `${arch}`, local libraries in instance `libraries/`, `hint=local`, `hint=always-stale` | `minecraft/Library.cpp`, `Rule.cpp`, `GradleSpecifier.h` | C! | fixture (`GradleSpecifier_test`, `Library_test`) | IU |
-| VER-08 | Version list UI: filter by type (release/snapshot/old_alpha/old_beta/experiments), "latest", recommended | `ui/pages/instance/VersionPage.cpp`, `ui/dialogs/VersionSelectDialog.cpp` | | e2e (UI) | NI |
+| VER-08 | Version list UI: filter by type (release/snapshot/old_alpha/old_beta/experiments), "latest", recommended | `ui/pages/instance/VersionPage.cpp`, `ui/dialogs/VersionSelectDialog.cpp` | | e2e (UI) | P |
 | VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | NI |
 | VER-10 | "UseLatestMinecraftVersion" auto-update per type | `MinecraftInstance.cpp` | C! | unit | NI |
 | VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | P |
@@ -318,8 +318,8 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 3 | 14 |
-| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
+| 2. Instance management | 22 | 2 | 3 | 4 | 13 |
+| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 2 | 2 |
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 43 | 84 |
+| **Total** | 186 | 31 | 28 | 45 | 82 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

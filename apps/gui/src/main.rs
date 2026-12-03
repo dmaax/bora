@@ -10,6 +10,7 @@ slint::include_modules!();
 
 mod accounts;
 mod downloads;
+mod create;
 mod java;
 mod settings;
 mod list;
@@ -196,6 +197,7 @@ fn main() -> anyhow::Result<()> {
         let entries = entries.clone();
         move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running })
     };
+    create::setup(&ui, &data);
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected);
@@ -282,46 +284,6 @@ fn main() -> anyhow::Result<()> {
             if let Some(ui) = weak.upgrade() {
                 let state = if collapsed.borrow().contains(&group) { "collapsed" } else { "expanded" };
                 ui.set_status_text(SharedString::from(format!("Group {group} {state}")));
-            }
-        });
-    }
-
-    // ---- instance creation ----
-    {
-        let data = data.clone();
-        let rebuild = rebuild.clone();
-        let weak = ui.as_weak();
-        ui.on_create_instance(move || {
-            let Some(ui) = weak.upgrade() else { return };
-            let id = ui.get_create_id().to_string();
-            let name = ui.get_create_name().to_string();
-            let version = ui.get_create_version().to_string();
-            let group = ui.get_create_group().to_string();
-            let group = if group.is_empty() { None } else { Some(group) };
-            let name = if name.is_empty() { id.clone() } else { name };
-            let create = rl_instance::create::VanillaCreate {
-                minecraft_version: version,
-                loader: None,
-                name,
-                icon_key: "default".into(),
-                group,
-                managed: None,
-            };
-            match rl_instance::create::create_vanilla(&data, &id, &create) {
-                Ok(path) => {
-                    ui.set_show_create(false);
-                    ui.set_status_text(SharedString::from(format!("Created {}", path.display())));
-                    rebuild();
-                }
-                Err(e) => {
-                    ui.set_status_text(SharedString::from(format!("Create failed: {e}")));
-                }
-            }
-        });
-        let weak2 = ui.as_weak();
-        ui.on_cancel_create(move || {
-            if let Some(ui) = weak2.upgrade() {
-                ui.set_show_create(false);
             }
         });
     }
