@@ -4684,6 +4684,7 @@ dependencies = [
  "rl-modplatform",
  "rl-net",
  "rl-paths",
+ "rl-qtjson",
  "serde_json",
  "tempfile",
  "tokio",

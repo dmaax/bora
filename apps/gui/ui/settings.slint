@@ -1,0 +1,114 @@
+import { Button, CheckBox, ComboBox, LineEdit, ScrollView, TextEdit } from "std-widgets.slint";
+
+export enum SettingKind { group, check, text, number, lines, account }
+
+export struct SettingRow {
+    kind: SettingKind,
+    label: string,
+    text: string,
+    checked: bool,
+    group: int,  // index of its group's row
+    fixed: bool,  // a group that is always on
+}
+
+// Edit the settings of the selected instance.
+export component SettingsDialog inherits Rectangle {
+    in property <string> title;
+    in property <[SettingRow]> rows;
+    in property <[string]> accounts;
+    in property <string> message;
+    callback save();
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 640px);
+        height: min(root.height - 40px, 620px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: root.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            Text {
+                text: "Groups that are not checked use the launcher's settings.";
+                color: #9aa3b2;
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 6px;
+                    padding-right: 14px;
+                    for row in root.rows: HorizontalLayout {
+                        property <bool> on: root.rows[row.group].checked;
+                        spacing: 8px;
+                        padding-left: row.kind == SettingKind.group ? 0px : 24px;
+                        padding-top: row.kind == SettingKind.group ? 8px : 0px;
+                        if row.kind == SettingKind.group && row.fixed: Text {
+                            text: row.label;
+                            color: #d8dce4;
+                            font-weight: 700;
+                        }
+                        if (row.kind == SettingKind.group && !row.fixed) || row.kind == SettingKind.check: CheckBox {
+                            text: row.label;
+                            checked: row.checked;
+                            enabled: row.kind == SettingKind.group || on;
+                            toggled => { row.checked = self.checked; }
+                        }
+                        if row.kind != SettingKind.group && row.kind != SettingKind.check: Text {
+                            text: row.label;
+                            width: 170px;
+                            color: on ? #d8dce4 : #6b7280;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if row.kind == SettingKind.text || row.kind == SettingKind.number: LineEdit {
+                            text: row.text;
+                            enabled: on;
+                            input-type: row.kind == SettingKind.number ? InputType.number : InputType.text;
+                            edited(text) => { row.text = text; }
+                        }
+                        if row.kind == SettingKind.lines: TextEdit {
+                            text: row.text;
+                            enabled: on;
+                            height: 90px;
+                            edited(text) => { row.text = text; }
+                        }
+                        if row.kind == SettingKind.account: ComboBox {
+                            model: root.accounts;
+                            current-value: row.text;
+                            enabled: on && root.accounts.length > 0;
+                            selected(name) => { row.text = name; }
+                        }
+                    }
+                }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: "Save";
+                    clicked => { root.save(); }
+                }
+                Button {
+                    text: "Cancel";
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}

@@ -33,6 +33,7 @@ pub mod account;
 pub use account::Player;
 pub mod java;
 pub mod resources;
+pub mod settings;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
 const DISPLAY_NAME: &str = "Rust Launcher";

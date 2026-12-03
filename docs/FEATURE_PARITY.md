@@ -71,7 +71,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | NI |
 | INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | NI |
 | INST-20 | Instance window (paged dialog) with pages: Log, Version, Managed pack, Mods, Core mods, Nil mods, Resource packs, Global data packs, Texture packs, Shader packs, Notes, Worlds, Servers, Screenshots, Settings, Other logs | `InstancePageProvider.h` | | e2e (UI) | NI |
-| INST-21 | Per-instance settings page: Java path/args override, memory, window, console, custom commands, env, native workarounds, performance, game time, legacy fixes, account override, join-on-launch, mod download loaders | `ui/widgets/MinecraftSettingsWidget.*`, `ui/pages/instance/InstanceSettingsPage.h` | C! | oracle | NI |
+| INST-21 | Per-instance settings page: Java path/args override, memory, window, console, custom commands, env, native workarounds, performance, game time, legacy fixes, account override, join-on-launch, mod download loaders | `ui/widgets/MinecraftSettingsWidget.*`, `ui/pages/instance/InstanceSettingsPage.h` | C! | oracle | P |
 | INST-22 | Instance "broken"/crashed/running status, statusbar description | `minecraft/MinecraftInstance.cpp` | | unit | NI |
 
 ## 3. Components / version management (`mmc-pack.json`)
@@ -318,7 +318,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 2 | 15 |
+| 2. Instance management | 22 | 2 | 3 | 3 | 14 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
 | 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 37 | 90 |
+| **Total** | 186 | 31 | 28 | 38 | 89 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

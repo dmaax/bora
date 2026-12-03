@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M31) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M32) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -641,12 +641,23 @@ are UI pieces on top).
 - Missing: finding Java on Windows and macOS, choosing which Java to download or removing
   one, editing pinned paths, `*_JAVA_PATHS`. Archives (ARM) and macOS were only unit-tested.
 
+## M32 — Instance settings (2026-12-03)
+
+- **Instance → Settings…**: name, memory, Java arguments, window size, account, join on launch,
+  commands, environment, performance, native libraries, online fixes, game time. Groups
+  override the launcher's settings as in Prism; an invalid value saves nothing.
+- The list is data (`crates/engine/src/settings.rs`) and only has settings the launch follows.
+- An instance's account is used even if "Offline player" is selected.
+- Evidence: tests; manual run in a container: memory, window size and account were used by the game.
+- Missing: starting maximized (no screen size yet), MangoHud, GameMode, console and launcher
+  window behaviour, SDL, PermGen, skipping the Java check, mod download loaders, latest version.
+
 ## Next steps (in order)
 
-1. Grow the GUI: console wrap/pause, per-instance settings *editing*,
+1. Grow the GUI: console wrap/pause, global settings,
    loader picker for creation (needs meta index UI), version list (VER-08),
    shader packs / texture packs pages on the same resourcepack core, the
    servers page over M23's rl-nbt.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-3. Accounts: per-instance account choice, import of Prism's offline accounts, skins.
+3. Accounts: import of Prism's offline accounts, skins.

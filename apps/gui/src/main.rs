@@ -11,6 +11,7 @@ slint::include_modules!();
 mod accounts;
 mod downloads;
 mod java;
+mod settings;
 mod list;
 
 use std::cell::RefCell;
@@ -195,6 +196,7 @@ fn main() -> anyhow::Result<()> {
         let entries = entries.clone();
         move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running })
     };
+    settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected);
 
@@ -422,8 +424,8 @@ fn main() -> anyhow::Result<()> {
                 let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
                     rl_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
                     // The chosen account is the default now; an instance may override it.
-                    if let rl_engine::Player::Account(name) = &mut opts.player {
-                        *name = None;
+                    if matches!(opts.player, rl_engine::Player::Account(_)) || rl_engine::settings::account(opts.dir.as_deref(), &opts.instance)?.is_some() {
+                        opts.player = rl_engine::Player::Account(None);
                     }
                     rl_engine::launch(opts, sink).await
                 });
