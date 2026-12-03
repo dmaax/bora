@@ -73,7 +73,7 @@ fn parse_args() -> Command {
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["launch", instance] => {
             let player = player.unwrap_or(Player::Account(None));
-            Command::Launch(LaunchOptions { dir, instance: instance.to_owned(), player, net_offline, jars })
+            Command::Launch(LaunchOptions { dir, instance: instance.to_owned(), player, net_offline, jars, join_server: None })
         }
         ["login"] if !launch_only => Command::Login(dir),
         ["accounts"] if !launch_only => Command::Accounts(dir),

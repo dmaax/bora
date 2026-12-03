@@ -221,3 +221,10 @@ Prism asks and goes on; we refuse. Renaming replaces only the name in `level.dat
 writes the whole file anew. Copies and imports appear in `saves` when complete, without
 `session.lock`. Backups, which Prism does not make, are zip files in `backups` like Minecraft's.
 Tests: `crates/engine/src/worlds.rs`, `crates/nbt/src/lib.rs`.
+
+## D-026 · 2026-12-03 · Accepted — Editing servers keeps what Minecraft stores
+
+Prism drops unknown fields of `servers.dat`, such as `hidden`, so direct connections appear in the
+game's list. We keep them and do not show hidden servers. A list that is damaged, or was changed
+since it was shown, is not overwritten.
+Tests: `crates/engine/src/servers.rs`, `crates/resources/src/servers.rs`.

@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M37) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M38) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -696,12 +696,19 @@ are UI pieces on top).
   backed up, deleted, and the imported backup was played. The file picker of Import was not exercised.
 - Missing: icons, data packs, world tools, joining a world from the list, world downloads.
 
+## M38 — Servers (2026-12-03)
+
+- **Servers** tab (`engine::servers`): list, add, edit, remove, reorder and join (`LaunchOptions::join_server`).
+- Evidence: tests; manual run in a container: Minecraft 1.21.4 showed the edited list, and **Join**
+  made it connect to the address (nothing listened there, so no server was entered).
+- Missing: server status (players online, SRV records) and icons.
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,
    the rest of the version page (VER-09),
-   shader packs / texture packs pages on the same resourcepack core, the
-   servers page over M23's rl-nbt.
+   shader packs / texture packs pages on the same resourcepack core,
+   screenshots, server status (RES-10).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

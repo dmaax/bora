@@ -35,6 +35,7 @@ pub mod java;
 pub mod create;
 pub mod manage;
 pub mod resources;
+pub mod servers;
 pub mod settings;
 pub mod worlds;
 
@@ -51,6 +52,8 @@ pub struct LaunchOptions {
     pub player: Player,
     pub net_offline: bool,
     pub jars: Option<PathBuf>,
+    /// The address of a server to join, instead of what the settings say.
+    pub join_server: Option<String>,
 }
 
 /// Where the pipeline reports progress and console lines (CLI: stdout/stderr
@@ -403,13 +406,14 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // Command line
     let settings = LaunchSettings::from_settings(&inst, &global)?;
     let c = LaunchContext { instance: &instance, settings: &settings, profile, runtime: &ctx, host: &host, branding: &branding };
-    let target = settings.join_server_on_launch.then(|| {
+    let chosen = opts.join_server.as_deref().map(|address| MinecraftTarget::parse(address, false));
+    let target = chosen.or_else(|| settings.join_server_on_launch.then(|| {
         if !settings.join_server_on_launch_address.is_empty() {
             MinecraftTarget::parse(&settings.join_server_on_launch_address, false)
         } else {
             MinecraftTarget::parse(&settings.join_world_on_launch, true)
         }
-    });
+    }));
     let game_env = create_launch_environment(&c, &raw, &PerformanceHost::default());
     let jars = helper_jars(opts.jars.as_deref())?;
     let mut argv = rl_launch::process_invocation(&c, &jars, &game_env);

@@ -35,6 +35,8 @@ pub struct Server {
     pub accepts_textures: AcceptsTextures,
     /// PNG bytes (base64 in NBT; empty = absent).
     pub icon: Vec<u8>,
+    /// What else Minecraft stores, such as `hidden`. Prism loses it.
+    pub other: BTreeMap<String, Value>,
 }
 
 impl Server {
@@ -42,16 +44,25 @@ impl Server {
         Server { name: name.into(), address: address.into(), ..Default::default() }
     }
 
+    /// Minecraft keeps direct connections in the list, but does not show them.
+    pub fn hidden(&self) -> bool {
+        self.other.get("hidden").and_then(Value::as_byte).is_some_and(|b| b != 0)
+    }
+
     /// `Server(nbt::tag_compound&)`.
     fn from_compound(c: &BTreeMap<String, Value>) -> Server {
         let mut out = Server {
             name: c.get("name").and_then(Value::as_str).unwrap_or_default().to_owned(),
             address: c.get("ip").and_then(Value::as_str).unwrap_or_default().to_owned(),
+            other: c.clone(),
             ..Default::default()
         };
+        for known in ["name", "ip", "icon", "acceptTextures"] {
+            out.other.remove(known);
+        }
         if let Some(icon) = c.get("icon").and_then(Value::as_str) {
             use base64::Engine;
-            out.icon = base64::engine::general_purpose::STANDARD.decode(icon).unwrap_or_default();
+            out.icon = base64::engine::general_purpose::STANDARD.decode(icon.replace(['\r', '\n'], "")).unwrap_or_default();
         }
         if let Some(b) = c.get("acceptTextures").and_then(Value::as_byte) {
             out.accepts_textures = if b != 0 { AcceptsTextures::Always } else { AcceptsTextures::Never };
@@ -61,7 +72,7 @@ impl Server {
 
     /// `Server::serialize`.
     fn to_compound(&self) -> BTreeMap<String, Value> {
-        let mut c = BTreeMap::new();
+        let mut c = self.other.clone();
         c.insert("name".to_string(), Value::String(self.name.trim().to_owned()));
         c.insert("ip".to_string(), Value::String(self.address.trim().to_owned()));
         if !self.icon.is_empty() {
@@ -90,15 +101,20 @@ pub fn load(path: &Path) -> Result<Vec<Server>, rl_nbt::NbtError> {
         .collect())
 }
 
-/// `ServersModel::saveInternal` — write `<game_root>/servers.dat` (uncompressed).
-pub fn save(path: &Path, servers: &[Server]) -> std::io::Result<()> {
+/// The content of `servers.dat` (uncompressed).
+pub fn to_bytes(servers: &[Server]) -> Vec<u8> {
     let list: Vec<Value> = servers
         .iter()
         .map(|s| Value::Compound(s.to_compound()))
         .collect();
     let mut root = BTreeMap::new();
     root.insert("servers".to_string(), Value::List(list));
-    std::fs::write(path, write_compound("", &Value::Compound(root)))
+    write_compound("", &Value::Compound(root))
+}
+
+/// `ServersModel::saveInternal` — write `<game_root>/servers.dat`.
+pub fn save(path: &Path, servers: &[Server]) -> std::io::Result<()> {
+    std::fs::write(path, to_bytes(servers))
 }
 
 #[cfg(test)]
@@ -110,7 +126,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join(FILE_NAME);
         let servers = vec![
-            Server { name: " Hypixel ".into(), address: " mc.hypixel.net ".into(), icon: vec![1, 2, 3], accepts_textures: AcceptsTextures::Always },
+            Server { name: " Hypixel ".into(), address: " mc.hypixel.net ".into(), icon: vec![1, 2, 3], accepts_textures: AcceptsTextures::Always, other: BTreeMap::from([("hidden".into(), Value::Byte(1))]) },
             Server { name: "Local".into(), address: "127.0.0.1:25565".into(), ..Default::default() },
             Server { name: "No Tex".into(), address: "n".into(), accepts_textures: AcceptsTextures::Never, ..Default::default() },
         ];
@@ -121,6 +137,7 @@ mod tests {
         assert_eq!(back[0].address, "mc.hypixel.net");
         assert_eq!(back[0].icon, vec![1, 2, 3]);
         assert_eq!(back[0].accepts_textures, AcceptsTextures::Always);
+        assert!(back[0].hidden() && !back[1].hidden());
         // ASK stays absent
         assert_eq!(back[1].accepts_textures, AcceptsTextures::Ask);
         assert_eq!(back[2].accepts_textures, AcceptsTextures::Never);

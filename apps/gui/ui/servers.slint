@@ -1,0 +1,113 @@
+import { Button, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+
+export enum ServerAction { refresh, add, edit, remove, up, down, join }
+
+export struct ServerRow {
+    name: string,
+    address: string,
+}
+
+// The multiplayer servers of the selected instance.
+export component ServersPage inherits VerticalLayout {
+    in property <[ServerRow]> servers;
+    in property <bool> has-instance;
+    in property <bool> busy;
+    in property <string> message;
+    in-out property <int> selected: -1;
+    property <bool> has-server: root.selected >= 0 && root.selected < root.servers.length;
+    callback action(ServerAction);
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        Text {
+            text: "Servers (" + root.servers.length + ")";
+            color: #d8dce4;
+            font-weight: 700;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Button { text: "Join"; enabled: root.has-server && !root.busy; clicked => { root.action(ServerAction.join); } }
+        Button { text: "Add…"; enabled: root.has-instance; clicked => { root.action(ServerAction.add); } }
+        Button { text: "Edit…"; enabled: root.has-server; clicked => { root.action(ServerAction.edit); } }
+        Button { text: "Remove…"; enabled: root.has-server; clicked => { root.action(ServerAction.remove); } }
+        Button { text: "Up"; enabled: root.has-server && root.selected > 0; clicked => { root.action(ServerAction.up); } }
+        Button { text: "Down"; enabled: root.has-server && root.selected + 1 < root.servers.length; clicked => { root.action(ServerAction.down); } }
+        Button { text: "Refresh"; enabled: root.has-instance; clicked => { root.action(ServerAction.refresh); } }
+    }
+    if root.message != "": Text {
+        text: root.message;
+        color: #7d8391;
+        wrap: word-wrap;
+    }
+    ListView {
+        vertical-stretch: 1;
+        for s[i] in root.servers: Rectangle {
+            height: 40px;
+            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            TouchArea { clicked => { root.selected = i; } }
+            VerticalLayout {
+                alignment: center;
+                padding-left: 8px;
+                Text { text: s.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                Text { text: s.address; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+            }
+        }
+    }
+}
+
+// Adds, edits or removes a server.
+export component ServerDialog inherits Rectangle {
+    in property <ServerAction> action;
+    in property <string> message;
+    in-out property <string> name;
+    in-out property <string> address;
+    in-out property <int> textures;
+    callback accept();
+    callback close();
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 440px);
+        height: layout.preferred-height;
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: root.action == ServerAction.add ? "Add server" : root.action == ServerAction.edit ? "Edit server" : "Remove " + root.name;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            if root.action != ServerAction.remove: HorizontalLayout {
+                Text { text: "Name"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.name; placeholder-text: "Minecraft Server"; }
+            }
+            if root.action != ServerAction.remove: HorizontalLayout {
+                Text { text: "Address"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> root.address; }
+            }
+            if root.action != ServerAction.remove: HorizontalLayout {
+                Text { text: "Resource packs"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                ComboBox { model: ["Ask to download", "Always download", "Never download"]; current-index <=> root.textures; }
+            }
+            if root.message != "": Text {
+                text: root.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button { text: root.action == ServerAction.remove ? "Remove" : "Save"; clicked => { root.accept(); } }
+                Button { text: "Cancel"; clicked => { root.close(); } }
+            }
+        }
+    }
+}

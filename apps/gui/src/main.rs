@@ -13,6 +13,7 @@ mod downloads;
 mod create;
 mod java;
 mod manage;
+mod servers;
 mod settings;
 mod worlds;
 mod list;
@@ -160,8 +161,9 @@ fn main() -> anyhow::Result<()> {
                     Ok(code) => format!("Instance {id} exited with code {code}"),
                     Err(e) => format!("Instance {id}: {e}"),
                 }));
-                // The game may have changed its worlds.
+                // The game may have changed them.
                 ui.invoke_world_action(WorldAction::Refresh);
+                ui.invoke_server_action(ServerAction::Refresh);
             }
         });
         std::mem::forget(_pump); // keep pumping for the whole run
@@ -205,6 +207,7 @@ fn main() -> anyhow::Result<()> {
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
     worlds::setup(&ui, &data, selected.clone());
+    servers::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, selected.clone());
 
     // refresh the rows from the cached entries/groups (collapse toggles)
@@ -262,6 +265,7 @@ fn main() -> anyhow::Result<()> {
                 ui.set_resource_packs_title("Resource Packs".into());
             }
             ui.invoke_world_action(WorldAction::Refresh);
+            ui.invoke_server_action(ServerAction::Refresh);
         })
     };
     {
@@ -386,6 +390,8 @@ fn main() -> anyhow::Result<()> {
         let entries = entries.clone();
         let rows = rows.clone();
         ui.on_launch_selected(move || {
+            let join = ui_handle.get_join_server();
+            ui_handle.set_join_server("".into());
             let id = entries.borrow().iter().find(|e| e.selected).map(|e| e.id.clone());
             let Some(id) = id else {
                 ui_handle.set_status_text(SharedString::from("No instance selected"));
@@ -409,6 +415,7 @@ fn main() -> anyhow::Result<()> {
                 player,
                 net_offline: ui_handle.get_work_offline(),
                 jars: None,
+                join_server: (!join.is_empty()).then(|| join.into()),
             };
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();

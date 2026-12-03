@@ -2,6 +2,7 @@ import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } fr
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
 import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
+import { ServerAction, ServerDialog, ServerRow, ServersPage } from "servers.slint";
 import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ImportDialog } from "import.slint";
@@ -173,6 +174,20 @@ export component MainWindow inherits Window {
     in-out property <string> world-dialog-name;
     callback world-action(WorldAction);
     callback accept-world-dialog();
+
+    // servers tab and its dialog
+    in property <[ServerRow]> servers;
+    in property <string> servers-message;
+    in-out property <int> server-selected: -1;
+    in-out property <string> join-server;  // for the next launch
+    in-out property <bool> show-server-dialog: false;
+    in-out property <ServerAction> server-dialog-action;
+    in property <string> server-dialog-message;
+    in-out property <string> server-dialog-name;
+    in-out property <string> server-dialog-address;
+    in-out property <int> server-dialog-textures;
+    callback server-action(ServerAction);
+    callback accept-server-dialog();
 
     // settings dialog
     in-out property <bool> show-settings: false;
@@ -537,6 +552,17 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
+                    title: "Servers";
+                    ServersPage {
+                        servers: root.servers;
+                        has-instance: root.details-title != "";
+                        busy: root.busy || (root.plays-offline && root.offline-name == "");
+                        message: root.servers-message;
+                        selected <=> root.server-selected;
+                        action(a) => { root.server-action(a); }
+                    }
+                }
+                Tab {
                     title: "Instance";
                     VerticalLayout {
                         padding: 8px;
@@ -772,6 +798,16 @@ export component MainWindow inherits Window {
         name <=> root.world-dialog-name;
         accept => { root.accept-world-dialog(); }
         close => { root.show-world-dialog = false; }
+    }
+
+    if root.show-server-dialog: ServerDialog {
+        action: root.server-dialog-action;
+        message: root.server-dialog-message;
+        name <=> root.server-dialog-name;
+        address <=> root.server-dialog-address;
+        textures <=> root.server-dialog-textures;
+        accept => { root.accept-server-dialog(); }
+        close => { root.show-server-dialog = false; }
     }
 
     if root.show-settings: SettingsDialog {

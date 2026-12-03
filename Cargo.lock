@@ -4749,6 +4749,7 @@ dependencies = [
  "rl-net",
  "rl-paths",
  "rl-qtjson",
+ "rl-resources",
  "serde_json",
  "tempfile",
  "tokio",
