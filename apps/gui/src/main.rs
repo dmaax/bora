@@ -187,7 +187,7 @@ fn main() -> anyhow::Result<()> {
     accounts::setup(&ui, &data);
     downloads::setup(&ui, &data, {
         let entries = entries.clone();
-        move || entries.borrow().iter().find(|e| e.selected).map(|e| (e.id.clone(), e.label.clone()))
+        move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running })
     });
 
     // refresh the rows from the cached entries/groups (collapse toggles)
@@ -470,6 +470,7 @@ fn refresh_resource_packs(ui: &MainWindow, packs: &Rc<VecModel<crate::PackRow>>,
     let rows: Vec<crate::PackRow> = std::fs::read_dir(&dir)
         .map(|rd| {
             rd.flatten()
+                .filter(|e| !e.file_name().to_string_lossy().starts_with('.')) // `.index`
                 .map(|e| e.path())
                 .filter(|p| p.is_dir() || p.extension().is_some_and(|x| x == "zip"))
                 .map(|p| {

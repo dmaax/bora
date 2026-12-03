@@ -1,0 +1,53 @@
+{
+ "147681418d8729790fe7712163706d5209a5e6c90ffe81867020f70595ef5ede8037586ca4eb8239e540b1375dca4a0bbfbbe86c61c488aabf9b702520b7afe5": {
+  "game_versions": [
+   "1.21.4"
+  ],
+  "loaders": [
+   "fabric",
+   "quilt"
+  ],
+  "environment": "client_only",
+  "id": "7iGb2ltH",
+  "project_id": "mOgUt4GM",
+  "author_id": "uF4fzWRt",
+  "featured": false,
+  "name": "v13.0.3 for 1.21.4",
+  "version_number": "13.0.3",
+  "changelog": "- Removed redundant stacetrace logging for mod icon errors\n- Updated Ukrainian translation\n- Fix scroll position being reset when returning to the Mods screen\n- Optimize description rendering\n- Make generated mods appear as children of their containing mod",
+  "changelog_url": null,
+  "date_published": "2025-03-11T21:49:43.167175Z",
+  "downloads": 4404678,
+  "version_type": "release",
+  "status": "listed",
+  "requested_status": null,
+  "files": [
+   {
+    "id": "zfmgS5fB",
+    "hashes": {
+     "sha512": "147681418d8729790fe7712163706d5209a5e6c90ffe81867020f70595ef5ede8037586ca4eb8239e540b1375dca4a0bbfbbe86c61c488aabf9b702520b7afe5",
+     "sha1": "4cab0014a7223c6988fde70064579dc66ef8f000"
+    },
+    "url": "https://cdn.modrinth.com/data/mOgUt4GM/versions/7iGb2ltH/modmenu-13.0.3.jar",
+    "filename": "modmenu-13.0.3.jar",
+    "primary": true,
+    "size": 1050777,
+    "file_type": null
+   }
+  ],
+  "dependencies": [
+   {
+    "version_id": null,
+    "project_id": "eXts2L7r",
+    "file_name": null,
+    "dependency_type": "required"
+   },
+   {
+    "version_id": null,
+    "project_id": "P7dR8mSH",
+    "file_name": null,
+    "dependency_type": "required"
+   }
+  ]
+ }
+}

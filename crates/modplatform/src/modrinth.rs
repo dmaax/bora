@@ -1,5 +1,6 @@
 //! Modrinth API v2.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use rl_net::{Download, DownloadOutcome, NetJob, Sink};
@@ -63,6 +64,8 @@ pub struct Version {
     pub file_name: String,
     pub hash_format: &'static str,
     pub hash: String,
+    /// Markdown; only filled by [`Modrinth::latest`].
+    pub changelog: String,
 }
 
 pub struct Modrinth {
@@ -109,8 +112,13 @@ fn project(v: &Value) -> Option<Project> {
     })
 }
 
+fn is_primary(file: &Value) -> bool {
+    file.get("primary").and_then(Value::as_bool) == Some(true)
+}
+
 /// `Modrinth::loadIndexedPackVersion`. `None` = not installable or malformed.
-fn version(v: &Value) -> Option<Version> {
+/// Takes the file with the sha512 `installed`, if there is one.
+fn version(v: &Value, installed: &str) -> Option<Version> {
     let strings = |key: &str| -> Option<Vec<&str>> { v.get(key)?.as_array().map(|a| a.iter().filter_map(Value::as_str).collect()) };
     let mut minecraft = Vec::new();
     for raw in strings("game_versions")? {
@@ -123,7 +131,8 @@ fn version(v: &Value) -> Option<Version> {
     }
     let loaders = strings("loaders")?;
     let files = v.get("files")?.as_array()?;
-    let file = files.iter().find(|f| f.get("primary").and_then(Value::as_bool) == Some(true)).or(files.last())?;
+    let same = |f: &&Value| f.pointer("/hashes/sha512").and_then(Value::as_str) == Some(installed);
+    let file = files.iter().find(same).or_else(|| files.iter().find(|f| is_primary(f))).or(files.last())?;
     // Unlike Prism, files without a hash are not installed (D-018).
     let (hash_format, hash) = ["sha512", "sha1"].into_iter().find_map(|h| Some((h, text(file.get("hashes")?, h)?)))?;
     let dependencies = v.get("dependencies").and_then(Value::as_array).into_iter().flatten().map(|d| Dependency {
@@ -153,13 +162,26 @@ fn version(v: &Value) -> Option<Version> {
         file_name: safe_file_name(&text(file, "filename")?).ok()?,
         hash_format,
         hash,
+        changelog: text(v, "changelog").unwrap_or_default(),
     })
 }
 
 impl Modrinth {
     async fn get(&self, path: &str) -> Result<Value, Error> {
+        self.request(path, None).await
+    }
+
+    async fn post(&self, path: &str, body: Value) -> Result<serde_json::Map<String, Value>, Error> {
+        match self.request(path, Some(body.to_string().into_bytes())).await? {
+            Value::Object(o) => Ok(o),
+            _ => Err(Error::Response),
+        }
+    }
+
+    async fn request(&self, path: &str, body: Option<Vec<u8>>) -> Result<Value, Error> {
         let mut d = Download::new(format!("{}{path}", self.base), Sink::Memory);
         d.auto_retry_429 = true;
+        d.body = body;
         if !self.token.is_empty() {
             d.headers.push(("Authorization".into(), self.token.clone()));
         }
@@ -193,13 +215,44 @@ impl Modrinth {
             path += &format!("&loaders={}", encode(&json!(loaders).to_string()));
         }
         let v = self.get(&(path + "&include_changelog=false")).await?;
-        let mut out: Vec<Version> = v.as_array().ok_or(Error::Response)?.iter().filter_map(version).collect();
+        let mut out: Vec<Version> = v.as_array().ok_or(Error::Response)?.iter().filter_map(|v| version(v, "")).collect();
         out.sort_by(|a, b| b.date.cmp(&a.date));
         Ok(out)
     }
 
     pub async fn version(&self, id: &str) -> Result<Version, Error> {
-        version(&self.get(&format!("/version/{}", encode(id))).await?).ok_or(Error::Response)
+        version(&self.get(&format!("/version/{}", encode(id))).await?, "").ok_or(Error::Response)
+    }
+
+    pub async fn projects(&self, ids: &[&str]) -> Result<Vec<Project>, Error> {
+        let v = self.get(&format!("/projects?ids={}", encode(&json!(ids).to_string()))).await?;
+        Ok(v.as_array().ok_or(Error::Response)?.iter().filter_map(project).collect())
+    }
+
+    /// `currentVersions`: the versions these sha512 hashes belong to.
+    pub async fn by_hash(&self, hashes: &[String]) -> Result<HashMap<String, Version>, Error> {
+        let found = self.post("/version_files", json!({ "hashes": hashes, "algorithm": "sha512" })).await?;
+        Ok(found.into_iter().filter_map(|(hash, v)| Some((hash.clone(), version(&v, &hash)?))).collect())
+    }
+
+    /// `latestVersions`, by installed sha512. `None` = there is a version, but
+    /// it is not clear which of its files to use.
+    pub async fn latest(&self, hashes: &[String], loader: Option<&str>, minecraft: &str, release_types: &[String]) -> Result<HashMap<String, Option<Version>>, Error> {
+        let mut body = json!({ "hashes": hashes, "algorithm": "sha512", "game_versions": [to_modrinth(minecraft)] });
+        if let Some(loader) = loader {
+            body["loaders"] = json!([loader]);
+        }
+        if !release_types.is_empty() {
+            body["version_types"] = json!(release_types);
+        }
+        let found = self.post("/version_files/update", body).await?;
+        // `isPreferred`: a file named after the loader comes before the primary one.
+        let unclear = |v: &Value| {
+            let named = |f: &Value| loader.is_some_and(|l| text(f, "filename").is_some_and(|n| n.contains(l)));
+            let mut files = v.get("files").and_then(Value::as_array).into_iter().flatten();
+            files.clone().count() > 1 && files.find(|f| is_primary(f) || named(f)).is_some_and(|f| !is_primary(f))
+        };
+        Ok(found.into_iter().map(|(hash, v)| (hash.clone(), version(&v, &hash).filter(|_| !unclear(&v)))).collect())
     }
 }
 
@@ -217,9 +270,9 @@ mod tests {
     #[test]
     fn files_without_a_hash_are_skipped() {
         let mut v: Value = serde_json::from_str::<Value>(include_str!("../../../tests/fixtures/modrinth/versions-mOgUt4GM.json")).unwrap()[0].take();
-        assert!(version(&v).is_some());
+        assert!(version(&v, "").is_some());
         v["files"][0]["hashes"] = json!({});
-        assert!(version(&v).is_none());
+        assert!(version(&v, "").is_none());
     }
 
     #[test]

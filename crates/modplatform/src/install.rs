@@ -54,7 +54,7 @@ fn existing_files(folder: &Path) -> Vec<String> {
 }
 
 impl Target {
-    fn index(&self) -> PathBuf {
+    pub(crate) fn index(&self) -> PathBuf {
         self.folder.join(".index")
     }
 
@@ -154,6 +154,11 @@ impl Target {
         let old = packwiz::read_all(&self.index()).into_iter().find(|m| m.provider == "modrinth" && m.project_id == item.project.id);
         if let Some(old) = old.filter(|m| m.file_name != item.version.file_name) {
             ResourceFolder::new(&self.folder).uninstall(&old.file_name);
+        }
+        // A disabled file of the same name was replaced too.
+        match std::fs::remove_file(self.folder.join(format!("{}.disabled", item.version.file_name))) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => {}
         }
         packwiz::write(&self.index(), &item.project, &item.version)
     }

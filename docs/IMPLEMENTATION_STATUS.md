@@ -1,6 +1,6 @@
 # Implementation Status
 
-Last update: 2026-12-03 (after M26) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
+Last update: 2026-12-03 (after M27) · Reference: Prism Launcher 12.0.0 · Toolchain: Rust 1.100.1
 
 Feature-level status lives in `FEATURE_PARITY.md` (single source of truth for
 IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
@@ -582,9 +582,19 @@ are UI pieces on top).
   in a container against the real API: Mod Menu, Sodium Extra and their dependencies
   installed, replaced by other versions, and loaded by Fabric 1.21.4 up to the game's first
   screen. Prism reading our `.pw.toml` files has **not** been checked with the oracle.
-- Missing: CurseForge, shader/texture/data packs, sort and category filters, updates
-  (RES-12), hash lookup, `ModDownloadLoaders`, the `modrinth-download-meta` header, download
+- Missing: CurseForge, shader/texture/data packs, sort and category filters,
+  `ModDownloadLoaders`, the `modrinth-download-meta` header, download
   progress, and Prism's review step (dependencies are installed without asking).
+
+## M27 — Updates for mods and resource packs (2026-12-03)
+
+- **"Check for updates"** in both tabs: old and new version, changelog, choice of what to
+  update; disabled resources start unchecked, locked ones are skipped, and
+  `ModUpdateReleaseTypes` applies. Files without metadata are identified by sha512.
+- Evidence: tests over recorded API responses; manual run in a container against the real
+  API (an unindexed Mod Menu and a disabled Sodium updated; a resource pack installed and checked).
+- Missing: CurseForge (incl. murmur2), updating only selected mods, locking from the GUI,
+  reinstalling files whose metadata remains, "Verify Dependencies" as its own action.
 
 ## Next steps (in order)
 

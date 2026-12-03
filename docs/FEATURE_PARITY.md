@@ -125,8 +125,8 @@ meta) except where noted.
 | RES-09 | Worlds: list (`level.dat` NBT: name, seed, game type, last played, size, icon), copy/rename/delete/backup, copy seed, MCEdit/world tools (`WorldTools`), install/import world zip | `minecraft/World.cpp`, `WorldList.cpp`, `WorldTasks.cpp` | C! | fixture (`WorldSaveParse_test`) | NI |
 | RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | P |
 | RES-11 | Screenshots: thumbnail grid, rename, delete, open folder, upload (Imgur — needs client ID) | `ui/pages/instance/ScreenshotsPage.cpp` | | e2e (UI) | NI |
-| RES-12 | Resource updates: check updates for mods/packs with metadata (Modrinth/CurseForge), `ModUpdateReleaseTypes` filter, changelogs, select updates | `modplatform/*CheckUpdate.cpp`, `ui/dialogs/ResourceUpdateDialog.cpp` | C! | contract | NI |
-| RES-13 | Ensure metadata: compute hashes (sha1/sha512/murmur2-CF fingerprint) and look up existing files on platforms | `modplatform/EnsureMetadataTask.cpp`, `modplatform/helpers/HashUtils.cpp` | C! | contract + unit (murmur2 vectors) | NI |
+| RES-12 | Resource updates: check updates for mods/packs with metadata (Modrinth/CurseForge), `ModUpdateReleaseTypes` filter, changelogs, select updates | `modplatform/*CheckUpdate.cpp`, `ui/dialogs/ResourceUpdateDialog.cpp` | C! | contract | P |
+| RES-13 | Ensure metadata: compute hashes (sha1/sha512/murmur2-CF fingerprint) and look up existing files on platforms | `modplatform/EnsureMetadataTask.cpp`, `modplatform/helpers/HashUtils.cpp` | C! | contract + unit (murmur2 vectors) | P |
 | RES-14 | Mod dependencies resolution on download (`ModDependenciesDisabled`) | `minecraft/mod/tasks/GetModDependenciesTask.cpp` | | contract | IU |
 | RES-15 | Export mod list (HTML/Markdown/plaintext/JSON/CSV/custom template) | `modplatform/helpers/ExportToModList.cpp` | | oracle | NI |
 | RES-16 | Downloads-folder watcher (`DownloadsDir`, recursive, move vs copy) for blocked mods | `ui/dialogs/BlockedModsDialog.cpp` | | unit | NI |
@@ -321,7 +321,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 2. Instance management | 22 | 2 | 3 | 1 | 16 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 1 | 3 |
 | 4. Mod loaders | 8 | 5 | 0 | 2 | 1 |
-| 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 6 | 11 |
+| 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 8 | 9 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 0 | 0 | 0 | 15 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 25 | 102 |
+| **Total** | 186 | 31 | 28 | 27 | 100 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

@@ -92,7 +92,7 @@ java/build.sh          # -> target/java/{NewLaunch,NewLaunchLegacy,JavaCheck}.ja
 | `crates/net` | Download engine (reqwest + rustls) and Prism-compatible `metacache` |
 | `crates/gamefiles` | Meta chain loading, library / FML / asset planning and download |
 | `crates/auth` | Microsoft login/refresh, account list, keychain |
-| `crates/modplatform` | Modrinth search/install, packwiz metadata |
+| `crates/modplatform` | Modrinth search/install/update, packwiz metadata |
 | `crates/launch` | JVM args, launch script, environments, Java check, natives, spawning |
 | `apps/cli` | `rl` binary: `rl [-d DIR] launch <id> [--profile NAME \| --offline NAME]`, `login`, `accounts`, `logout` |
 | `java/` | Vendored Prism launch helper + JavaCheck (Java, GPL-3.0) |
@@ -130,7 +130,7 @@ game-log parsing layer (log4j XML + level guessing, validated against Prism's
 own test data), the UI-toolkit spike (D-004 accepted: Slint primary, egui
 fallback) and the first UI layer (api/engine crates + `rl-gui` window with
 instance list, launch and live console — M15) and Microsoft accounts (M24 engine
-and CLI, M25 GUI) and Modrinth search/install (M26) are done. Not started: CurseForge,
+and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) are done. Not started: CurseForge,
 modpacks, Java management, updater, packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key), D-012 (name).

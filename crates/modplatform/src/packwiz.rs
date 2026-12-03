@@ -18,6 +18,12 @@ pub struct Metadata {
     pub provider: &'static str,
     pub project_id: String,
     pub version_id: String,
+    pub version_number: String,
+    pub loaders: Vec<String>,
+    pub hash_format: String,
+    pub hash: String,
+    /// Excluded from updates.
+    pub locked: bool,
 }
 
 fn id(v: &Value) -> String {
@@ -28,14 +34,29 @@ fn id(v: &Value) -> String {
 pub fn read(path: &Path) -> Option<Metadata> {
     let t: Table = std::fs::read_to_string(path).ok()?.parse().ok()?;
     let text = |key: &str| t.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-    t.get("download")?.as_table()?;
+    let download = t.get("download")?.as_table()?;
+    let hash = |key: &str| download.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
+    let loaders = t.get("x-prismlauncher-loaders").and_then(Value::as_array).into_iter().flatten();
     let update = t.get("update")?;
     let (provider, project_id, version_id) = match (update.get("curseforge"), update.get("modrinth")) {
         (Some(c), _) => ("curseforge", id(c.get("project-id")?), id(c.get("file-id")?)),
         (_, Some(m)) => ("modrinth", id(m.get("mod-id")?), id(m.get("version")?)),
         _ => return None,
     };
-    Some(Metadata { path: path.to_owned(), name: text("name"), file_name: text("filename"), side: text("side"), provider, project_id, version_id })
+    Some(Metadata {
+        path: path.to_owned(),
+        name: text("name"),
+        file_name: text("filename"),
+        side: text("side"),
+        provider,
+        project_id,
+        version_id,
+        version_number: text("x-prismlauncher-version-number"),
+        loaders: loaders.filter_map(Value::as_str).map(str::to_owned).collect(),
+        hash_format: hash("hash-format"),
+        hash: hash("hash"),
+        locked: t.get("x-prismlauncher-lock-update").and_then(Value::as_bool).unwrap_or(false),
+    })
 }
 
 pub fn read_all(index: &Path) -> Vec<Metadata> {

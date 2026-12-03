@@ -4648,6 +4648,7 @@ dependencies = [
  "rl-modplatform",
  "rl-net",
  "rl-paths",
+ "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",

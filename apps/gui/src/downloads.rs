@@ -1,14 +1,14 @@
-//! The "Download…" dialog: Modrinth search and installation, over
+//! The "Download…" and "Check for updates" dialogs: Modrinth, over
 //! `rl_engine::resources`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rl_engine::resources::{Catalog, Kind, Project, Version};
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel, Weak};
+use rl_engine::resources::{Catalog, Item, Kind, Project, Update, Version};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;
-use crate::{MainWindow, ProjectRow};
+use crate::{MainWindow, ProjectRow, UpdateRow};
 
 /// `ResourceAPI::SearchPageSize`
 const PAGE: usize = 25;
@@ -23,6 +23,13 @@ struct State {
     projects: Vec<Project>,
     selected: Option<usize>,
     versions: Vec<Version>,
+    updates: Vec<Update>,
+}
+
+pub struct Selected {
+    pub id: String,
+    pub name: String,
+    pub running: bool,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -51,7 +58,7 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
             ui.invoke_resource_packs_refresh();
             let mut s = state.lock().unwrap();
             if let Err(e) = &result
-                && (s.session != session || !ui.get_show_download())
+                && (s.session != session || !(ui.get_show_download() || ui.get_show_updates()))
             {
                 ui.set_status_text(format!("{e:#}").into());
             }
@@ -108,19 +115,83 @@ fn search(ui: &MainWindow, state: &Shared, data: &Path, query: String) {
     });
 }
 
-pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Option<(String, String)> + 'static) {
+/// Starts a new dialog for the instance.
+fn begin(state: &Shared, mods: bool, instance: String) {
+    let mut s = state.lock().unwrap();
+    let session = s.session + 1;
+    *s = State { session, kind: Some(if mods { Kind::Mod } else { Kind::ResourcePack }), instance, ..State::default() };
+}
+
+fn update_row(u: &Update) -> UpdateRow {
+    let version = &u.item.version;
+    let old = if u.old.is_empty() { "unknown" } else { &u.old };
+    let kind = if version.release_type == "Release" { String::new() } else { format!(" [{}]", version.release_type) };
+    UpdateRow {
+        // As in Prism, disabled resources are not updated unless checked.
+        checked: u.enabled,
+        name: u.item.project.name.as_str().into(),
+        versions: format!("{old} → {}{kind}", version.number).into(),
+        changelog: version.changelog.as_str().into(),
+    }
+}
+
+fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, selected_instance: impl Fn() -> Option<Selected> + 'static) {
+    let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    ui.on_open_updates(move |mods| {
+        let (Some(ui), Some(Selected { id, name, running })) = (weak.upgrade(), selected_instance()) else { return };
+        ui.set_download_title(format!("{} updates for {name}", if mods { "Mod" } else { "Resource pack" }).into());
+        begin(&shared, mods, id);
+        ui.set_update_rows(ModelRc::default());
+        ui.set_show_updates(true);
+        run(&ui, &shared, &dir, |c| async move { c.updates().await }, move |ui, s, check| {
+            let mut message = Vec::new();
+            if check.updates.is_empty() {
+                message.push("No updates found.".to_owned());
+            } else if running {
+                message.push("The game is running: updating now may duplicate mods or crash it.".to_owned());
+            }
+            let mut reasons: Vec<&str> = check.skipped.iter().map(|(_, reason)| *reason).collect();
+            reasons.sort_unstable();
+            reasons.dedup();
+            for reason in reasons {
+                let names: Vec<&str> = check.skipped.iter().filter(|(_, r)| *r == reason).map(|(name, _)| name.as_str()).collect();
+                message.push(format!("Not checked, {reason}: {}.", names.join(", ")));
+            }
+            ui.set_download_message(message.join("\n").into());
+            let rows: Vec<UpdateRow> = check.updates.iter().map(update_row).collect();
+            ui.set_update_rows(ModelRc::new(VecModel::from(rows)));
+            s.updates = check.updates;
+        });
+    });
+
+    let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    ui.on_install_updates(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let rows = ui.get_update_rows();
+        let items: Vec<Item> = shared.lock().unwrap().updates.iter().zip(rows.iter()).filter(|(_, row)| row.checked).map(|(u, _)| u.item.clone()).collect();
+        if items.is_empty() {
+            return;
+        }
+        run(&ui, &shared, &dir, move |c| async move { c.install(items).await }, |ui, s, names| {
+            s.updates.clear();
+            ui.set_update_rows(ModelRc::default());
+            let text = SharedString::from(format!("Updated {}", names.join(", ")));
+            ui.set_status_text(text.clone());
+            ui.set_download_message(text);
+        });
+    });
+}
+
+pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Option<Selected> + Clone + 'static) {
     let state = Shared::default();
+    setup_updates(ui, data, &state, selected_instance.clone());
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_open_download(move |mods| {
-        let (Some(ui), Some((instance, name))) = (weak.upgrade(), selected_instance()) else { return };
+        let (Some(ui), Some(Selected { id, name, .. })) = (weak.upgrade(), selected_instance()) else { return };
         ui.set_download_title(format!("Download {} for {name}", if mods { "mods" } else { "resource packs" }).into());
-        {
-            let mut s = shared.lock().unwrap();
-            let session = s.session + 1;
-            *s = State { session, kind: Some(if mods { Kind::Mod } else { Kind::ResourcePack }), instance, ..State::default() };
-            select(&ui, &mut s, None, Vec::new());
-        }
+        begin(&shared, mods, id);
+        select(&ui, &mut shared.lock().unwrap(), None, Vec::new());
         ui.set_download_projects(ModelRc::default());
         ui.set_download_can_load_more(false);
         ui.set_show_download(true);
@@ -169,7 +240,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected_instance: impl Fn() -> Optio
             s.selected.and_then(|p| s.projects.get(p)).cloned().zip(s.versions.get(i as usize).cloned())
         };
         let Some((project, version)) = chosen else { return };
-        run(&ui, &shared, &dir, move |c| async move { c.install(project, version).await }, |ui, _, names| {
+        run(&ui, &shared, &dir, move |c| async move { c.install(vec![Item { project, version }]).await }, |ui, _, names| {
             let text = SharedString::from(format!("Installed {}", names.join(", ")));
             ui.set_status_text(text.clone());
             ui.set_download_message(text);

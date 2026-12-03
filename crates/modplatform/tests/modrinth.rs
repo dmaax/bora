@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use rl_modplatform::{Item, Kind, Modrinth, Target, packwiz};
 use rl_net::{Algorithm, JobConfig, NetJob};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 const MOD_MENU: &str = "mOgUt4GM";
 const FABRIC_API: &str = "P7dR8mSH";
@@ -29,10 +29,16 @@ async fn server() -> (Modrinth, Arc<Mutex<Vec<String>>>) {
             let mut line = String::new();
             socket.read_line(&mut line).await.unwrap();
             let target = line.split(' ').nth(1).unwrap().to_owned();
-            let mut header = String::new();
+            let (mut header, mut length) = (String::new(), 0);
             while socket.read_line(&mut header).await.unwrap() > 2 {
+                if let Some(n) = header.to_lowercase().strip_prefix("content-length:") {
+                    length = n.trim().parse().unwrap();
+                }
                 header.clear();
             }
+            let mut request = vec![0; length];
+            socket.read_exact(&mut request).await.unwrap();
+            let request = String::from_utf8(request).unwrap();
             let parts: Vec<&str> = target.split('?').next().unwrap().split('/').skip(1).collect();
             let file = match parts[..] {
                 ["search"] => "search.json".to_owned(),
@@ -44,9 +50,18 @@ async fn server() -> (Modrinth, Arc<Mutex<Vec<String>>>) {
                 ["jar"] => Ok(JAR.to_vec()),
                 // Quilted Fabric API has no version for this game version.
                 ["project", "qvIfYCYJ", "version"] => Ok(b"[]".to_vec()),
+                // Recorded for Mod Menu 13.0.3, whose file is JAR here.
+                ["version_files", ..] if request.contains(r#""1.0""#) => Ok(b"{}".to_vec()),
+                ["version_files", ..] => {
+                    let text = std::fs::read_to_string(fixtures().join("modrinth").join(parts.join("-") + ".json")).unwrap();
+                    let old: serde_json::Value = serde_json::from_str(&text).unwrap();
+                    let old = old.as_object().unwrap().keys().next().unwrap();
+                    Ok(text.replace(old, &rl_net::checksum::digest_hex(Algorithm::Sha512, JAR)).into_bytes())
+                }
+                ["projects"] => std::fs::read_to_string(fixtures().join("modrinth/project-mOgUt4GM.json")).map(|p| format!("[{p}]").into_bytes()),
                 _ => std::fs::read(fixtures().join("modrinth").join(file)),
             };
-            seen.lock().unwrap().push(target);
+            seen.lock().unwrap().push(target + &request);
             let (status, body) = body.map_or(("404 Not Found", Vec::new()), |b| ("200 OK", b));
             let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
             let _ = socket.write_all(&[head.as_bytes(), &body].concat()).await;
@@ -124,6 +139,51 @@ async fn quilt_falls_back_to_fabric_api() {
     item.version.dependencies[0].project_id = "gone".into();
     let p = t.plan(&api, item.project, item.version, true).await.unwrap();
     assert_eq!((p.missing, p.items.len()), (vec!["gone".to_owned()], 2));
+}
+
+#[tokio::test]
+async fn updates_are_found_for_files_without_metadata() {
+    let (api, log) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let mut t = target(dir.path());
+    std::fs::write(dir.path().join("renamed.jar.disabled"), JAR).unwrap();
+    std::fs::write(dir.path().join("other.jar"), b"unknown").unwrap();
+    let check = t.check(&api, &["release".into()]).await.unwrap();
+    assert_eq!(check.skipped, [("other.jar".to_owned(), "not found on Modrinth")]);
+    let u = &check.updates[0];
+    assert_eq!((check.updates.len(), u.old.as_str(), u.item.version.number.as_str(), u.enabled), (1, "13.0.3", "13.0.4", false));
+    assert!(!u.item.version.changelog.is_empty());
+    let meta = dir.path().join(".index/modmenu.pw.toml");
+    assert_eq!(packwiz::read(&meta).unwrap().file_name, "renamed.jar");
+    let last = || log.lock().unwrap().last().unwrap().clone();
+    assert!(last().contains(r#""version_types":["release"]"#), "{}", last());
+
+    // Installing replaces a disabled file of the same name.
+    let mut item = u.item.clone();
+    item.version.file_name = "renamed.jar".into();
+    item.version.url = format!("{}/jar", api.base);
+    item.version.hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+    assert!(t.install(&api.job, &[item], true).await.failed.is_empty());
+    assert!(dir.path().join("renamed.jar").exists() && !dir.path().join("renamed.jar.disabled").exists());
+
+    // D-019: another loader's build is only offered for mods that never
+    // supported the instance's loader.
+    let edit = |from: &str, to: &str| std::fs::write(&meta, std::fs::read_to_string(&meta).unwrap().replace(from, to)).unwrap();
+    let asked = |log: &[String]| log.iter().filter(|r| r.starts_with("/version_files/update")).map(|r| r.contains("forge")).collect::<Vec<_>>();
+    t.minecraft = "1.0".into();
+    edit(r#"["quilt", "fabric"]"#, r#"["forge", "fabric"]"#);
+    log.lock().unwrap().clear();
+    let check = t.check(&api, &[]).await.unwrap();
+    assert!(check.skipped.contains(&("renamed.jar".to_owned(), "no version for this game version and loader")));
+    assert_eq!(asked(&log.lock().unwrap()), [false]);
+    edit(r#"["forge", "fabric"]"#, r#"["forge"]"#);
+    log.lock().unwrap().clear();
+    t.check(&api, &[]).await.unwrap();
+    assert_eq!(asked(&log.lock().unwrap()), [true]);
+
+    edit("lock-update = false", "lock-update = true");
+    let check = t.check(&api, &[]).await.unwrap();
+    assert_eq!((check.updates.len(), check.skipped.len()), (0, 1));
 }
 
 /// `tests/Packwiz_test.cpp`

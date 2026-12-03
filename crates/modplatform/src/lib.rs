@@ -4,12 +4,15 @@
 //! * [`packwiz`] — `.index/<slug>.pw.toml`, shared with Prism (`Packwiz.cpp`).
 //! * [`install`] — dependency resolution and installation
 //!   (`GetModDependenciesTask.cpp`, `ResourceDownloadTask.cpp`).
+//! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 
 pub mod install;
 pub mod modrinth;
 pub mod packwiz;
+pub mod update;
 
 pub use install::{Installed, Item, Plan, Target};
+pub use update::{Check, Update};
 pub use modrinth::{Dependency, Kind, Modrinth, Project, Version};
 
 #[derive(Debug, thiserror::Error)]

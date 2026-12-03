@@ -161,3 +161,11 @@ classes; its behaviour for this case has not been captured by the oracle.
 Prism's `RemoveInvalidPathChars` keeps path separators, and a file without a known hash is
 downloaded unchecked. We refuse names that contain separators or start with a dot, and
 skip versions whose file has neither a sha512 nor a sha1. Tests: `crates/modplatform/src/modrinth.rs`.
+
+## D-019 · 2026-12-03 · Accepted — Updates never switch a mod to another loader
+
+When an update check finds nothing for the instance's loader, Prism goes on to ask for
+other loaders, and may then offer e.g. a Forge build in a Fabric instance. We do that only
+for mods that support none of the instance's loaders (run through a compatibility layer).
+Updating also installs dependencies the new version requires; Prism leaves that to its
+separate "Verify Dependencies" action. Test: `crates/modplatform/tests/modrinth.rs`.

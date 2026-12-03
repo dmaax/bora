@@ -1,6 +1,6 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
-import { DownloadDialog, ProjectRow } from "download.slint";
-export { ProjectRow }
+import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
+export { ProjectRow, UpdateRow }
 
 export struct InstanceRow {
     label: string,
@@ -103,6 +103,12 @@ export component MainWindow inherits Window {
     callback download-load-more();
     callback download-pick(int);
     callback download-install(int);
+
+    // update dialog; shares title, busy and message with the download dialog
+    in-out property <bool> show-updates: false;
+    in property <[UpdateRow]> update-rows;
+    callback open-updates(/* mods, else resource packs */ bool);
+    callback install-updates();
 
     callback launch-selected();
     callback refresh();
@@ -304,6 +310,11 @@ export component MainWindow inherits Window {
                                 clicked => { root.open-download(false); }
                             }
                             Button {
+                                text: "Check for updates";
+                                enabled: root.details-title != "";
+                                clicked => { root.open-updates(false); }
+                            }
+                            Button {
                                 text: "Refresh";
                                 clicked => { root.resource-packs-refresh(); }
                             }
@@ -354,6 +365,11 @@ export component MainWindow inherits Window {
                                 text: "Download…";
                                 enabled: root.details-title != "";  // an instance is selected
                                 clicked => { root.open-download(true); }
+                            }
+                            Button {
+                                text: "Check for updates";
+                                enabled: root.details-title != "";
+                                clicked => { root.open-updates(true); }
                             }
                             Button {
                                 text: "Refresh";
@@ -596,6 +612,15 @@ export component MainWindow inherits Window {
         pick(i) => { root.download-pick(i); }
         install(i) => { root.download-install(i); }
         close => { root.show-download = false; }
+    }
+
+    if root.show-updates: UpdateDialog {
+        title: root.download-title;
+        updates: root.update-rows;
+        busy: root.download-busy;
+        message: root.download-message;
+        install => { root.install-updates(); }
+        close => { root.show-updates = false; }
     }
 
     // status bar

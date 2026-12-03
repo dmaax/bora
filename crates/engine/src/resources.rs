@@ -5,14 +5,16 @@ use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
 use rl_modplatform::modrinth;
-pub use rl_modplatform::{Kind, Project, Version};
-use rl_modplatform::{Modrinth, Target};
+pub use rl_modplatform::{Check, Item, Kind, Project, Update, Version};
+use rl_modplatform::{Modrinth, Plan, Target};
 
 pub struct Catalog {
     api: Modrinth,
     target: Target,
     metadata: bool,
     dependencies: bool,
+    /// `ModUpdateReleaseTypes`; empty = all.
+    release_types: Vec<String>,
 }
 
 impl Catalog {
@@ -33,7 +35,9 @@ impl Catalog {
         let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
         let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, None));
         let flag = |id: &str| data.global.get(id).map(|v| v.to_bool());
+        let release_types: Vec<String> = serde_json::from_str(&data.global.get("ModUpdateReleaseTypes")?.to_qstring()).unwrap_or_default();
         Ok(Catalog {
+            release_types: release_types.iter().map(|t| t.to_lowercase()).filter(|t| ["release", "beta", "alpha"].contains(&t.as_str())).collect(),
             api: Modrinth { job, base: modrinth::API.into(), token: data.global.get("ModrinthToken")?.to_qstring() },
             target: Target { kind, folder, minecraft, loaders },
             metadata: !flag("ModMetadataDisabled")?,
@@ -50,9 +54,27 @@ impl Catalog {
         Ok(self.api.versions(self.target.kind, project, &self.target.minecraft, &self.target.loaders).await?)
     }
 
-    /// Installs the version and its missing dependencies; returns what was installed.
-    pub async fn install(&self, project: Project, version: Version) -> Result<Vec<String>> {
-        let plan = self.target.plan(&self.api, project, version, self.dependencies).await?;
+    pub async fn updates(&self) -> Result<Check> {
+        if !self.metadata {
+            bail!("Updates are unavailable when metadata is disabled!");
+        }
+        Ok(self.target.check(&self.api, &self.release_types).await?)
+    }
+
+    /// Installs the items and their missing dependencies; returns what was installed.
+    pub async fn install(&self, items: Vec<Item>) -> Result<Vec<String>> {
+        let mut plan = Plan::default();
+        for item in items {
+            let one = self.target.plan(&self.api, item.project, item.version, self.dependencies).await?;
+            for item in one.items {
+                if !plan.items.iter().any(|i| i.project.id == item.project.id) {
+                    plan.items.push(item);
+                }
+            }
+            plan.missing.extend(one.missing);
+        }
+        plan.missing.sort();
+        plan.missing.dedup();
         let done = self.target.install(&self.api.job, &plan.items, self.metadata).await;
         let mut problems: Vec<String> = done.failed.iter().map(|(name, e)| format!("{name}: {e}")).collect();
         problems.extend(plan.missing.iter().map(|name| format!("{name} is required but has no compatible version")));

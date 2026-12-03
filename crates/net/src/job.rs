@@ -43,6 +43,8 @@ pub struct Download {
     pub sink: Sink,
     pub checksums: Vec<Checksum>,
     pub headers: Vec<(String, String)>,
+    /// JSON to POST; `None` = GET.
+    pub body: Option<Vec<u8>>,
     pub auto_retry_429: bool,
     pub accept_local_files: bool,
     pub resumable: bool,
@@ -50,7 +52,7 @@ pub struct Download {
 
 impl Download {
     pub fn new(url: impl Into<String>, sink: Sink) -> Self {
-        Download { url: url.into(), sink, checksums: Vec::new(), headers: Vec::new(), auto_retry_429: false, accept_local_files: false, resumable: false }
+        Download { url: url.into(), sink, checksums: Vec::new(), headers: Vec::new(), body: None, auto_retry_429: false, accept_local_files: false, resumable: false }
     }
     pub fn checksum(mut self, a: Algorithm, hex: &str) -> Self {
         self.checksums.push(Checksum::new(a, hex));
@@ -262,7 +264,11 @@ impl NetJob {
             Sink::Cache { entry, .. } => Some(entry.full_path()),
             Sink::Memory => None,
         };
-        let mut req = self.client.get(&d.url).header(reqwest::header::USER_AGENT, &self.config.user_agent);
+        let req = match &d.body {
+            Some(body) => self.client.post(&d.url).header(reqwest::header::CONTENT_TYPE, "application/json").body(body.clone()),
+            None => self.client.get(&d.url),
+        };
+        let mut req = req.header(reqwest::header::USER_AGENT, &self.config.user_agent);
         for (k, v) in &d.headers {
             req = req.header(k, v);
         }

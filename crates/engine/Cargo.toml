@@ -16,6 +16,7 @@ rl-launch.workspace = true
 rl-meta.workspace = true
 rl-net.workspace = true
 rl-modplatform.workspace = true
+serde_json.workspace = true
 rl-gamefiles.workspace = true
 rl-paths.workspace = true
 anyhow.workspace = true
