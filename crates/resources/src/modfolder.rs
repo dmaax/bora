@@ -165,7 +165,8 @@ impl ResourceFolder {
             ResourceKind::SingleFile | ResourceKind::ZipFile | ResourceKind::LiteMod => {
                 // The plain destination (or its .disabled twin) blocks the copy.
                 let disabled_twin = self.dir.join(format!("{file_name}.disabled"));
-                if new_path.exists() || disabled_twin.exists() {
+                // `FS::deletePath` (`fs::remove_all`): a missing path is not an error.
+                if (new_path.exists() || disabled_twin.exists()) && std::fs::symlink_metadata(&new_path).is_ok() {
                     std::fs::remove_file(&new_path)
                         .or_else(|_| std::fs::remove_dir_all(&new_path))
                         .map_err(|_| InstallError::Cleanup(new_path.clone()))?;
@@ -375,6 +376,22 @@ mod tests {
         // folders refuse
         let folder_idx = model.resources().iter().position(|r| r.kind == ResourceKind::Folder).unwrap();
         assert!(!model.enable(folder_idx, EnableAction::Toggle));
+    }
+
+    #[test]
+    fn install_next_to_a_disabled_copy() {
+        // `deletePath` of the missing plain file succeeds; the disabled copy stays.
+        let tmp = tempfile::tempdir().unwrap();
+        let src = tmp.path().join("src");
+        let dst = tmp.path().join("dst");
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::create_dir_all(&dst).unwrap();
+        std::fs::write(src.join("a.jar"), "new").unwrap();
+        std::fs::write(dst.join("a.jar.disabled"), "old").unwrap();
+        let mut model = ResourceFolder::new(&dst);
+        assert!(model.install(&src.join("a.jar")).unwrap());
+        let names: Vec<_> = model.resources().iter().map(|r| r.file_name.as_str()).collect();
+        assert_eq!(names, ["a.jar", "a.jar.disabled"]);
     }
 
     #[test]

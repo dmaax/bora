@@ -241,3 +241,11 @@ Prism has a page per kind, and data packs behind each world. We have one page wi
 Data packs are changed only while the game is closed (D-025), and are offered for the instance's
 Minecraft version, as zip files only: some of their versions on Modrinth are mods.
 Tests: `crates/engine/src/packs.rs`.
+
+## D-029 · 2026-12-12 · Accepted — One page for all mods
+
+Prism has a page for mods, core mods and nil mods. We have one page with a list of folders, shown
+under the same conditions. Mods are downloaded and updated only into `mods`. Deleting always asks,
+and asks again before deleting for good when the trash fails, where Prism asks only for folders or
+several mods and then deletes for good.
+Tests: `crates/engine/src/mods.rs`.

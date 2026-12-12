@@ -13,6 +13,7 @@ mod downloads;
 mod create;
 mod java;
 mod manage;
+mod mods;
 mod packs;
 mod screenshots;
 mod servers;
@@ -95,10 +96,6 @@ fn main() -> anyhow::Result<()> {
     ui.set_console_view(console_view.clone().into());
     let details: Rc<VecModel<DetailRow>> = Rc::new(VecModel::default());
     ui.set_details(details.clone().into());
-    let mods: Rc<VecModel<crate::ModRow>> = Rc::new(VecModel::default());
-    ui.set_mods(mods.clone().into());
-    // mods folder of the selected instance (built lazily on selection)
-    let mods_dir: Rc<RefCell<Option<PathBuf>>> = Rc::new(RefCell::new(None));
 
     let data = data_dir_from_args()?;
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::new(RefCell::new(Vec::new()));
@@ -163,6 +160,7 @@ fn main() -> anyhow::Result<()> {
                 // The game may have changed them.
                 ui.invoke_world_action(WorldAction::Refresh);
                 ui.invoke_server_action(ServerAction::Refresh);
+                ui.invoke_mod_action(ModAction::Refresh);
                 ui.invoke_pack_action(PackAction::Refresh);
                 ui.invoke_screenshot_action(ScreenshotAction::Refresh);
             }
@@ -210,6 +208,7 @@ fn main() -> anyhow::Result<()> {
     worlds::setup(&ui, &data, selected.clone());
     servers::setup(&ui, &data, selected.clone());
     screenshots::setup(&ui, &data, selected.clone());
+    mods::setup(&ui, &data, selected.clone());
     let packs = packs::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, packs, selected.clone());
 
@@ -236,8 +235,6 @@ fn main() -> anyhow::Result<()> {
         let rows = rows.clone();
         let entries = entries.clone();
         let details = details.clone();
-        let mods = mods.clone();
-        let mods_dir = mods_dir.clone();
         let data = data.clone();
         Rc::new(move |picked| {
             for e in entries.borrow_mut().iter_mut() {
@@ -247,19 +244,14 @@ fn main() -> anyhow::Result<()> {
             let new_rows = rows_of(&rows.borrow());
             let Some(ui) = weak.upgrade() else { return };
             ui.set_instances(Rc::new(new_rows).into());
-            let game_root = picked.map(|id| rl_engine::game_root(&data.join("instances").join(id)));
-            *mods_dir.borrow_mut() = game_root.map(|r| r.join("mods"));
             if let Some(id) = picked {
                 show_details(&ui, &details, &data, id);
-                refresh_mods(&ui, &mods, &mods_dir);
             } else {
                 details.set_vec(Vec::new());
-                mods.set_vec(Vec::new());
                 ui.set_is_modpack(false);
-                ui.set_has_mods(false);
                 ui.set_details_title("".into());
-                ui.set_mods_title("Mods".into());
             }
+            ui.invoke_mod_action(ModAction::Refresh);
             ui.invoke_world_action(WorldAction::Refresh);
             ui.invoke_server_action(ServerAction::Refresh);
             ui.invoke_pack_action(PackAction::Refresh);
@@ -318,38 +310,6 @@ fn main() -> anyhow::Result<()> {
             if let Some(ui) = weak.upgrade() {
                 let state = if collapsed.borrow().contains(&group) { "collapsed" } else { "expanded" };
                 ui.set_status_text(SharedString::from(format!("Group {group} {state}")));
-            }
-        });
-    }
-
-    // ---- mods tab ----
-    {
-        let mods_for_toggle = mods.clone();
-        let mods_dir_for_toggle = mods_dir.clone();
-        let weak = ui.as_weak();
-        ui.on_toggle_mod(move |i| {
-            // Model indices track the folder's sort order; toggle by position.
-            let mods = mods_for_toggle.clone();
-            let mods_dir = mods_dir_for_toggle.clone();
-            let Some(dir) = mods_dir.borrow().clone() else { return };
-            let mut folder = rl_resources::modfolder::ResourceFolder::new(&dir);
-            if !folder.enable(i as usize, rl_resources::modfolder::EnableAction::Toggle) {
-                if let Some(ui) = weak.upgrade() {
-                    ui.set_status_text(SharedString::from("Could not toggle the mod"));
-                }
-                return;
-            }
-            if let Some(ui) = weak.upgrade() {
-                refresh_mods(&ui, &mods, &mods_dir);
-                ui.set_status_text(SharedString::from("Mod toggled"));
-            }
-        });
-        let mods2 = mods.clone();
-        let mods_dir2 = mods_dir.clone();
-        let weak2 = ui.as_weak();
-        ui.on_mods_refresh(move || {
-            if let Some(ui) = weak2.upgrade() {
-                refresh_mods(&ui, &mods2, &mods_dir2);
             }
         });
     }
@@ -434,42 +394,6 @@ fn main() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// The mods tab: list the instance's `minecraft/mods` through the real
-/// `ResourceFolder` model (classification, `.disabled` state, parsed
-/// details from M18's zip scanner).
-fn refresh_mods(ui: &MainWindow, mods: &Rc<VecModel<crate::ModRow>>, mods_dir: &Rc<RefCell<Option<PathBuf>>>) {
-    let Some(dir) = mods_dir.borrow().clone() else { return };
-    let rows = mod_rows(&dir);
-    ui.set_has_mods(!rows.is_empty());
-    ui.set_mods_title(SharedString::from(format!("Mods ({})", rows.len())));
-    mods.set_vec(rows);
-}
-
-/// The mod rows as the GUI shows them: (name, kind, enabled, version, id).
-/// Exposed pure for tests; `refresh_mods` renders them.
-fn mod_rows(dir: &Path) -> Vec<crate::ModRow> {
-    let folder = rl_resources::modfolder::ResourceFolder::new(dir);
-    folder
-        .resources()
-        .iter()
-        .map(|r| crate::ModRow {
-            name: SharedString::from(r.file_name.as_str()),
-            kind: SharedString::from(match r.kind {
-                rl_resources::modfolder::ResourceKind::Folder => "folder",
-                rl_resources::modfolder::ResourceKind::SingleFile => "file",
-                rl_resources::modfolder::ResourceKind::ZipFile => "zip",
-                rl_resources::modfolder::ResourceKind::LiteMod => "litemod",
-                rl_resources::modfolder::ResourceKind::Unknown => "?",
-            }),
-            enabled: r.enabled,
-            version: SharedString::from(r.details.as_ref().map(|d| d.version.clone()).unwrap_or_default()),
-            id: SharedString::from(r.details.as_ref().map(|d| d.mod_id.clone()).unwrap_or_default()),
-        })
-        .collect()
-}
-
-
-/// Instance details tab (`Query::InstanceDetails`): settings + components.
 fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path, id: &str) {
     use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
     details.set_vec(Vec::new());
@@ -582,32 +506,4 @@ fn discover(data: &Path) -> Vec<Entry> {
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn mod_rows_from_the_real_jars() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mod-metadata");
-        if !dir.join("fabric-api.jar").exists() {
-            eprintln!("jars absent (tests/fixtures/mod-metadata/download.sh); skipping");
-            return;
-        }
-        let rows = mod_rows(&dir);
-        // 3 real jars + fabric.mod.json (loose file) + the extracted metadata files
-        let api = rows.iter().find(|r| r.id == "fabric-api").unwrap();
-        assert_eq!(api.name, "fabric-api.jar");
-        assert_eq!(api.version, "0.166.2+26.3");
-        assert!(api.enabled);
-        let qsl = rows.iter().find(|r| r.id == "quilted_fabric_api").unwrap();
-        assert_eq!(qsl.kind, "zip");
-        let cloth = rows.iter().find(|r| r.id == "cloth_config").unwrap();
-        assert_eq!(cloth.version, "11.1.136");
-        // the loose fabric.mod.json is a plain file with no parsed details
-        let loose = rows.iter().find(|r| r.name == "fabric.mod.json").unwrap();
-        assert_eq!(loose.kind, "file");
-        assert!(loose.id.is_empty());
-    }
 }

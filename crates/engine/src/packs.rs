@@ -118,20 +118,24 @@ pub fn toggle(dir: Option<&Path>, instance: &str, place: &Place, file_name: &str
 
 /// To the trash, unless `permanent`.
 pub fn delete(dir: Option<&Path>, instance: &str, place: &Place, file_name: &str, permanent: bool) -> Result<()> {
-    let folder = folder(dir, instance, place)?;
-    let pack = folder.resources().iter().find(|r| r.file_name == file_name).context("the pack is gone")?;
+    remove(&folder(dir, instance, place)?, file_name, permanent)?.context("the pack is gone")
+}
+
+/// `Resource::destroy`: the file and its metadata. `None` when there is no such file.
+pub(crate) fn remove(folder: &ResourceFolder, file_name: &str, permanent: bool) -> Result<Option<()>> {
+    let Some(resource) = folder.resources().iter().find(|r| r.file_name == file_name) else { return Ok(None) };
     let path = folder.dir().join(file_name);
     if !permanent {
         trash::delete(&path)?;
-    } else if pack.kind == ResourceKind::Folder {
+    } else if resource.kind == ResourceKind::Folder {
         crate::manage::remove(&path)?;
     } else {
         std::fs::remove_file(&path)?;
     }
-    for old in packwiz::read_all(&folder.dir().join(".index")).iter().filter(|m| m.file_name == pack.effective_name()) {
+    for old in packwiz::read_all(&folder.dir().join(".index")).iter().filter(|m| m.file_name == resource.effective_name()) {
         std::fs::remove_file(&old.path)?;
     }
-    Ok(())
+    Ok(Some(()))
 }
 
 #[cfg(test)]

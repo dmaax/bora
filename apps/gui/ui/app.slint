@@ -4,6 +4,7 @@ import { CreateDialog, VersionRow } from "create.slint";
 import { ManageAction, ManageDialog, ManageOption } from "manage.slint";
 import { ScreenshotAction, ScreenshotRow, ScreenshotView, ScreenshotsPage } from "screenshots.slint";
 import { PackAction, PackRow, PacksPage } from "packs.slint";
+import { ModAction, ModRow, ModsPage } from "mods.slint";
 import { ServerAction, ServerDialog, ServerRow, ServersPage } from "servers.slint";
 import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
@@ -28,14 +29,6 @@ export struct DetailRow {
     value: string,
 }
 
-export struct ModRow {
-    name: string,
-    kind: string,
-    enabled: bool,
-    version: string,
-    id: string,
-}
-
 export component MainWindow inherits Window {
     title: "Rust Launcher"; // working name, D-012
     preferred-width: 1100px;
@@ -56,10 +49,20 @@ export component MainWindow inherits Window {
     in property <string> data-dir: "";
     in property <string> details-title: "";
     in property <[DetailRow]> details;
-    // mods tab
+    // mods tab and its dialog
+    in property <[string]> mod-folders;
+    in-out property <int> mod-folder;
     in property <[ModRow]> mods;
-    in property <bool> has-mods: false;
-    in property <string> mods-title: "Mods";
+    in property <string> mods-message;
+    in property <bool> mods-can-download;
+    in-out property <int> mod-selected: -1;
+    in-out property <bool> show-mod-dialog: false;
+    in property <string> mod-dialog-title;
+    in property <string> mod-dialog-message;
+    in property <string> mod-dialog-confirm;
+    callback mod-action(ModAction);
+    callback toggle-mod(int);
+    callback accept-mod-dialog();
     // instance creation dialog
     in-out property <bool> show-create: false;
     in-out property <string> create-name: "";
@@ -248,8 +251,6 @@ export component MainWindow inherits Window {
     callback toggle-group(string);
     callback console-search-edited(string);
     callback create-instance();
-    callback toggle-mod(int);
-    callback mods-refresh();
 
     HorizontalLayout {
         y: 0px;
@@ -459,65 +460,15 @@ export component MainWindow inherits Window {
                 }
                 Tab {
                     title: "Mods";
-                    VerticalLayout {
-                        padding: 4px;
-                        HorizontalLayout {
-                            height: 28px;
-                            Text {
-                                text: root.mods-title;
-                                color: #d8dce4;
-                                font-weight: 700;
-                                vertical-alignment: center;
-                                horizontal-stretch: 1;
-                            }
-                            Button {
-                                text: "Download…";
-                                enabled: root.details-title != "";  // an instance is selected
-                                clicked => { root.open-download(true); }
-                            }
-                            Button {
-                                text: "Check for updates";
-                                enabled: root.details-title != "";
-                                clicked => { root.open-updates(true); }
-                            }
-                            Button {
-                                text: "Refresh";
-                                clicked => { root.mods-refresh(); }
-                            }
-                        }
-                        if !root.has-mods: Text {
-                            text: "No mods (empty mods folder)";
-                            color: #7d8391;
-                            vertical-alignment: center;
-                        }
-                        if root.has-mods: ListView {
-                            for m[i] in root.mods: Rectangle {
-                                height: 26px;
-                                background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
-                                HorizontalLayout {
-                                    padding-left: 6px;
-                                    CheckBox {
-                                        text: m.name;
-                                        checked: m.enabled;
-                                        toggled => { root.toggle-mod(i); }
-                                        horizontal-stretch: 1;
-                                    }
-                                    Text {
-                                        text: m.kind;
-                                        color: #7d8391;
-                                        width: 70px;
-                                        vertical-alignment: center;
-                                    }
-                                    Text {
-                                        text: m.version;
-                                        color: #9aa3b2;
-                                        width: 110px;
-                                        vertical-alignment: center;
-                                        overflow: elide;
-                                    }
-                                }
-                            }
-                        }
+                    ModsPage {
+                        folders: root.mod-folders;
+                        folder <=> root.mod-folder;
+                        mods: root.mods;
+                        message: root.mods-message;
+                        can-download: root.mods-can-download;
+                        selected <=> root.mod-selected;
+                        action(a) => { root.mod-action(a); }
+                        toggle(i) => { root.toggle-mod(i); }
                     }
                 }
                 Tab {
@@ -812,6 +763,15 @@ export component MainWindow inherits Window {
         name <=> root.screenshot-dialog-name;
         accept => { root.accept-screenshot-dialog(); }
         close => { root.show-screenshot-dialog = false; }
+    }
+
+    if root.show-mod-dialog: ManageDialog {
+        action: ManageAction.delete;
+        title: root.mod-dialog-title;
+        message: root.mod-dialog-message;
+        confirm: root.mod-dialog-confirm;
+        accept => { root.accept-mod-dialog(); }
+        close => { root.show-mod-dialog = false; }
     }
 
     if root.show-pack-dialog: ManageDialog {

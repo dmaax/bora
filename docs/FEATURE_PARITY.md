@@ -117,7 +117,7 @@ meta) except where noted.
 | RES-01 | Mod folder model: list, enable/disable via `.disabled` suffix, delete, rename, open folder, drag&drop install, view on platform | `minecraft/mod/ModFolderModel.cpp`, `ResourceFolderModel.cpp` | C! | fixture (`ResourceFolderModel_test`) | P |
 | RES-02 | Mod metadata parsing: `fabric.mod.json`, `quilt.mod.json`, `mods.toml` / `neoforge.mods.toml`, `mcmod.info`, `META-INF/MANIFEST.MF`, litemod `litemod.json`, nil mods, jar-in-jar, folder mods | `minecraft/mod/tasks/LocalModParseTask.cpp` | | fixture (`tests/testdata`) | P |
 | RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | P |
-| RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | NI |
+| RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | IT |
 | RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | IT |
 | RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | P |
 | RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | P |
@@ -321,7 +321,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 2. Instance management | 22 | 2 | 3 | 8 | 9 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 3 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
-| 5. Local resources (mods, packs, worlds) | 19 | 1 | 1 | 11 | 6 |
+| 5. Local resources (mods, packs, worlds) | 19 | 2 | 1 | 11 | 5 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 0 | 0 | 6 | 9 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
@@ -334,7 +334,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 31 | 28 | 54 | 73 |
+| **Total** | 186 | 32 | 28 | 54 | 72 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

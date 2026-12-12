@@ -718,6 +718,18 @@ are UI pieces on top).
   Minecraft 1.21.4 loaded a data pack installed into a world. Shaders were not tried in the game.
 - Missing: adding local files, icons, several at once, changing the version of one pack.
 
+## M41 — Mods page (2026-12-12)
+
+- **Mods** tab (`engine::mods`): mods, core mods (Forge before Minecraft 1.6) and nil mods, shown
+  when Prism shows their pages; names and versions from the mod or its metadata, the platform it
+  came from; enable, add files, delete with its metadata, open the folder, download and update.
+- `ResourceFolder::install` failed when only a disabled copy of the file was there; Prism adds the
+  new file next to it.
+- Evidence: tests (core mods follow the release date of Minecraft, real jars, metadata removed with
+  the mod); manual run in a container: a mod disabled and moved to the trash, nil mods listed, the
+  folder handed to `xdg-open`. The file picker was not exercised (no portal in the container).
+- Missing: several at once, drag and drop, icons, details of the selected mod, opening its page.
+
 ## Next steps (in order)
 
 1. Grow the GUI: console wrap/pause,

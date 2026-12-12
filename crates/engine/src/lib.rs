@@ -34,6 +34,7 @@ pub use account::Player;
 pub mod java;
 pub mod create;
 pub mod manage;
+pub mod mods;
 pub mod resources;
 pub mod packs;
 pub mod screenshots;

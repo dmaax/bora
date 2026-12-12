@@ -1,0 +1,86 @@
+import { Button, CheckBox, ComboBox, ListView } from "std-widgets.slint";
+
+export enum ModAction { refresh, add, download, update, delete, open-folder }
+
+export struct ModRow {
+    name: string,
+    file-name: string,
+    version: string,
+    provider: string,
+    enabled: bool,
+    is-folder: bool,
+}
+
+// Mods, core mods and nil mods of the selected instance.
+export component ModsPage inherits VerticalLayout {
+    in property <[string]> folders;
+    in-out property <int> folder;
+    in property <[ModRow]> mods;
+    in property <string> message;
+    /// Mods can be downloaded into the folder shown.
+    in property <bool> can-download;
+    in-out property <int> selected: -1;
+    callback action(ModAction);
+    callback toggle(int);
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        if root.folders.length > 1: ComboBox {
+            model: root.folders;
+            current-index <=> root.folder;
+            width: 130px;
+            selected => { root.action(ModAction.refresh); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: "Add file…"; enabled: root.folders.length > 0; clicked => { root.action(ModAction.add); } }
+        Button { text: "Download…"; enabled: root.can-download; clicked => { root.action(ModAction.download); } }
+        Button { text: "Check for updates"; enabled: root.can-download; clicked => { root.action(ModAction.update); } }
+        Button { text: "Delete…"; enabled: root.selected >= 0 && root.selected < root.mods.length; clicked => { root.action(ModAction.delete); } }
+        Button { text: "Open folder"; enabled: root.folders.length > 0; clicked => { root.action(ModAction.open-folder); } }
+        Button { text: "Refresh"; enabled: root.folders.length > 0; clicked => { root.action(ModAction.refresh); } }
+    }
+    if root.message != "": Text {
+        text: root.message;
+        color: #7d8391;
+        wrap: word-wrap;
+    }
+    ListView {
+        vertical-stretch: 1;
+        for m[i] in root.mods: Rectangle {
+            height: 40px;
+            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            TouchArea { clicked => { root.selected = i; } }
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 8px;
+                CheckBox {
+                    checked: m.enabled;
+                    enabled: !m.is-folder;
+                    toggled => { root.toggle(i); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: m.name; color: m.enabled ? #d8dce4 : #7d8391; font-weight: 700; overflow: elide; }
+                    Text { text: m.file-name; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                }
+                Text {
+                    text: m.provider;
+                    color: #7d8391;
+                    width: 80px;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: m.version;
+                    color: #9aa3b2;
+                    width: 140px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+        }
+    }
+}

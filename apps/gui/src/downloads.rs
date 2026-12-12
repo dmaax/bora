@@ -79,7 +79,7 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
         let result = block_on(async { work(Catalog::open(Some(&data), &instance, &place)?, report).await });
         let _ = weak.upgrade_in_event_loop(move |ui| {
             // Even a failed installation may have added files.
-            ui.invoke_mods_refresh();
+            ui.invoke_mod_action(crate::ModAction::Refresh);
             ui.invoke_pack_action(PackAction::Refresh);
             if kind == Kind::Modpack {
                 let status = ui.get_status_text();
