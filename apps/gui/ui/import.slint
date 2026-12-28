@@ -1,6 +1,6 @@
 import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
 
-// Create an instance from a modpack file.
+// Create an instance from a Prism/MultiMC instance (zip, folder or URL) or a modpack file.
 export component ImportDialog inherits Rectangle {
     in-out property <string> path;
     in-out property <string> name;
@@ -10,6 +10,7 @@ export component ImportDialog inherits Rectangle {
     in property <bool> busy;
     in property <string> message;
     callback browse();
+    callback browse-folder();
     callback path-edited();
     callback import();
     callback close();
@@ -26,30 +27,35 @@ export component ImportDialog inherits Rectangle {
             padding: 14px;
             spacing: 8px;
             Text {
-                text: "Import a Modrinth modpack";
+                text: "Import an instance or a Modrinth modpack";
                 color: #d8dce4;
                 font-weight: 800;
                 font-size: 15px;
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "File:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "From:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
                 LineEdit {
                     text <=> root.path;
                     enabled: !root.busy;
-                    placeholder-text: "/path/to/pack.mrpack";
+                    placeholder-text: "a .zip or .mrpack file, a folder or a URL";
                     edited => { root.path-edited(); }
                 }
                 Button {
-                    text: "Browse…";
+                    text: "File…";
                     enabled: !root.busy;
                     clicked => { root.browse(); }
+                }
+                Button {
+                    text: "Folder…";
+                    enabled: !root.busy;
+                    clicked => { root.browse-folder(); }
                 }
             }
             HorizontalLayout {
                 spacing: 8px;
                 Text { text: "Name:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
-                LineEdit { text <=> root.name; enabled: !root.busy; placeholder-text: "(the file's name)"; }
+                LineEdit { text <=> root.name; enabled: !root.busy; placeholder-text: "(the file's or folder's name)"; }
             }
             HorizontalLayout {
                 spacing: 8px;

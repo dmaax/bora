@@ -36,6 +36,7 @@ pub mod create;
 pub mod export;
 pub mod icons;
 pub mod instances;
+pub mod import;
 pub mod manage;
 pub mod mods;
 pub mod resources;

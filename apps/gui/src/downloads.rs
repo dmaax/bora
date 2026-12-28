@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use rl_engine::packs::Place;
-use rl_engine::resources::{Catalog, Created, Import, Imported, Item, Kind, Project, Update, Version};
+use rl_engine::import::Request;
+use rl_engine::resources::{Catalog, Created, Imported, Item, Kind, Project, Update, Version};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;
@@ -284,7 +285,7 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
     ui.on_import_browse(move || {
         let weak = weak.clone();
         let _ = slint::spawn_local(async move {
-            let picked = rfd::AsyncFileDialog::new().set_title("Choose modpack").add_filter("Modrinth pack", &["mrpack", "zip"]).pick_file().await;
+            let picked = rfd::AsyncFileDialog::new().set_title("Choose modpack").add_filter("Instance or modpack", &["zip", "mrpack"]).pick_file().await;
             if let (Some(file), Some(ui)) = (picked, weak.upgrade())
                 && !ui.get_download_busy()
             {
@@ -294,19 +295,35 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
         });
     });
 
+    let weak = ui.as_weak();
+    ui.on_import_browse_folder(move || {
+        let weak = weak.clone();
+        let _ = slint::spawn_local(async move {
+            let picked = rfd::AsyncFileDialog::new().set_title("Choose an instance folder").pick_folder().await;
+            if let (Some(folder), Some(ui)) = (picked, weak.upgrade())
+                && !ui.get_download_busy()
+            {
+                ui.set_import_path(folder.path().to_string_lossy().as_ref().into());
+                ui.invoke_import_path_edited();
+            }
+        });
+    });
+
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
     ui.on_import_pack(move || {
         let Some(ui) = weak.upgrade() else { return };
-        let request = Import {
-            archive: PathBuf::from(ui.get_import_path().trim()),
+        let request = Request {
+            source: ui.get_import_path().trim().to_owned(),
             name: ui.get_import_name().into(),
             group: Some(ui.get_import_group().trim().to_owned()).filter(|g| !g.is_empty()),
             // Import can only be clicked once the user agreed to the list.
             approved: ui.get_import_untrusted().iter().map(Into::into).collect(),
         };
         let work = move |c: Catalog, report: Report| async move {
-            report("Importing the modpack…".into());
-            let done = c.import_pack(&request, &|done, total| report(format!("Importing the modpack: {done} of {total} files"))).await?;
+            report("Importing…".into());
+            let done = c
+                .import(&request, &|done, total| report(if total == 0 { format!("Importing: {done} files") } else { format!("Importing: {done} of {total} files") }))
+                .await?;
             report(match &done {
                 Imported::Created(pack) => created(pack),
                 Imported::Untrusted(_) => "The modpack was not imported yet: it needs your confirmation".into(),

@@ -84,6 +84,12 @@ impl Catalog {
         Ok(rl_modplatform::mrpack::import(&self.api, &self.data, request, self.metadata, progress).await?)
     }
 
+    /// Creates an instance from a file, a folder or a URL: a Prism/MultiMC
+    /// instance or a Modrinth pack (`InstanceImportTask`).
+    pub async fn import(&self, request: &crate::import::Request, progress: &dyn Fn(usize, usize)) -> Result<Imported> {
+        crate::import::import(&self.api, &self.data, self.metadata, request, progress).await
+    }
+
     fn instance_root(&self) -> Result<PathBuf> {
         crate::find_instance(&self.data, &crate::open_data(Some(&self.data))?.global, &self.instance)
     }

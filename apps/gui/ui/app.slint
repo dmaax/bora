@@ -146,6 +146,7 @@ export component MainWindow inherits Window {
     in-out property <bool> import-trusted;
     callback open-import();
     callback import-browse();
+    callback import-browse-folder();
     callback import-path-edited();
     callback import-pack();
 
@@ -768,6 +769,7 @@ export component MainWindow inherits Window {
         busy: root.download-busy;
         message: root.download-message;
         browse => { root.import-browse(); }
+        browse-folder => { root.import-browse-folder(); }
         path-edited => { root.import-path-edited(); }
         import => { root.import-pack(); }
         close => { root.show-import = false; }
