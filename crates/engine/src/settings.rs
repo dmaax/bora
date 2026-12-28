@@ -54,6 +54,11 @@ const ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "OverrideWindow", "Game window"),
     (PIXELS, "MinecraftWinWidth", "Width (pixels)"),
     (PIXELS, "MinecraftWinHeight", "Height (pixels)"),
+    // MinecraftSettingsWidget.ui `consoleSettingsBox`; the console is a tab here (D-032).
+    (Kind::Group, "OverrideConsole", "Console"),
+    (Kind::Check, "ShowConsole", "When the game is launched, show the console"),
+    (Kind::Check, "ShowConsoleOnError", "When the game crashes, show the console"),
+    (Kind::Check, "AutoCloseConsole", "When the game quits, hide the console"),
     (Kind::Group, "UseAccountForInstance", "Account for this instance"),
     (Kind::Account, "InstanceAccountId", "Account"),
     (Kind::Group, "JoinServerOnLaunch", "Join on launch"),
@@ -93,6 +98,12 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Choice(&[("[]", "All"), (r#"["release"]"#, "Releases"), (r#"["release", "beta"]"#, "Releases and betas")]), "ModUpdateReleaseTypes", "Versions for updates"),
     (Kind::Check, "ModMetadataDisabled", "Do not keep metadata (no updates)"),
     (Kind::Check, "ModDependenciesDisabled", "Do not install dependencies"),
+    // LauncherPage.ui (Console box) and AppearanceWidget.ui (console font).
+    (Kind::Group, "", "Console"),
+    (Kind::Number(10_000..=1_000_000), "ConsoleMaxLines", "Log history limit (lines)"),
+    (Kind::Check, "ConsoleOverflowStop", "Stop logging when log overflows"),
+    (Kind::Text, "ConsoleFont", "Font"),
+    (Kind::Number(5..=16), "ConsoleFontSize", "Font size (points)"),
     (Kind::Group, "", "Downloads"),
     (Kind::Number(1..=1000), "NumberOfConcurrentDownloads", "At the same time"),
     (Kind::Number(0..=1000), "NetworkRetryLimit", "Retries"),
@@ -183,6 +194,52 @@ fn account_name(open: &Open) -> Result<Option<String>> {
     }
     let store = AccountStore::open(&open.data.path, Keychain)?;
     Ok(store.find(&id).and_then(|i| store.accounts().nth(i)).map(|a| a.profile.name.clone()))
+}
+
+/// What the console of an instance's launch uses.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Console {
+    /// `getConsoleMaxLines` (BaseInstance.cpp).
+    pub max_lines: usize,
+    /// `shouldStopOnConsoleOverflow`.
+    pub overflow_stop: bool,
+    pub show: bool,
+    pub show_on_error: bool,
+    pub auto_close: bool,
+    pub font: String,
+    /// In points (`QFont(family, pointSize)` in LogPage.cpp).
+    pub font_size: i64,
+}
+
+/// `QVariant::toInt(&ok)`: `None` when the value is not a number.
+fn qt_int(value: &Var) -> Option<i64> {
+    match value {
+        Var::Int(i) => i32::try_from(*i).ok().map(i64::from),
+        Var::Bool(b) => Some(*b as i64),
+        Var::Invalid => None,
+        other => other.to_qstring().trim().parse::<i32>().ok().map(i64::from),
+    }
+}
+
+/// The console settings of an instance, or of the launcher (an instance's fall back to the launcher's:
+/// `ShowConsole*`/`AutoCloseConsole` are gated by `OverrideConsole`, the
+/// limits pass through — BaseInstance.cpp).
+pub fn console(dir: Option<&Path>, instance: Option<&str>) -> Result<Console> {
+    let open = open(dir, instance)?;
+    // getConsoleMaxLines: a value that is not a number is the default. A
+    // number below 1 would break Prism's ring buffer; it is the default too (D-032).
+    let max_lines = qt_int(&open.get("ConsoleMaxLines")?).filter(|n| *n >= 1).unwrap_or(100_000);
+    // LogPage.cpp: "if (!conversionOk) fontSize = 11".
+    let font_size = qt_int(&open.data.global.get("ConsoleFontSize")?).unwrap_or(11);
+    Ok(Console {
+        max_lines: usize::try_from(max_lines).unwrap_or(100_000),
+        overflow_stop: open.get("ConsoleOverflowStop")?.to_bool(),
+        show: open.get("ShowConsole")?.to_bool(),
+        show_on_error: open.get("ShowConsoleOnError")?.to_bool(),
+        auto_close: open.get("AutoCloseConsole")?.to_bool(),
+        font: open.data.global.get("ConsoleFont")?.to_qstring(),
+        font_size,
+    })
 }
 
 /// The page of an instance, or of the launcher.
@@ -371,6 +428,34 @@ mod tests {
         edit(&[("JoinServerOnLaunch", "false")]).unwrap();
         assert_eq!(get("JoinServerOnLaunchAddress"), "");
         assert_eq!(std::fs::read_to_string(dir.path().join("prismlauncher.cfg")).unwrap().matches("MaxMemAlloc=3000").count(), 1);
+    }
+
+    #[test]
+    fn console_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let (data, root) = (Some(dir.path()), dir.path().join("instances/a"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("mmc-pack.json"), r#"{"formatVersion":1,"components":[]}"#).unwrap();
+        let write = |global: &str, inst: &str| {
+            std::fs::write(dir.path().join("prismlauncher.cfg"), format!("[General]\nConfigVersion=1.3\n{global}")).unwrap();
+            std::fs::write(root.join("instance.cfg"), format!("[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=A\n{inst}")).unwrap();
+        };
+        // The defaults registered in Application.cpp.
+        write("", "");
+        let defaults = Console { max_lines: 100_000, overflow_stop: true, show: false, show_on_error: true, auto_close: false, font: "Monospace".into(), font_size: 11 };
+        assert_eq!(console(data, Some("a")).unwrap(), defaults);
+        // Without OverrideConsole the instance's values are ignored; the limits pass through.
+        write("ShowConsole=true\nConsoleMaxLines=20000\nConsoleOverflowStop=false\nConsoleFont=Mono X\nConsoleFontSize=14\n", "AutoCloseConsole=true\n");
+        let c = console(data, Some("a")).unwrap();
+        assert_eq!((c.show, c.auto_close, c.max_lines, c.overflow_stop, c.font.as_str(), c.font_size), (true, false, 20_000, false, "Mono X", 14));
+        assert_eq!(console(data, None).unwrap(), Console { auto_close: false, ..c });
+        write("ShowConsole=true\n", "OverrideConsole=true\nShowConsole=false\nShowConsoleOnError=false\nAutoCloseConsole=true\n");
+        let c = console(data, Some("a")).unwrap();
+        assert_eq!((c.show, c.show_on_error, c.auto_close), (false, false, true));
+        // getConsoleMaxLines: not a number -> the default.
+        write("ConsoleMaxLines=lots\nConsoleFontSize=big\n", "");
+        let c = console(data, Some("a")).unwrap();
+        assert_eq!((c.max_lines, c.font_size), (100_000, 11));
     }
 
     #[test]

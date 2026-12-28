@@ -9,6 +9,7 @@
 slint::include_modules!();
 
 mod accounts;
+mod console;
 mod downloads;
 mod create;
 mod java;
@@ -27,12 +28,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use slint::{ComponentHandle, Model, SharedString, VecModel};
+use slint::{ComponentHandle, SharedString, VecModel};
 
 use list::{build_rows, rebuild_rows, rows_of, Row};
-
-/// Prism's default `ConsoleMaxLines`.
-const CAP: usize = 100_000;
 
 #[derive(Clone)]
 enum PumpMsg {
@@ -90,14 +88,9 @@ impl Status {
 
 fn main() -> anyhow::Result<()> {
     let ui = MainWindow::new()?;
-    let console: Rc<VecModel<ConsoleRow>> = Rc::new(VecModel::default());
-    let console_view: Rc<VecModel<ConsoleRow>> = Rc::new(VecModel::default());
-    ui.set_console(console.clone().into());
-    ui.set_console_view(console_view.clone().into());
     let details: Rc<VecModel<DetailRow>> = Rc::new(VecModel::default());
     ui.set_details(details.clone().into());
 
-    let data = data_dir_from_args()?;
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::new(RefCell::new(Vec::new()));
     let rows: Rc<RefCell<Vec<Row>>> = Rc::new(RefCell::new(Vec::new()));
     let collapsed: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
@@ -105,45 +98,27 @@ fn main() -> anyhow::Result<()> {
 
     // ---- console pump: drains lines pushed from the launch thread ----
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
-    let search: Rc<RefCell<String>> = Rc::new(RefCell::new(String::new()));
+    let data = data_dir_from_args()?;
+    let console = console::setup(&ui, &data);
     {
         let console = console.clone();
-        let console_view = console_view.clone();
         let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
-        let search = search.clone();
         let _pump = slint::Timer::default();
         _pump.start(slint::TimerMode::Repeated, Duration::from_millis(50), move || {
             let mut done: Option<(String, Result<i32, String>)> = None;
+            let mut lines = Vec::new();
             while let Ok(msg) = line_rx.try_recv() {
                 match msg {
-                    PumpMsg::Row(row) => {
-                        console.push(row.clone());
-                        let needle = search.borrow().clone();
-                        if needle.is_empty() || row.text.contains(needle.as_str()) {
-                            console_view.push(row);
-                        }
-                        // Prism's ConsoleMaxLines: trim from the front when
-                        // the console grows past the cap.
-                        let excess = console.row_count().saturating_sub(CAP);
-                        if excess > 0 {
-                            for _ in 0..excess {
-                                console.remove(0);
-                            }
-                            for _ in 0..excess.min(console_view.row_count()) {
-                                console_view.remove(0);
-                            }
-                            if let Some(ui) = weak.upgrade() {
-                                ui.set_console_capped(true);
-                            }
-                        }
-                    }
+                    PumpMsg::Row(row) => lines.push(row),
                     PumpMsg::Done { id, result } => done = Some((id, result)),
                 }
             }
+            console::push(&console, lines);
             if let (Some((id, result)), Some(ui)) = (done, weak.upgrade()) {
                 ui.set_busy(false);
+                console::finished(&ui, &console, result.is_ok());
                 {
                     let mut list = entries.borrow_mut();
                     if let Some(e) = list.iter_mut().find(|e| e.id == id) {
@@ -314,26 +289,6 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
-    // ---- console search ----
-    {
-        let console = console.clone();
-        let console_view = console_view.clone();
-        let search = search.clone();
-        let weak = ui.as_weak();
-        ui.on_console_search_edited(move |text| {
-            let needle = text.to_string();
-            *search.borrow_mut() = needle.clone();
-            let all: Vec<ConsoleRow> = (0..console.row_count()).filter_map(|i| console.row_data(i)).collect();
-            let matches: Vec<ConsoleRow> =
-                all.into_iter().filter(|r| needle.is_empty() || r.text.contains(needle.as_str())).collect();
-            let shown = matches.len();
-            console_view.set_vec(matches);
-            if let Some(ui) = weak.upgrade() {
-                ui.set_console_filtered_info(SharedString::from(format!("{} / {} lines", shown, console.row_count())));
-            }
-        });
-    }
-
     // ---- launch ----
     {
         let ui_handle = ui.clone_strong();
@@ -348,6 +303,7 @@ fn main() -> anyhow::Result<()> {
                 return;
             };
             ui_handle.set_busy(true);
+            console::start(&ui_handle, &console, &id);
             ui_handle.set_status_text(SharedString::from(format!("Launching {id}…")));
             {
                 let mut list = entries.borrow_mut();

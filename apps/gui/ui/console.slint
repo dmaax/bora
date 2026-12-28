@@ -1,0 +1,94 @@
+// The console tab: port of ui/pages/instance/LogPage.ui + ui/widgets/LogView.cpp.
+import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
+
+export struct ConsoleRow {
+    text: string,
+    level: int,
+}
+
+export enum ConsoleAction { keep-updating, copy, clear, find, find-previous }
+
+export component ConsolePage inherits VerticalLayout {
+    in property <[ConsoleRow]> lines;
+    /// The row of the last match of the search, or -1.
+    in property <int> found: -1;
+    in property <bool> has-log;
+    in property <string> font-family: "Monospace";
+    in property <length> font-size: 11px * 96 / 72;
+    in-out property <bool> keep-updating: true;
+    in-out property <bool> wrap: true;
+    in-out property <bool> color-lines: true;
+    in-out property <string> search;
+    callback action(ConsoleAction);
+
+    // LogView::rowsAboutToBeInserted: new lines keep the view at the bottom
+    // only if it was there.
+    property <bool> follow: true;
+    property <length> bottom: min(0px, list.visible-height - list.viewport-height);
+
+    public function scroll-bottom() {
+        list.viewport-y = root.bottom;
+        root.follow = true;
+    }
+
+    /// Brings a row into view. Rows can wrap, so the place is estimated.
+    public function show-row(row: int) {
+        let per-row = list.viewport-height / max(1, root.lines.length);
+        list.viewport-y = max(root.bottom, min(0px, list.visible-height / 2 - row * per-row));
+        root.follow = list.viewport-y <= root.bottom + 1px;
+    }
+
+    padding: 4px;
+    spacing: 4px;
+    list := ListView {
+        vertical-stretch: 1;
+        changed viewport-height => {
+            if (root.follow) { self.viewport-y = root.bottom; }
+        }
+        scrolled => { root.follow = self.viewport-y <= root.bottom + 1px; }
+        for l[i] in root.lines: Rectangle {
+            height: t.preferred-height;
+            background: i == root.found ? #3d6ea5 : transparent;
+            t := Text {
+                x: 4px;
+                width: parent.width - 8px;
+                text: l.text;
+                font-family: root.font-family;
+                font-size: root.font-size;
+                wrap: root.wrap ? word-wrap : no-wrap;
+                overflow: root.wrap ? clip : elide;
+                // LogFormatProxyModel's level colours; "Color lines" off = plain text
+                color: !root.color-lines || i == root.found ? #d8dce4
+                    : l.level == 5 || l.level == 6 ? #cc6666  // error, fatal
+                    : l.level == 4 ? #f0c674  // warning
+                    : l.level == 0 ? #8ab4f8  // launcher
+                    : #d8dce4;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        CheckBox {
+            text: "Keep updating";
+            checked <=> root.keep-updating;
+            toggled => { root.action(ConsoleAction.keep-updating); }
+        }
+        CheckBox { text: "Wrap lines"; checked <=> root.wrap; }
+        CheckBox { text: "Color lines"; checked <=> root.color-lines; }
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: "Copy"; enabled: root.has-log; clicked => { root.action(ConsoleAction.copy); } }
+        Button { text: "Clear"; enabled: root.has-log; clicked => { root.action(ConsoleAction.clear); } }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        LineEdit {
+            placeholder-text: "Search";
+            text <=> root.search;
+            horizontal-stretch: 1;
+            accepted => { root.action(ConsoleAction.find); }
+        }
+        Button { text: "Find"; clicked => { root.action(ConsoleAction.find); } }
+        Button { text: "Previous"; clicked => { root.action(ConsoleAction.find-previous); } }
+        Button { text: "Bottom"; clicked => { root.scroll-bottom(); } }
+    }
+}

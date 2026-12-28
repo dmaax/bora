@@ -8,6 +8,7 @@ import { ModAction, ModRow, ModsPage } from "mods.slint";
 import { ServerAction, ServerDialog, ServerRow, ServersPage } from "servers.slint";
 import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
+import { ConsoleAction, ConsolePage, ConsoleRow } from "console.slint";
 import { ImportDialog } from "import.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 export { ProjectRow, UpdateRow }
@@ -17,11 +18,6 @@ export struct InstanceRow {
     group: string,
     status: string,
     selected: bool,
-}
-
-export struct ConsoleRow {
-    text: string,
-    level: int,
 }
 
 export struct DetailRow {
@@ -39,10 +35,19 @@ export component MainWindow inherits Window {
     init => { Palette.color-scheme = ColorScheme.dark; }
 
     in-out property <[InstanceRow]> instances;
-    in-out property <[ConsoleRow]> console;
-    in-out property <[ConsoleRow]> console-view;
+    // console tab (console.slint)
+    in property <[ConsoleRow]> console;
+    in property <int> console-found: -1;
+    in property <bool> console-has-log;
+    in property <string> console-font-family: "Monospace";
+    in property <length> console-font-size: 11px * 96 / 72;
+    in-out property <bool> console-keep-updating: true;
     in-out property <string> console-search;
-    in property <string> console-filtered-info: "";
+    callback console-action(ConsoleAction);
+    public function console-scroll-bottom() { console-page.scroll-bottom(); }
+    public function console-show-row(row: int) { console-page.show-row(row); }
+    /// The tab shown; the console is tab 0.
+    in-out property <int> current-tab <=> tabs.current-index;
     in property <int> row-count: 0;
     in property <bool> busy: false;
     in property <string> status-text: "";
@@ -88,9 +93,6 @@ export component MainWindow inherits Window {
     callback create-filter();
     callback create-pick(string);
     callback create-loader-changed();
-    // console cap (Prism's ConsoleMaxLines semantics)
-    in property <int> console-cap: 100000;
-    in property <bool> console-capped: false;
 
     // player selector: the accounts, then "Offline player"
     in property <[string]> accounts;
@@ -249,7 +251,6 @@ export component MainWindow inherits Window {
     callback refresh();
     callback select(int);
     callback toggle-group(string);
-    callback console-search-edited(string);
     callback create-instance();
 
     HorizontalLayout {
@@ -406,44 +407,15 @@ export component MainWindow inherits Window {
             tabs := TabWidget {
                 Tab {
                     title: "Console";
-                    VerticalLayout {
-                        padding: 4px;
-                        LineEdit {
-                            placeholder-text: "Search";
-                            text <=> root.console-search;
-                            edited(text) => { root.console-search-edited(text); }
-                        }
-                        ListView {
-                            for l in root.console-view: Rectangle {
-                                height: 18px;
-                                if l.level == 5 || l.level == 6: Text {  // error/fatal
-                                    text: l.text;
-                                    color: #cc6666;
-                                    x: 4px;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-                                if l.level == 4: Text {  // warning
-                                    text: l.text;
-                                    color: #f0c674;
-                                    x: 4px;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-                                if l.level < 4: Text {
-                                    text: l.text;
-                                    color: l.level == 0 ? #8ab4f8 : #d8dce4;
-                                    x: 4px;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-                            }
-                        }
-                        Text {
-                            text: root.console-filtered-info;
-                            color: #7d8391;
-                            font-size: 11px;
-                        }
+                    console-page := ConsolePage {
+                        lines: root.console;
+                        found: root.console-found;
+                        has-log: root.console-has-log;
+                        font-family: root.console-font-family;
+                        font-size: root.console-font-size;
+                        keep-updating <=> root.console-keep-updating;
+                        search <=> root.console-search;
+                        action(a) => { root.console-action(a); }
                     }
                 }
                 Tab {
