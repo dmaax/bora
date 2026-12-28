@@ -224,6 +224,8 @@ export component MainWindow inherits Window {
     in-out property <int> pack-place;
     in property <[PackRow]> packs;
     in property <string> packs-message;
+    // Texture packs cannot be downloaded yet.
+    in property <bool> packs-downloadable: true;
     in-out property <int> pack-selected: -1;
     in-out property <bool> show-pack-dialog: false;
     in property <string> pack-dialog-title;
@@ -499,6 +501,7 @@ export component MainWindow inherits Window {
                         place <=> root.pack-place;
                         packs: root.packs;
                         message: root.packs-message;
+                        downloadable: root.packs-downloadable;
                         selected <=> root.pack-selected;
                         action(a) => { root.pack-action(a); }
                         toggle(i) => { root.toggle-pack(i); }

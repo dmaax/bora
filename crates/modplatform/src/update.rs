@@ -90,7 +90,7 @@ impl Target {
         let rounds: Vec<Option<&str>> = match self.kind {
             Kind::Mod => self.loaders.iter().copied().chain(LOADERS.into_iter().filter(|l| !self.loaders.contains(l))).map(Some).collect(),
             Kind::DataPack => vec![Some("datapack")],
-            Kind::ResourcePack | Kind::ShaderPack | Kind::Modpack => vec![None],
+            Kind::ResourcePack | Kind::ShaderPack | Kind::Modpack | Kind::TexturePack => vec![None],
         };
         for loader in rounds {
             // Only mods made for none of the instance's loaders (run through a

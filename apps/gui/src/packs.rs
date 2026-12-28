@@ -47,6 +47,7 @@ fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Sele
     }
     ui.set_pack_place(index as i32);
     let place = places.get(index).cloned();
+    ui.set_packs_downloadable(place.as_ref().is_none_or(|p| p.kind != Kind::TexturePack));
     let found = place.as_ref().map_or(Ok(Vec::new()), |p| packs::list(Some(dir), &id, p));
     let found = found.unwrap_or_else(|e| {
         error = Some(e);
@@ -87,6 +88,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
             return;
         }
         match action {
+            PackAction::Download | PackAction::Update if place(&shared).kind == Kind::TexturePack => {}
             PackAction::Download => ui.invoke_open_download(false),
             PackAction::Update => ui.invoke_open_updates(false),
             _ => {

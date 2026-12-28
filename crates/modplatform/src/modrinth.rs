@@ -20,13 +20,16 @@ pub enum Kind {
     ShaderPack,
     DataPack,
     Modpack,
+    /// Pre-1.6 texture packs (`ModPlatform::ResourceType::TexturePack`);
+    /// Modrinth lists them as resource packs.
+    TexturePack,
 }
 
 impl Kind {
     fn project_type(self) -> &'static str {
         match self {
             Kind::Mod => "mod",
-            Kind::ResourcePack => "resourcepack",
+            Kind::ResourcePack | Kind::TexturePack => "resourcepack",
             Kind::ShaderPack => "shader",
             Kind::DataPack => "datapack",
             Kind::Modpack => "modpack",

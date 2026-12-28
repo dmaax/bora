@@ -1,5 +1,6 @@
-//! Resource packs, shader packs and data packs of an instance:
-//! `ResourcePackPage.cpp`, `ShaderPackPage.cpp`, `DataPackPage.cpp`.
+//! Resource packs, texture packs, shader packs and data packs of an instance:
+//! `ResourcePackPage.cpp`, `TexturePackPage.cpp`, `ShaderPackPage.cpp`,
+//! `DataPackPage.cpp`.
 
 use std::path::{Path, PathBuf};
 
@@ -29,6 +30,7 @@ impl Place {
             (Kind::DataPack, None) => "Global data packs".into(),
             (Kind::ShaderPack, _) => "Shader packs".into(),
             (Kind::ResourcePack, _) => "Resource packs".into(),
+            (Kind::TexturePack, _) => "Texture packs".into(),
             (Kind::Mod, _) => "Mods".into(),
             (Kind::Modpack, _) => "Modpacks".into(),
         }
@@ -45,6 +47,8 @@ impl Place {
             }
             (Kind::ShaderPack, _) => game.join("shaderpacks"),
             (Kind::ResourcePack, _) => game.join("resourcepacks"),
+            // `MinecraftInstance::texturePacksDir`
+            (Kind::TexturePack, _) => game.join("texturepacks"),
             (Kind::Mod, _) => game.join("mods"),
             (Kind::Modpack, _) => anyhow::bail!("modpacks are not in an instance"),
         })
@@ -69,13 +73,27 @@ pub struct Pack {
 pub fn places(dir: Option<&Path>, instance: &str) -> Result<Vec<Place>> {
     let data = crate::open_data(dir)?;
     let root = crate::find_instance(&data.path, &data.global, instance)?;
-    let mut places = vec![Kind::ResourcePack.into(), Kind::ShaderPack.into()];
+    let mut places = vec![Kind::ResourcePack.into()];
+    // `TexturePackPage::shouldDisplay`: the profile has the `texturepacks`
+    // trait (Minecraft before 1.6 in the meta). The page order of
+    // `InstancePageProvider`: resource packs, texture packs, shader packs.
+    if has_trait(&root, &data.path, "texturepacks") {
+        places.push(Kind::TexturePack.into());
+    }
+    places.push(Kind::ShaderPack.into());
     if settings(&root)?.get("GlobalDataPacksEnabled", &data.global)?.to_bool() {
         places.push(Kind::DataPack.into());
     }
     let worlds = crate::worlds::folders(&crate::game_root(&root).join("saves"));
     places.extend(worlds.into_iter().map(|w| Place { kind: Kind::DataPack, world: Some(w) }));
     Ok(places)
+}
+
+/// `MinecraftInstance::traits`: those of the launch profile. Without the
+/// metadata (never launched, or an unreadable file) there are none.
+fn has_trait(root: &Path, data: &Path, name: &str) -> bool {
+    let ctx = rl_meta::RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: rl_meta::RuntimeContext::current_system().into() };
+    rl_meta::instance_profile::build(root, &data.join("meta"), &ctx).is_ok_and(|b| b.profile.has_trait(name))
 }
 
 fn folder(dir: Option<&Path>, instance: &str, place: &Place) -> Result<ResourceFolder> {
@@ -100,6 +118,7 @@ pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pac
             description: match place.kind {
                 Kind::ShaderPack if pack.has_shaders => String::new(),
                 Kind::ShaderPack => "Not a shader pack: it has no shaders folder".into(),
+                Kind::TexturePack => rl_resources::resourcepack::texture_pack(&folder.dir().join(&r.file_name)).unwrap_or_else(|| "Not a texture pack: it has no pack.txt".into()),
                 _ => pack.description,
             },
             enabled: r.enabled,
@@ -177,5 +196,28 @@ mod tests {
         delete(data, "a", &world, &pack.file_name, true).unwrap();
         assert!(list(data, "a", &world).unwrap().is_empty());
         assert!(list(data, "a", &Place { kind: Kind::DataPack, world: Some("..".into()) }).is_err());
+    }
+
+    #[test]
+    fn texture_packs_with_the_trait() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = Some(dir.path());
+        let root = dir.path().join("instances/old");
+        let game = root.join("minecraft");
+        fs::create_dir_all(game.join("texturepacks/Folder")).unwrap();
+        fs::write(game.join("texturepacks/Folder/pack.txt"), "line one\nline two").unwrap();
+        fs::create_dir_all(game.join("texturepacks/Empty")).unwrap();
+        fs::write(root.join("instance.cfg"), "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=Old\n").unwrap();
+        fs::write(root.join("mmc-pack.json"), r#"{"formatVersion":1,"components":[{"uid":"net.minecraft","version":"1.5.2"}]}"#).unwrap();
+        let labels = || places(data, "old").unwrap().iter().map(Place::label).collect::<Vec<_>>();
+        // No metadata yet: no traits.
+        assert_eq!(labels(), ["Resource packs", "Shader packs"]);
+        let meta = dir.path().join("meta/net.minecraft");
+        fs::create_dir_all(&meta).unwrap();
+        fs::write(meta.join("1.5.2.json"), r#"{"formatVersion":1,"uid":"net.minecraft","version":"1.5.2","+traits":["legacyLaunch","texturepacks"]}"#).unwrap();
+        assert_eq!(labels(), ["Resource packs", "Texture packs", "Shader packs"]);
+        let packs = list(data, "old", &Kind::TexturePack.into()).unwrap();
+        let shown: Vec<_> = packs.iter().map(|p| (p.name.as_str(), p.description.as_str())).collect();
+        assert_eq!(shown, [("Empty", "Not a texture pack: it has no pack.txt"), ("Folder", "line one\nline two")]);
     }
 }

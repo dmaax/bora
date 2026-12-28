@@ -100,6 +100,32 @@ fn process_zip(path: &Path, pack: &mut Pack) {
     }
 }
 
+/// `TexturePackUtils::validate` / `process(BasicInfoOnly)` (port of
+/// `minecraft/mod/tasks/LocalTexturePackParseTask.cpp`): a pre-1.6 texture
+/// pack is a folder or zip with a `pack.txt`, which is its description
+/// (`processPackTXT`: the whole file, untrimmed). `None` when it is not one
+/// (`TexturePack::valid`: no description was read). `pack.png` is only read at
+/// `ProcessingLevel::Full`, for the icon; it is not needed here.
+pub fn texture_pack(path: &Path) -> Option<String> {
+    match classify(path) {
+        ResourceKind::Folder => {
+            let txt = path.join("pack.txt");
+            // processFolder: pack.txt must be a file
+            txt.is_file().then(|| std::fs::read(&txt).ok()).flatten().map(|d| String::from_utf8_lossy(&d).into_owned())
+        }
+        ResourceKind::ZipFile => {
+            // processZIP: the first entry named exactly `pack.txt`
+            let file = std::fs::File::open(path).ok()?;
+            let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+            let mut entry = zip.by_name("pack.txt").ok()?;
+            let mut data = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut data).ok()?;
+            Some(String::from_utf8_lossy(&data).into_owned())
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -138,6 +164,36 @@ mod tests {
             pack.description,
             "o quartel pegou fogo, policia deu sinal, acode acode acode a bandeira nacional"
         );
+    }
+
+    fn texture_dir() -> std::path::PathBuf {
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-src/TexturePackParse")
+    }
+
+    #[test]
+    fn texture_pack_zip() {
+        // Port of TexturePackParseTest::test_parseZIP.
+        assert_eq!(texture_pack(&texture_dir().join("test_texture_pack_idk.zip")).as_deref(), Some("joe biden, wake up"));
+    }
+
+    #[test]
+    fn texture_pack_folder() {
+        // Port of TexturePackParseTest::test_parseFolder.
+        assert_eq!(texture_pack(&texture_dir().join("test_texturefolder")).as_deref(), Some("Some texture pack surely"));
+    }
+
+    #[test]
+    fn texture_pack_folder2() {
+        // Port of TexturePackParseTest::test_parseFolder2: the description is
+        // the whole file, line breaks included.
+        assert_eq!(texture_pack(&texture_dir().join("another_test_texturefolder")).as_deref(), Some("quieres\nfor real"));
+    }
+
+    #[test]
+    fn not_a_texture_pack() {
+        // No pack.txt: TexturePack::valid() is false.
+        assert_eq!(texture_pack(&resources().join("test_resource_pack_idk.zip")), None);
+        assert_eq!(texture_pack(&resources().join("test_folder")), None);
     }
 
     #[test]
