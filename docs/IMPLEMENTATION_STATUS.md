@@ -730,11 +730,44 @@ are UI pieces on top).
   folder handed to `xdg-open`. The file picker was not exercised (no portal in the container).
 - Missing: several at once, drag and drop, icons, details of the selected mod, opening its page.
 
+## M42 — Console (2026-12-28)
+
+- **Console** tab (`apps/gui/src/console.rs`): Prism's `LogModel` (`ConsoleMaxLines`,
+  `ConsoleOverflowStop` with its message, a new log per launch), and from `LogPage` keep updating,
+  wrap, colours, copy, clear, bottom, and find next/previous instead of a filter. Console font
+  settings apply. `ShowConsole`, `ShowConsoleOnError` and `AutoCloseConsole` switch tabs (D-032);
+  new Console groups in the launcher and instance settings.
+- Evidence: tests; manual run in a container: a failed launch filled the log, wrapping on and off,
+  find moved to the next match.
+- Missing: uploading the log, find shortcuts, the other logs page (LOG-07).
+
+## M43 — Server status (2026-12-28)
+
+- New crate `rl-serverping`: Server List Ping and `_minecraft._tcp` SRV resolution, ported from
+  `McClient.cpp`, `McResolver.cpp` and `ServerPingTask.cpp` (D-031). The servers tab pings in the
+  background when shown, at most `NumberOfConcurrentTasks` at once, and shows players, version or
+  the error, and the icon from `servers.dat`.
+- Evidence: tests with local mock servers and a reply captured from a vanilla 1.21.4 server; manual
+  run in a container: a local responder showed "3 / 20", a closed port "Offline".
+- Missing: no Prism output to compare with; results are matched to rows by position.
+
+## M44 — Exporting instances (2026-12-28)
+
+- **Export…** (`engine::export`, `rl_instance::export`, `rl_modplatform::packexport`): the selected
+  instance as a Prism zip or a Modrinth pack (name, version, summary, disabled files as optional).
+  `.packignore` and Prism's default exclusions apply. In packs, mods with metadata from an allowed
+  host and files Modrinth knows by their sha512 are downloaded by the pack, the rest go into
+  `overrides/`; `modrinth.index.json` is written as Prism writes it (D-030).
+- Evidence: tests (byte-exact index, lookup against a recorded response, export then import with our
+  `.mrpack` reader, the zip discovered as an instance); manual run in a container: both formats
+  written, logs left out of the zip.
+- Missing: choosing files in a tree, CurseForge export, importing Prism zips (INST-11), an oracle.
+
 ## Next steps (in order)
 
-1. Grow the GUI: console wrap/pause,
-   the rest of the version page (VER-09),
-   texture packs (RES-06), server status (RES-10).
+1. Grow the GUI: the main window (search, icons, notes: INST-12/13/18),
+   the rest of the version page (VER-09), texture packs (RES-06),
+   log upload and other logs (LOG-03, LOG-07), importing Prism zips (INST-11).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

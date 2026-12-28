@@ -60,7 +60,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-07 | Copy/clone instance (options: keep playtime, copy saves, game options, resource/shader packs, servers, mods; link vs copy; symlink/hardlink/reflink (`filelink` helper)) | `InstanceCopyTask.cpp`, `ui/dialogs/CopyInstanceDialog.cpp`, `filelink/` | C! | oracle | P |
 | INST-08 | Rename (display name vs folder renaming modes `InstRenamingMode`) | `BaseInstance.cpp`, `InstanceDirUpdate.cpp` | C! | oracle | P |
 | INST-09 | Delete to trash with undo (`actionUndoTrashInstance`), permanent delete fallback | `InstanceList.cpp`, `FileSystem.cpp` | C! | unit | P |
-| INST-10 | Export instance as Prism zip (file tree selection, `.packignore`) | `ui/dialogs/ExportInstanceDialog.cpp`, `MMCZip.cpp` | C! | oracle (archive listing) | NI |
+| INST-10 | Export instance as Prism zip (file tree selection, `.packignore`) | `ui/dialogs/ExportInstanceDialog.cpp`, `MMCZip.cpp` | C! | oracle (archive listing) | P |
 | INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | P |
 | INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
 | INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
@@ -123,7 +123,7 @@ meta) except where noted.
 | RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | P |
 | RES-08 | Data packs (per world and global `GlobalDataPacksPath`) | `minecraft/mod/DataPack.cpp`, `ui/pages/instance/DataPackPage.cpp` | C! | fixture (`DataPackParse_test`) | P |
 | RES-09 | Worlds: list (`level.dat` NBT: name, seed, game type, last played, size, icon), copy/rename/delete/backup, copy seed, MCEdit/world tools (`WorldTools`), install/import world zip | `minecraft/World.cpp`, `WorldList.cpp`, `WorldTasks.cpp` | C! | fixture (`WorldSaveParse_test`) | P |
-| RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | P |
+| RES-10 | Servers list `servers.dat` (NBT) edit/add/remove/reorder, server ping (SLP) & DNS SRV resolution | `ui/pages/instance/ServersPage.cpp`, `McClient.cpp`, `McResolver.cpp` | C! | fixture + unit | IU |
 | RES-11 | Screenshots: thumbnail grid, rename, delete, open folder, upload (Imgur — needs client ID) | `ui/pages/instance/ScreenshotsPage.cpp` | | e2e (UI) | P |
 | RES-12 | Resource updates: check updates for mods/packs with metadata (Modrinth/CurseForge), `ModUpdateReleaseTypes` filter, changelogs, select updates | `modplatform/*CheckUpdate.cpp`, `ui/dialogs/ResourceUpdateDialog.cpp` | C! | contract | P |
 | RES-13 | Ensure metadata: compute hashes (sha1/sha512/murmur2-CF fingerprint) and look up existing files on platforms | `modplatform/EnsureMetadataTask.cpp`, `modplatform/helpers/HashUtils.cpp` | C! | contract + unit (murmur2 vectors) | P |
@@ -152,7 +152,7 @@ meta) except where noted.
 | PACK-01 | Modrinth `.mrpack` install (`modrinth.index.json`, `files[]` with hashes/env, `dependencies` → components, `overrides`/`client-overrides`) | `modplatform/modrinth/ModrinthInstanceCreationTask.cpp` | C! | oracle (resulting instance) | P |
 | PACK-02 | Modrinth modpack browser (search, versions, changelog) | `ui/pages/modplatform/modrinth/*` | | contract | P |
 | PACK-03 | Modrinth modpack update (managed pack; keep user files; `SkipModpackUpdatePrompt`) | `ui/pages/instance/ManagedPackPage.cpp` | C! | oracle | P |
-| PACK-04 | Modrinth export (`.mrpack`, optional files, summary/author/version, `ExportOptionalFiles`) | `modplatform/modrinth/ModrinthPackExportTask.cpp` | C! | oracle (archive + index JSON) | NI |
+| PACK-04 | Modrinth export (`.mrpack`, optional files, summary/author/version, `ExportOptionalFiles`) | `modplatform/modrinth/ModrinthPackExportTask.cpp` | C! | oracle (archive + index JSON) | IU |
 | PACK-05 | CurseForge zip install (`manifest.json`, file resolving via API, overrides, loader mapping, optional mods dialog) | `modplatform/flame/FlameInstanceCreationTask.cpp`, `FileResolvingTask.cpp` | C! | oracle | NI |
 | PACK-06 | CurseForge browser & update | `ui/pages/modplatform/flame/*` | C! | contract | NI |
 | PACK-07 | CurseForge export (`manifest.json`, `modlist.html`, `ExportRecommendedRAM`) | `modplatform/flame/FlamePackExportTask.cpp` | C! | oracle | NI |
@@ -242,9 +242,9 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 |---|---|---|---|---|
 | LOG-01 | Live console with level colouring (Launcher/Message/Debug/Info/Warning/Error/Fatal/StdOut/StdErr), log4j XML event parsing | `launch/LaunchTask.cpp`, `logs/LogParser.cpp` | fixture (`XmlLogs_test`, `tests/testdata/TestLogs`) | IT |
 | LOG-02 | Level guessing from plain text lines | `MessageLevel.cpp`, `logs/LogParser.cpp::guessLevel` | fixture | IT |
-| LOG-03 | Search, wrap, pause/autoscroll, copy, save, clear, upload (paste) | `ui/pages/instance/LogPage.cpp` | e2e (UI) | NI |
-| LOG-04 | Max lines + overflow stop (`ConsoleMaxLines`, `ConsoleOverflowStop`), font settings | `Application.cpp` | unit | NI |
-| LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | NI |
+| LOG-03 | Find next/previous, wrap, colours, keep updating/autoscroll, copy, clear, upload (paste) — Prism 12.0.0 has no "save" | `ui/pages/instance/LogPage.cpp` | e2e (UI) | P |
+| LOG-04 | Max lines + overflow stop (`ConsoleMaxLines`, `ConsoleOverflowStop`), font settings | `Application.cpp` | unit | IU |
+| LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | IU |
 | LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | P |
 | LOG-07 | Other logs page: browse `logs/`, `crash-reports/`, gzipped logs, delete, upload | `ui/pages/instance/OtherLogsPage.cpp` | fixture (`GZip_test`) | NI |
 | LOG-08 | Launcher's own logs (`logs/PrismLauncher-*.log` rotation) | `Application.cpp` | unit | NI |
@@ -318,23 +318,23 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 8 | 9 |
+| 2. Instance management | 22 | 2 | 3 | 9 | 8 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 3 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
-| 5. Local resources (mods, packs, worlds) | 19 | 2 | 1 | 11 | 5 |
+| 5. Local resources (mods, packs, worlds) | 19 | 2 | 2 | 10 | 5 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 0 | 0 | 6 | 9 |
+| 7. Modpacks | 15 | 0 | 1 | 6 | 8 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 4 | 1 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
-| 12. Console & logs | 8 | 2 | 0 | 1 | 5 |
+| 12. Console & logs | 8 | 2 | 2 | 2 | 2 |
 | 13. Global settings UI pages | 9 | 0 | 0 | 6 | 3 |
 | 14. Main window & misc UX | 11 | 0 | 0 | 1 | 10 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 32 | 28 | 54 | 72 |
+| **Total** | 186 | 32 | 32 | 55 | 67 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

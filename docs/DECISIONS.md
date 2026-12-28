@@ -249,3 +249,32 @@ under the same conditions. Mods are downloaded and updated only into `mods`. Del
 and asks again before deleting for good when the trash fails, where Prism asks only for folders or
 several mods and then deletes for good.
 Tests: `crates/engine/src/mods.rs`.
+
+## D-030 · 2026-12-28 · Accepted — Exports cannot loop or swallow themselves
+
+Prism follows links to folders without limit, so a link to a parent folder never ends; we skip a
+folder already being searched. An archive written into the folder being exported is not added to
+itself. There is no file tree: what to leave out is read from `.packignore`, which is saved as Prism
+saves it, and the Modrinth fields are remembered when exporting (Prism also saves them on cancel).
+Tests: `crates/instance/src/export.rs`.
+
+## D-031 · 2026-12-28 · Accepted — Server pings are encoded correctly and time out
+
+Prism's `writeVarInt` (`McClient.cpp`) encodes every value from 128 up wrongly: the protocol version
+763 goes out as 640, and strings or packets of 128 bytes or more are corrupt. We encode as the
+protocol requires, and count string lengths in UTF-8 bytes rather than UTF-16 units. Prism sets no
+timeouts, so a silent server stays at "..." forever; we stop after 10 s, and after 10 s for each
+lookup. IP addresses skip the SRV query, which can only fail for them. The list shows players
+online and the maximum, the version, and "Offline" with the error, where Prism shows the online
+count or -1.
+Tests: `crates/serverping/src/tests.rs` (`prism_varint_bug_is_not_reproduced`, `silent_server_times_out`).
+
+## D-032 · 2026-12-28 · Accepted — The console is a tab
+
+Prism shows the log in an instance window; we have one Console tab with the log of the last launch.
+`ShowConsole` and `ShowConsoleOnError` switch to it. `AutoCloseConsole` cannot close a tab: after a
+successful run it goes back to the tab that was shown at launch, if the Console tab is still shown.
+A `ConsoleMaxLines` below 1 uses the default, where Prism divides by zero. Lines dropped from the
+front leave the view too; Prism keeps showing them. Find highlights the whole line and has a
+Previous button. Without wrapping, long lines end in "…". Font sizes are converted from points.
+Tests: `apps/gui/src/console.rs`, `crates/engine/src/settings.rs` (`console_settings`).

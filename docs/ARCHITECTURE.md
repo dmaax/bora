@@ -46,6 +46,8 @@ crates/
   resources/      Local mods/resource/texture/shader/data packs, worlds (NBT), servers.dat,
                   screenshots, packwiz index.
   modplatform/    Modrinth, CurseForge, Technic, ATLauncher, FTB, legacy FTB API clients.
+  serverping/     Server List Ping and SRV resolution for the servers page (hickory-resolver,
+                  no TLS).
   modpack/        Pack install/update/export (mrpack, CF zip, Technic, ATL, FTB, Prism zip),
                   safe extraction.
   migration/      Detection of Prism/MultiMC/PolyMC installs, preview, backup, import.
