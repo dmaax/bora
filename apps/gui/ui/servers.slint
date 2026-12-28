@@ -5,6 +5,13 @@ export enum ServerAction { refresh, add, edit, remove, up, down, join }
 export struct ServerRow {
     name: string,
     address: string,
+    // the servers.dat icon; empty without one
+    icon: image,
+    // Prism's "Online" column: "..." while asking
+    players: string,
+    // the version name, or why the ping failed
+    details: string,
+    failed: bool,
 }
 
 // The multiplayer servers of the selected instance.
@@ -47,11 +54,30 @@ export component ServersPage inherits VerticalLayout {
             height: 40px;
             background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
             TouchArea { clicked => { root.selected = i; } }
-            VerticalLayout {
-                alignment: center;
-                padding-left: 8px;
-                Text { text: s.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                Text { text: s.address; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 8px;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    background: s.icon.width > 0 ? transparent : #3a4150;
+                    Image { source: s.icon; width: 32px; height: 32px; image-rendering: pixelated; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: s.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                    Text { text: s.address; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    max-width: 260px;
+                    Text { text: s.players; color: s.failed ? #e07b7b : #d8dce4; horizontal-alignment: right; }
+                    Text { text: s.details; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; horizontal-alignment: right; overflow: elide; }
+                }
             }
         }
     }

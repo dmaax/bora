@@ -1,0 +1,20 @@
+[package]
+name = "rl-serverping"
+description = "Minecraft server status: Server List Ping and the _minecraft._tcp SRV lookup (Prism's McClient/McResolver)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+serde_json.workspace = true
+base64.workspace = true
+tokio = { version = "1", features = ["net", "io-util", "time"] }
+hickory-resolver = { version = "0.25", default-features = false, features = ["system-config", "tokio"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "net", "io-util", "time"] }
+
+[lints]
+workspace = true

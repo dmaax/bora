@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, ensure};
 use rl_resources::servers;
 pub use rl_resources::servers::{AcceptsTextures, Server};
+pub use rl_serverping::Status;
 
 fn file(dir: Option<&Path>, instance: &str) -> Result<PathBuf> {
     let data = crate::open_data(dir)?;
@@ -36,6 +37,36 @@ pub fn save(dir: Option<&Path>, instance: &str, old: &[Server], new: &[Server]) 
     rl_config::fsx::atomic_write(&file, &servers::to_bytes(new)).with_context(|| format!("writing {}", file.display()))
 }
 
+/// `ServerPingTask` for an address as the list has it (`MinecraftTarget::parse`).
+pub async fn status(address: &str) -> std::result::Result<Status, String> {
+    let target = rl_launch::MinecraftTarget::parse(address, false);
+    rl_serverping::ping(&target.address, target.port, rl_serverping::DEFAULT_TIMEOUT).await
+}
+
+/// `ServersModel::queryServersStatus`: pings them all, at most
+/// `NumberOfConcurrentTasks` at once, and gives each result by its index as
+/// it comes. Stops when `each` returns false, like Prism's abort.
+pub async fn statuses(dir: Option<&Path>, addresses: Vec<String>, mut each: impl FnMut(usize, std::result::Result<Status, String>) -> bool) -> Result<()> {
+    let limit = crate::open_data(dir)?.global.get("NumberOfConcurrentTasks")?.to_int().max(1) as usize;
+    let semaphore = std::sync::Arc::new(tokio::sync::Semaphore::new(limit));
+    let mut tasks = tokio::task::JoinSet::new();
+    for (i, address) in addresses.into_iter().enumerate() {
+        let semaphore = semaphore.clone();
+        tasks.spawn(async move {
+            let _permit = semaphore.acquire_owned().await;
+            (i, status(&address).await)
+        });
+    }
+    while let Some(done) = tasks.join_next().await {
+        if let Ok((i, result)) = done
+            && !each(i, result)
+        {
+            break;
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,5 +90,32 @@ mod tests {
         std::fs::write(&file, "damaged").unwrap();
         assert!(list(data, "a").is_err() && save(data, "a", &[], &one).is_err());
         assert_eq!(std::fs::read(&file).unwrap(), b"damaged");
+    }
+
+    #[tokio::test]
+    async fn statuses_of_all() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let dir = tempfile::tempdir().unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            socket.read_exact(&mut [0; 19]).await.unwrap();
+            let json = br#"{"players":{"max":8,"online":4}}"#;
+            let mut answer = vec![json.len() as u8 + 2, 0, json.len() as u8];
+            answer.extend_from_slice(json);
+            socket.write_all(&answer).await.unwrap();
+        });
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let mut got = Vec::new();
+        let addresses = vec![format!("127.0.0.1:{port}"), format!("127.0.0.1:{closed}")];
+        statuses(Some(dir.path()), addresses, |i, r| {
+            got.push((i, r.map(|s| s.online)));
+            true
+        })
+        .await
+        .unwrap();
+        got.sort();
+        assert_eq!(got, [(0, Ok(4)), (1, Err("Socket disconnected: Connection refused".into()))]);
     }
 }

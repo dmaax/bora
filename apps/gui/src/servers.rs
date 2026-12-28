@@ -4,9 +4,10 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::servers::{self, AcceptsTextures, Server};
-use slint::{ComponentHandle, ModelRc, VecModel};
+use rl_engine::servers::{self, AcceptsTextures, Server, Status};
+use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
+use crate::accounts::block_on;
 use crate::downloads::Selected;
 use crate::{MainWindow, ServerAction, ServerRow};
 
@@ -19,6 +20,9 @@ struct State {
     instance: String,
     /// All of them; the rows leave out the hidden ones.
     servers: Vec<Server>,
+    rows: Rc<VecModel<ServerRow>>,
+    /// Counts the status queries; results of an older one are dropped.
+    queries: u64,
 }
 
 impl State {
@@ -29,7 +33,26 @@ impl State {
     }
 }
 
-fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Selected>) {
+/// The `icon` of `servers.dat`, as Prism shows it (column 0's decoration).
+fn icon(server: &Server) -> Image {
+    let Ok(image) = image::load_from_memory_with_format(&server.icon, image::ImageFormat::Png) else { return Image::default() };
+    let image = image.into_rgba8();
+    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(image.as_raw(), image.width(), image.height()))
+}
+
+/// The "Online" column: "..." until the answer is there. Prism shows the
+/// player count, and -1 when the ping failed (D-031).
+fn show_status(row: ServerRow, status: Option<Result<Status, String>>) -> ServerRow {
+    let (players, details, failed) = match status {
+        None => ("...".to_owned(), String::new(), false),
+        Some(Ok(s)) => (s.max.map_or_else(|| s.online.to_string(), |max| format!("{} / {max}", s.online)), s.version.unwrap_or_default(), false),
+        Some(Err(e)) => ("Offline".to_owned(), e, true),
+    };
+    ServerRow { players: players.into(), details: details.into(), failed, ..row }
+}
+
+fn refresh(ui: &MainWindow, shared: &Rc<RefCell<State>>, dir: &Path, instance: Option<Selected>) {
+    let mut state = shared.borrow_mut();
     let id = instance.map(|i| i.id).unwrap_or_default();
     if state.instance != id {
         ui.set_server_selected(-1);
@@ -38,24 +61,51 @@ fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Sele
     let failed = result.as_ref().err().map(|e| format!("{e:#}"));
     state.servers = result.unwrap_or_default();
     state.instance = id;
-    let row = |s: &Server| ServerRow { name: s.name.as_str().into(), address: s.address.as_str().into() };
-    let rows: Vec<_> = state.servers.iter().filter(|s| !s.hidden()).map(row).collect();
+    let row = |s: &Server| show_status(ServerRow { name: s.name.as_str().into(), address: s.address.as_str().into(), icon: icon(s), ..Default::default() }, None);
+    let visible: Vec<_> = state.servers.iter().filter(|s| !s.hidden()).collect();
+    let rows: Vec<_> = visible.iter().map(|s| row(s)).collect();
+    let addresses: Vec<String> = visible.iter().map(|s| s.address.clone()).collect();
     let empty = if rows.is_empty() && !state.instance.is_empty() { "No servers" } else { "" };
     ui.set_servers_message(failed.unwrap_or_else(|| empty.into()).into());
-    ui.set_servers(ModelRc::new(VecModel::from(rows)));
+    state.rows.set_vec(rows);
+    state.queries += 1;
+
+    // `ServersPage::openedImpl` and Refresh ping them all, in the background.
+    if addresses.is_empty() || !ui.get_servers_shown() {
+        return;
+    }
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let dir = dir.to_owned();
+    std::thread::spawn(move || block_on(servers::statuses(Some(&dir), addresses, |i, result| tx.send((i, result)).is_ok())));
+    let (shared, query) = (shared.clone(), state.queries);
+    let _ = slint::spawn_local(async move {
+        while let Some((i, result)) = rx.recv().await {
+            let rows = {
+                let state = shared.borrow();
+                if state.queries != query {
+                    break;
+                }
+                state.rows.clone()
+            };
+            if let Some(row) = rows.row_data(i) {
+                rows.set_row_data(i, show_status(row, Some(result)));
+            }
+        }
+    });
 }
 
 pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selected> + Clone + 'static) {
     let state = Rc::new(RefCell::new(State::default()));
+    ui.set_servers(state.borrow().rows.clone().into());
 
     let (weak, shared, dir, current) = (ui.as_weak(), state.clone(), data.to_owned(), selected.clone());
     ui.on_server_action(move |action| {
         let Some(ui) = weak.upgrade() else { return };
-        let mut state = shared.borrow_mut();
         let instance = current();
         if action == ServerAction::Refresh {
-            return refresh(&ui, &mut state, &dir, instance);
+            return refresh(&ui, &shared, &dir, instance);
         }
+        let state = shared.borrow();
         // Minecraft writes the list, too.
         if instance.as_ref().is_none_or(|i| i.running) {
             ui.set_status_text("Close the game before changing its servers".into());
@@ -81,8 +131,9 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 new.swap(a, b);
                 match servers::save(Some(&dir), &state.instance, &state.servers, &new) {
                     Ok(()) => {
+                        drop(state);
                         ui.set_server_selected(other);
-                        refresh(&ui, &mut state, &dir, instance);
+                        refresh(&ui, &shared, &dir, instance);
                     }
                     Err(e) => ui.set_status_text(format!("{e:#}").into()),
                 }
@@ -101,7 +152,8 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
     let (weak, dir) = (ui.as_weak(), data.to_owned());
     ui.on_accept_server_dialog(move || {
         let Some(ui) = weak.upgrade() else { return };
-        let mut state = state.borrow_mut();
+        let shared = &state;
+        let state = shared.borrow();
         let action = ui.get_server_dialog_action();
         let mut new = state.servers.clone();
         let index = state.index(ui.get_server_selected());
@@ -130,11 +182,12 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         }
         match servers::save(Some(&dir), &state.instance, &state.servers, &new) {
             Ok(()) => {
+                drop(state);
                 ui.set_show_server_dialog(false);
                 if action == ServerAction::Remove {
                     ui.set_server_selected(-1);
                 }
-                refresh(&ui, &mut state, &dir, selected());
+                refresh(&ui, shared, &dir, selected());
             }
             Err(e) => ui.set_server_dialog_message(format!("{e:#}").into()),
         }

@@ -21,6 +21,7 @@ rl-qtjson.workspace = true
 jiff = "1"
 rl-nbt.workspace = true
 rl-resources.workspace = true
+rl-serverping.workspace = true
 trash = "5.4"
 url = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }

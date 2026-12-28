@@ -190,6 +190,11 @@ export component MainWindow inherits Window {
     in property <[ScreenshotRow]> screenshots;
     in property <string> screenshots-message;
     in-out property <int> screenshot-selected: -1;
+    // Prism pings the servers when their page opens.
+    out property <bool> servers-shown: tabs.current-index == 4;
+    changed servers-shown => {
+        if (self.servers-shown) { root.server-action(ServerAction.refresh); }
+    }
     out property <bool> screenshots-shown: tabs.current-index == 5;
     changed screenshots-shown => {
         if (self.screenshots-shown) { root.screenshot-action(ScreenshotAction.refresh); }
@@ -454,7 +459,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Servers";
+                    title: "Servers";  // see servers-shown
                     ServersPage {
                         servers: root.servers;
                         has-instance: root.details-title != "";

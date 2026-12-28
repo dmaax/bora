@@ -1,0 +1,6 @@
+vanilla-1.21.4-status.bin: every byte a vanilla 1.21.4 server sent back to
+`status_request("127.0.0.1", 25599)` (protocol 763), captured 2026-12-28.
+
+Server: the official server.jar (sha1 checked against Mojang's version JSON),
+OpenJDK 21, in Docker on 127.0.0.1 only, server.properties:
+online-mode=false, motd=rl ping fixture, max-players=20, level-type=flat.
