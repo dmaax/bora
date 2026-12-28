@@ -15,6 +15,7 @@ rl-instance.workspace = true
 rl-java.workspace = true
 rl-launch.workspace = true
 rl-meta.workspace = true
+rl-migration.workspace = true
 rl-net.workspace = true
 rl-modplatform.workspace = true
 rl-qtjson.workspace = true

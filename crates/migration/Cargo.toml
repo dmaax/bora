@@ -1,0 +1,21 @@
+[package]
+name = "rl-migration"
+description = "Finding Prism, PolyMC and MultiMC data dirs, previewing them, migrating or opening them in place, with a backup first"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rl-config.workspace = true
+rl-instance.workspace = true
+rl-paths.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+jiff = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

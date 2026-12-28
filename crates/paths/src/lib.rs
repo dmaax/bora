@@ -39,6 +39,8 @@ pub enum AdjustedBy {
     PersistentDataPath,
     PortableUserDataPath,
     PortableDataPath,
+    /// The persistent location names another data dir ([`follow_location`], D-034).
+    OpenedInPlace,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -111,6 +113,25 @@ pub fn resolve(i: &Inputs<'_>) -> DataDir {
         }
     }
     DataDir { path: persistent, adjusted_by: AdjustedBy::PersistentDataPath, portable: false }
+}
+
+/// D-034: the file in our persistent data dir that names a data dir of
+/// another launcher, opened in place (migration, MIG-02). Prism has no such
+/// file.
+pub const LOCATION_FILE: &str = "data-location.txt";
+
+/// Applies [`LOCATION_FILE`] to the result of [`resolve`]: only the
+/// persistent location is redirected (never `--dir`, the environment or a
+/// portable install), and only to an absolute path. `read` returns a file's
+/// text.
+pub fn follow_location(dir: DataDir, read: &dyn Fn(&Path) -> Option<String>) -> DataDir {
+    if dir.adjusted_by != AdjustedBy::PersistentDataPath {
+        return dir;
+    }
+    match read(&dir.path.join(LOCATION_FILE)).map(|t| PathBuf::from(t.trim())) {
+        Some(path) if path.is_absolute() => DataDir { path, adjusted_by: AdjustedBy::OpenedInPlace, portable: false },
+        _ => dir,
+    }
 }
 
 /// Where existing Prism Launcher data may live on this machine (for migration
@@ -186,6 +207,19 @@ mod tests {
     fn macos_ignores_portable() {
         let d = run(Os::MacOs, None, &[], &["/opt/prism/portable.txt"]);
         assert_eq!(d.path, PathBuf::from("/home/u/Library/Application Support/PrismLauncher"));
+    }
+
+    #[test]
+    fn location_file_only_redirects_the_persistent_dir() {
+        let read = |p: &Path| (p == Path::new("/home/u/.local/share/PrismLauncher/data-location.txt")).then(|| "/srv/prism\n".to_owned());
+        let d = follow_location(run(Os::Linux, None, &[], &[]), &read);
+        assert_eq!((d.path, d.adjusted_by), (PathBuf::from("/srv/prism"), AdjustedBy::OpenedInPlace));
+        let d = follow_location(run(Os::Linux, Some("/x"), &[], &[]), &read);
+        assert_eq!(d.path, PathBuf::from("/x"));
+        let d = follow_location(run(Os::Linux, None, &[], &["/opt/prism/portable.txt"]), &read);
+        assert_eq!(d.path, PathBuf::from("/opt/prism"));
+        let relative = |_: &Path| Some("relative/dir".to_owned());
+        assert_eq!(follow_location(run(Os::Linux, None, &[], &[]), &relative).adjusted_by, AdjustedBy::PersistentDataPath);
     }
 
     #[test]

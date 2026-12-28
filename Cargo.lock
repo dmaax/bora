@@ -4872,6 +4872,7 @@ dependencies = [
  "rl-java",
  "rl-launch",
  "rl-meta",
+ "rl-migration",
  "rl-modplatform",
  "rl-nbt",
  "rl-net",
@@ -4986,6 +4987,19 @@ dependencies = [
  "flate2",
  "rl-instance",
  "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rl-migration"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "rl-config",
+ "rl-instance",
+ "rl-paths",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

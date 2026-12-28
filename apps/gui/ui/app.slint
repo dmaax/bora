@@ -10,6 +10,7 @@ import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ConsoleAction, ConsolePage, ConsoleRow } from "console.slint";
 import { ImportDialog } from "import.slint";
+export { MigrateWindow, MigrateRow } from "migrate.slint";
 import { ExportDialog, ExportState } from "export.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 import { IconCell, IconDialog, IconLine, IconState } from "icons.slint";
@@ -147,6 +148,7 @@ export component MainWindow inherits Window {
     callback open-import();
     callback import-browse();
     callback import-browse-folder();
+    callback open-migrate();
     callback import-path-edited();
     callback import-pack();
 
@@ -770,6 +772,7 @@ export component MainWindow inherits Window {
         message: root.download-message;
         browse => { root.import-browse(); }
         browse-folder => { root.import-browse-folder(); }
+        migrate => { root.open-migrate(); }
         path-edited => { root.import-path-edited(); }
         import => { root.import-pack(); }
         close => { root.show-import = false; }

@@ -38,6 +38,7 @@ pub mod icons;
 pub mod instances;
 pub mod import;
 pub mod manage;
+pub mod migration;
 pub mod mods;
 pub mod resources;
 pub mod packs;
@@ -133,16 +134,20 @@ fn open_data(dir: Option<&Path>) -> Result<Data> {
     let env = |k: &str| std::env::var(k).ok();
     let exe_dir = std::env::current_exe()?.parent().map(Path::to_owned).unwrap_or_default();
     let home = PathBuf::from(env("HOME").unwrap_or_default());
-    let data_dir = rl_paths::resolve(&rl_paths::Inputs {
-        os: rl_paths::Os::current(),
-        app_name: NAME,
-        dir_arg: dir,
-        root_path: &exe_dir,
-        cwd: &cwd,
-        env: &env,
-        exists: &|p: &Path| p.exists(),
-        home: &home,
-    });
+    let read = |p: &Path| std::fs::read_to_string(p).ok();
+    let data_dir = rl_paths::follow_location(
+        rl_paths::resolve(&rl_paths::Inputs {
+            os: rl_paths::Os::current(),
+            app_name: NAME,
+            dir_arg: dir,
+            root_path: &exe_dir,
+            cwd: &cwd,
+            env: &env,
+            exists: &|p: &Path| p.exists(),
+            home: &home,
+        }),
+        &read,
+    );
     let path = data_dir.path.canonicalize().unwrap_or(data_dir.path.clone());
     std::fs::create_dir_all(&path)?;
     let global_file = SettingsFile::load(&path.join("prismlauncher.cfg"), Flavor::native())?;

@@ -1,0 +1,143 @@
+import { Button, ListView, Palette } from "std-widgets.slint";
+
+export struct MigrateRow {
+    name: string,
+    path: string,
+}
+
+// The data of another launcher (Prism, PolyMC, MultiMC): see what is there,
+// then copy it into our data folder or use it where it is.
+export component MigrateWindow inherits Window {
+    title: "Use data from another launcher";
+    preferred-width: 760px;
+    preferred-height: 560px;
+    min-width: 520px;
+    min-height: 380px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    in property <string> current;    // our data folder
+    in property <[MigrateRow]> installs;
+    in property <int> selected: -1;
+    in property <[MigrateRow]> instances;  // name, size
+    in property <string> summary;  // settings, accounts, Java
+    // "migrate" or "open" while the user is asked to confirm
+    in property <string> confirming;
+    in property <bool> busy;
+    in property <string> message;
+    callback pick(int);
+    callback add-folder();
+    callback ask(string);
+    callback confirm();
+    callback cancel();
+    callback use-own();
+    callback close();
+
+    background: #1d2026;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        Text {
+            text: "Prism Launcher, PolyMC and MultiMC data found on this computer";
+            color: #d8dce4;
+            font-weight: 800;
+            font-size: 15px;
+        }
+        Text {
+            text: "Our data folder: " + root.current;
+            color: #9aa3b2;
+            font-size: 11px;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 1;
+            ListView {
+                horizontal-stretch: 1;
+                for install[i] in root.installs: Rectangle {
+                    height: 42px;
+                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea {
+                        enabled: !root.busy && root.confirming == "";
+                        clicked => { root.pick(i); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text { text: install.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                        Text { text: install.path; color: #9aa3b2; font-size: 11px; overflow: elide; }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                Text {
+                    text: root.selected < 0 ? "Choose an install to see what it holds." : root.summary;
+                    color: #d8dce4;
+                    wrap: word-wrap;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for instance in root.instances: HorizontalLayout {
+                        height: 20px;
+                        spacing: 8px;
+                        Text { text: instance.name; color: #d8dce4; overflow: elide; horizontal-stretch: 1; }
+                        Text { text: instance.path; color: #9aa3b2; }
+                    }
+                }
+            }
+        }
+        if root.confirming != "": Text {
+            text: root.confirming == "migrate"
+                ? "Copy its settings, accounts, instances, icons, libraries and assets into our data folder? The other launcher's folder is only read."
+                : "Use this folder as our data folder from the next start? A copy of its settings and instance files is saved first (in our own folder's backups); the other launcher can keep using it, but do not run both at the same time.";
+            color: #f0c674;
+            wrap: word-wrap;
+        }
+        Text {
+            text: root.busy && root.message == "" ? "Please wait…" : root.message;
+            color: #f0c674;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button {
+                text: "Add folder…";
+                enabled: !root.busy && root.confirming == "";
+                clicked => { root.add-folder(); }
+            }
+            Button {
+                text: "Use our own folder";
+                enabled: !root.busy && root.confirming == "";
+                clicked => { root.use-own(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if root.confirming == "": Button {
+                text: "Migrate…";
+                enabled: !root.busy && root.selected >= 0;
+                clicked => { root.ask("migrate"); }
+            }
+            if root.confirming == "": Button {
+                text: "Open in place…";
+                enabled: !root.busy && root.selected >= 0;
+                clicked => { root.ask("open"); }
+            }
+            if root.confirming != "": Button {
+                text: "Confirm";
+                enabled: !root.busy;
+                clicked => { root.confirm(); }
+            }
+            if root.confirming != "": Button {
+                text: "Cancel";
+                enabled: !root.busy;
+                clicked => { root.cancel(); }
+            }
+            Button {
+                text: "Close";
+                enabled: !root.busy;
+                clicked => { root.close(); }
+            }
+        }
+    }
+}

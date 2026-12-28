@@ -16,6 +16,7 @@ mod export;
 mod icons;
 mod java;
 mod manage;
+mod migrate;
 mod mods;
 mod notes;
 mod packs;
@@ -48,16 +49,20 @@ fn data_dir_from_args() -> anyhow::Result<PathBuf> {
     let exe_dir = std::env::current_exe()?.parent().map(Path::to_owned).unwrap_or_default();
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let env = |k: &str| std::env::var(k).ok();
-    let resolved = rl_paths::resolve(&rl_paths::Inputs {
-        os: rl_paths::Os::current(),
-        app_name: "RustLauncher",
-        dir_arg: dir_arg.as_deref().map(Path::new),
-        root_path: &exe_dir,
-        cwd: &std::env::current_dir()?,
-        env: &env,
-        exists: &|p: &Path| p.exists(),
-        home: &home,
-    });
+    let read = |p: &Path| std::fs::read_to_string(p).ok();
+    let resolved = rl_paths::follow_location(
+        rl_paths::resolve(&rl_paths::Inputs {
+            os: rl_paths::Os::current(),
+            app_name: "RustLauncher",
+            dir_arg: dir_arg.as_deref().map(Path::new),
+            root_path: &exe_dir,
+            cwd: &std::env::current_dir()?,
+            env: &env,
+            exists: &|p: &Path| p.exists(),
+            home: &home,
+        }),
+        &read,
+    );
     let data = resolved.path.canonicalize().unwrap_or(resolved.path);
     std::fs::create_dir_all(&data)?;
     Ok(data)
@@ -196,6 +201,7 @@ fn main() -> anyhow::Result<()> {
     export::setup(&ui, &data, selected.clone());
     let packs = packs::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, packs, selected.clone());
+    migrate::setup(&ui, &data);
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {

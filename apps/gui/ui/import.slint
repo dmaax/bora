@@ -11,6 +11,7 @@ export component ImportDialog inherits Rectangle {
     in property <string> message;
     callback browse();
     callback browse-folder();
+    callback migrate();
     callback path-edited();
     callback import();
     callback close();
@@ -99,7 +100,12 @@ export component ImportDialog inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 8px;
-                alignment: end;
+                Button {
+                    text: "From another launcher…";
+                    enabled: !root.busy;
+                    clicked => { root.migrate(); }
+                }
+                Rectangle { horizontal-stretch: 1; }
                 Button {
                     text: "Import";
                     enabled: !root.busy && root.path != "" && (root.untrusted.length == 0 || root.trusted);
