@@ -48,7 +48,7 @@ export component ComponentsDialog inherits Rectangle {
     TouchArea { }
     Rectangle {
         width: min(root.width - 40px, 680px);
-        height: min(root.height - 40px, 560px);
+        height: min(root.height - 40px, 620px);
         background: #1d2026;
         border-width: 1px;
         border-color: #3a4150;
@@ -154,7 +154,8 @@ export component ComponentsDialog inherits Rectangle {
                 color: #f0c674;
                 wrap: word-wrap;
             }
-            HorizontalLayout {
+            // The form and the question have their own buttons; the dialog has no room for both.
+            if !root.asking: HorizontalLayout {
                 alignment: end;
                 Button { text: "Close"; clicked => { ComponentsState.action(ComponentAction.close); } }
             }
