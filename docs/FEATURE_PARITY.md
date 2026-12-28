@@ -62,14 +62,14 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-09 | Delete to trash with undo (`actionUndoTrashInstance`), permanent delete fallback | `InstanceList.cpp`, `FileSystem.cpp` | C! | unit | P |
 | INST-10 | Export instance as Prism zip (file tree selection, `.packignore`) | `ui/dialogs/ExportInstanceDialog.cpp`, `MMCZip.cpp` | C! | oracle (archive listing) | P |
 | INST-11 | Import instance (zip/folder/URL): Prism/MultiMC `instance.cfg`, Modrinth `modrinth.index.json`, CurseForge `manifest.json`, Technic `bin/modpack.jar`/`bin/version.json`; nested root detection | `InstanceImportTask.cpp` | C! | fixture + oracle | P |
-| INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | NI |
-| INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | NI |
+| INST-12 | Icons: built-in, custom icons in `IconsDir`, per-instance key, icon picker, import/remove, `icon.png` copy into game dir at launch | `icons/IconList.cpp` | C! | fixture | P |
+| INST-13 | Notes | `ui/pages/instance/NotesPage.cpp` | C! | fixture | IT |
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
 | INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
 | INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | P |
 | INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | NI |
-| INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | NI |
-| INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | NI |
+| INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | P |
+| INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | P |
 | INST-20 | Instance window (paged dialog) with pages: Log, Version, Managed pack, Mods, Core mods, Nil mods, Resource packs, Global data packs, Texture packs, Shader packs, Notes, Worlds, Servers, Screenshots, Settings, Other logs | `InstancePageProvider.h` | | e2e (UI) | NI |
 | INST-21 | Per-instance settings page: Java path/args override, memory, window, console, custom commands, env, native workarounds, performance, game time, legacy fixes, account override, join-on-launch, mod download loaders | `ui/widgets/MinecraftSettingsWidget.*`, `ui/pages/instance/InstanceSettingsPage.h` | C! | oracle | P |
 | INST-22 | Instance "broken"/crashed/running status, statusbar description | `minecraft/MinecraftInstance.cpp` | | unit | NI |
@@ -246,7 +246,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | LOG-04 | Max lines + overflow stop (`ConsoleMaxLines`, `ConsoleOverflowStop`), font settings | `Application.cpp` | unit | IU |
 | LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | IU |
 | LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | P |
-| LOG-07 | Other logs page: browse `logs/`, `crash-reports/`, gzipped logs, delete, upload | `ui/pages/instance/OtherLogsPage.cpp` | fixture (`GZip_test`) | NI |
+| LOG-07 | Other logs page: browse `logs/`, `crash-reports/`, gzipped logs, delete, upload | `ui/pages/instance/OtherLogsPage.cpp` | fixture (`GZip_test`) | IU |
 | LOG-08 | Launcher's own logs (`logs/PrismLauncher-*.log` rotation) | `Application.cpp` | unit | NI |
 
 ## 13. Global settings UI pages
@@ -276,7 +276,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | UI-MAIN-07 | Themes: system, Fusion light/dark, custom `themes/` (QSS + colors JSON), icon themes (`iconthemes/`) | `ui/themes/*` | NI |
 | UI-MAIN-08 | Drag & drop of zips/URLs onto main window → import | `ui/MainWindow.cpp` | NI |
 | UI-MAIN-09 | Translations (Qt `.qm` from i18n server) → equivalent catalog | `translations/TranslationsModel.cpp` | NI |
-| UI-MAIN-10 | Keyboard navigation/shortcuts (Ctrl+N new, F2 rename, Del delete, Enter launch, Ctrl+Q…) | `ui/MainWindow.ui` | NI |
+| UI-MAIN-10 | Keyboard navigation/shortcuts (Ctrl+N new, F2 rename, Del delete, Enter launch, Ctrl+Q…) | `ui/MainWindow.ui` | P |
 | UI-MAIN-11 | "Add to PATH" (macOS) | `actionAddToPATH` | NI |
 
 ## 15. Updates
@@ -292,12 +292,12 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Feature | Compat | Parity test | Status |
 |---|---|---|---|---|
-| MIG-01 | Detect existing Prism (and MultiMC, PolyMC) data dirs on all platforms incl. portable & Flatpak (`~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher`) | C! | unit | NI |
-| MIG-02 | Open in place (shared data dir) **or** migrate to own dir; both read-only until confirmed | C! | fixture | NI |
-| MIG-03 | Migration preview (instances, settings, accounts, javas, sizes) | C! | fixture | NI |
-| MIG-04 | Backup before any write to a foreign data dir (timestamped zip/copy of cfg + json files) | C! | unit | NI |
+| MIG-01 | Detect existing Prism (and MultiMC, PolyMC) data dirs on all platforms incl. portable & Flatpak (`~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher`) | C! | unit | IU |
+| MIG-02 | Open in place (shared data dir) **or** migrate to own dir; both read-only until confirmed | C! | fixture | IU |
+| MIG-03 | Migration preview (instances, settings, accounts, javas, sizes) | C! | fixture | IU |
+| MIG-04 | Backup before any write to a foreign data dir (timestamped zip/copy of cfg + json files) | C! | unit | IU |
 | MIG-05 | Round-trip guarantee: every file we write must be loadable by Prism 12.0.0 with identical semantics | C! | **oracle (Prism reads our output)** | NI |
-| MIG-06 | Unknown keys/files preserved untouched (forward compat) | C! | fixture | NI |
+| MIG-06 | Unknown keys/files preserved untouched (forward compat) | C! | fixture | P |
 
 ## 17. Platform integration & packaging
 
@@ -318,7 +318,7 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 2 | 3 | 9 | 8 |
+| 2. Instance management | 22 | 3 | 3 | 12 | 4 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 3 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
 | 5. Local resources (mods, packs, worlds) | 19 | 2 | 2 | 10 | 5 |
@@ -328,13 +328,13 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 9. Java management | 7 | 0 | 2 | 4 | 1 |
 | 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
-| 12. Console & logs | 8 | 2 | 2 | 2 | 2 |
+| 12. Console & logs | 8 | 2 | 3 | 2 | 1 |
 | 13. Global settings UI pages | 9 | 0 | 0 | 6 | 3 |
-| 14. Main window & misc UX | 11 | 0 | 0 | 1 | 10 |
+| 14. Main window & misc UX | 11 | 0 | 0 | 2 | 9 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
-| 16. Migration & compatibility | 6 | 0 | 0 | 0 | 6 |
+| 16. Migration & compatibility | 6 | 0 | 4 | 1 | 1 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 32 | 32 | 55 | 67 |
+| **Total** | 186 | 33 | 37 | 60 | 56 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

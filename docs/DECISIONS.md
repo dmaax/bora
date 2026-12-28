@@ -278,3 +278,38 @@ A `ConsoleMaxLines` below 1 uses the default, where Prism divides by zero. Lines
 front leave the view too; Prism keeps showing them. Find highlights the whole line and has a
 Previous button. Without wrapping, long lines end in "…". Font sizes are converted from points.
 Tests: `apps/gui/src/console.rs`, `crates/engine/src/settings.rs` (`console_settings`).
+
+## D-033 · 2026-12-28 · Accepted — The instance list without Qt
+
+Prism sorts names with `QCollator` (ICU, system locale); we do not ship ICU, so `rl_instance::sort`
+uses the root order for ASCII, Latin-1 accents as a secondary and case as a tertiary difference: the
+same order for English, code points for other scripts. Prism 12.0.0 has no search box; ours only
+filters what is shown. With `EditInstanceOnDoubleClick`, Prism opens the instance window; we show the
+Instance tab. Notes are saved with a button or when another instance is selected, always as plain
+text (Prism's `QTextEdit::setText` can take HTML-looking text as rich text). One file is kept per
+built-in icon.
+Tests: `crates/instance/src/sort.rs`, `crates/instance/src/icons.rs`, `crates/engine/src/instances.rs`.
+
+## D-034 · 2026-12-28 · Accepted — Importing and opening other launchers' data
+
+Folders can be imported as well as archives. A nested root is matched as a whole folder, where
+Prism's `startsWith` also extracts `Foobar/` for `Foo`. Link entries in zips and paths leaving the
+instance fail the import; in folders, links are followed only inside them. The `icon.png` fallback
+is not installed for the key `default`, which in Prism replaces the default icon of every instance.
+URL downloads go to a staging folder, not the metacache. Opening another launcher's folder in place
+is recorded in `data-location.txt` in our persistent data dir (followed only for that location,
+never for `--dir`, the environment or portable installs), after a backup of its cfg and json files
+into our `backups/`; the only write to that folder is the copy of `polymc.cfg`/`multimc.cfg` to
+`prismlauncher.cfg`, which Prism also makes. Migration copies config files last, so it can be run
+again after a failure.
+Tests: `crates/instance/src/import.rs`, `crates/migration` (`opening_in_place_backs_up_first`),
+`crates/paths` (`location_file_only_redirects_the_persistent_dir`).
+
+## D-035 · 2026-12-28 · Accepted — Components are customised by copying, and need valid uids
+
+Prism's `Component::customize` re-serialises the version file and drops fields its model does not
+keep (`order`, `runtimes`, …); we copy the meta document into `patches/<uid>.json`, re-indented like
+`QJsonDocument::toJson`. Empty components need a uid matching the pattern Prism's version files
+require, so a uid like `../x` cannot leave `patches/`. A second "Replace Minecraft.jar" is refused
+until the first is removed, where Prism overwrites the jar and silently skips the component.
+Tests: `crates/engine/src/components.rs` (`customize_and_revert`, `added_components_are_files_like_prism_writes`).

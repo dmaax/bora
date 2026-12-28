@@ -763,11 +763,52 @@ are UI pieces on top).
   written, logs left out of the zip.
 - Missing: choosing files in a tree, CurseForge export, importing Prism zips (INST-11), an oracle.
 
+## M45 — Instance list: icons, notes, sorting (2026-12-28)
+
+- **Icons** (`rl_instance::icons`, `engine::icons`): the built-in icons of Prism's `multimc.qrc`
+  (licenses in `crates/instance/icons/NOTICE`), custom icons in `IconsDir`, a picker with categories,
+  search, add, remove and open folder; launching saves `icon.png` into an existing game folder, as
+  `createLaunchTask` does (oracle `dot-minecraft`).
+- **Notes** tab, written byte for byte like Prism (fixture `tricky-settings`).
+- **Sorting** by `InstSortMode`, groups by name, a search box; double-click or Enter launches, or
+  shows the Instance tab with `EditInstanceOnDoubleClick`; `SelectedInstance` is remembered; list
+  shortcuts (Del, F2, F5, Enter, arrows, Ctrl+N/D/I/Z). D-033.
+- Evidence: tests; manual run in a container: icons, search, notes saved, picker.
+- Missing: collapsed groups are not saved to `instgroups.json`; no icon drag and drop; shortcuts only
+  in the list.
+
+## M46 — Importing instances and migration (2026-12-28)
+
+- **Import** (`rl_instance::import`, `engine::import`): Prism and MultiMC instances from a zip, a
+  folder or a URL, root found as in `InstanceImportTask`, extracted safely; Modrinth packs go to
+  the `.mrpack` importer; CurseForge (D-007) and Technic packs are refused with a message.
+- **Migration** (new crate `rl-migration`): finds Prism, PolyMC and MultiMC data, previews it
+  without writing, copies it with `handleDataMigration`'s filter or opens it in place after a
+  backup. D-034.
+- Evidence: tests (export then import from a file, a folder and a mock URL; each launcher's layout
+  in temp dirs); manual run in a container: a folder imported, a Prism install detected, previewed
+  and opened in place with its backup, the Prism folder left untouched.
+- Missing: Technic and CurseForge import, MIG-05 (Prism reading our output), opening in place only
+  applies after a restart.
+
+## M47 — Texture packs, components, other logs (2026-12-28)
+
+- **Texture packs** in the Packs tab when the profile has the `texturepacks` trait; `pack.txt`
+  parsed with Prism's `TexturePackParse` expectations. No download or `pack.png` yet.
+- **Components…** dialog (`engine::components`, Prism's version page): list with problems, enable,
+  move, remove, customise and revert, add to or replace Minecraft.jar, agents, empty components;
+  patches written as Prism writes them. D-035.
+- **Other logs** tab (`engine::logs`, `OtherLogsPage.cpp`): `logs/`, `crash-reports/`, gzipped logs,
+  find, copy, delete; Prism's `TestLogs` and `GZip_test` data.
+- Evidence: tests; manual run in a container: the dialog (add, remove with its question), the logs
+  of an instance with a gzipped one. Texture packs were not seen in the GUI (no meta offline).
+- Missing: texture pack downloads and icons; JSON edit, import components, install loader and online
+  reload in the dialog; log upload.
+
 ## Next steps (in order)
 
-1. Grow the GUI: the main window (search, icons, notes: INST-12/13/18),
-   the rest of the version page (VER-09), texture packs (RES-06),
-   log upload and other logs (LOG-03, LOG-07), importing Prism zips (INST-11).
+1. Grow the GUI: texture pack downloads and icons (RES-06), the rest of the components dialog
+   (VER-09), log upload (LOG-03/07), Technic import (INST-11), shortcuts (INST-17).
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.
