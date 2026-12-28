@@ -211,7 +211,7 @@ impl State {
 
 /// `RFC 2822` as `QDateTime::toString(Qt::RFC2822Date)` writes it.
 fn now() -> String {
-    chrono::Local::now().format("%d %b %Y %H:%M:%S %z").to_string()
+    jiff::Timestamp::now().to_zoned_datetime(jiff::tz::TimeZone::system()).strftime("%d %b %Y %H:%M:%S %z").to_string()
 }
 
 pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
