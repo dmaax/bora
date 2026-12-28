@@ -9,6 +9,7 @@
 slint::include_modules!();
 
 mod accounts;
+mod components;
 mod console;
 mod downloads;
 mod create;
@@ -194,6 +195,7 @@ fn main() -> anyhow::Result<()> {
     create::setup(&ui, &data, selected.clone());
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
+    components::setup(&ui, &data, selected.clone());
     worlds::setup(&ui, &data, selected.clone());
     servers::setup(&ui, &data, selected.clone());
     screenshots::setup(&ui, &data, selected.clone());

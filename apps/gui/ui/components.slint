@@ -1,0 +1,163 @@
+import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
+
+// The components of an instance (Prism's version page, `VersionPage.cpp`).
+export enum ComponentAction {
+    open, refresh, move-up, move-down, remove, customize, revert,
+    add-jar-mods, replace-jar, add-agents, add-empty, accept-empty,
+    confirm, cancel, close
+}
+
+export struct ComponentRow {
+    name: string,
+    version: string,
+    enabled: bool,
+    can-disable: bool,
+    removable: bool,
+    customizable: bool,
+    revertible: bool,
+    // 0 none, 1 warning, 2 error
+    severity: int,
+    // `VersionPage::packageCurrent`: the heading and the list of problems.
+    problem-title: string,
+    problems: string,
+}
+
+export global ComponentsState {
+    in-out property <bool> shown: false;
+    in property <string> title;
+    in property <[ComponentRow]> rows;
+    in-out property <int> selected: -1;
+    in property <string> message;
+    // A question to confirm (removing a custom component, reverting).
+    in property <string> question;
+    in-out property <bool> adding: false;
+    in-out property <string> new-name;
+    in-out property <string> new-uid;
+    in property <string> suggested-uid;
+    callback action(ComponentAction);
+    callback toggle(int);
+    callback name-edited(string);
+}
+
+export component ComponentsDialog inherits Rectangle {
+    property <bool> has-row: ComponentsState.selected >= 0 && ComponentsState.selected < ComponentsState.rows.length;
+    property <ComponentRow> current: has-row ? ComponentsState.rows[ComponentsState.selected] : { };
+    property <bool> asking: ComponentsState.question != "" || ComponentsState.adding;
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 680px);
+        height: min(root.height - 40px, 560px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: ComponentsState.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                ListView {
+                    horizontal-stretch: 1;
+                    for c[i] in ComponentsState.rows: Rectangle {
+                        height: 30px;
+                        background: i == ComponentsState.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                        TouchArea { clicked => { ComponentsState.selected = i; } }
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 8px;
+                            spacing: 6px;
+                            CheckBox {
+                                checked: c.enabled;
+                                enabled: c.can-disable && !root.asking;
+                                toggled => { ComponentsState.toggle(i); }
+                            }
+                            Text {
+                                text: c.severity == 2 ? "✖" : (c.severity == 1 ? "⚠" : "");
+                                color: c.severity == 2 ? #e06c75 : #f0c674;
+                                width: 14px;
+                                vertical-alignment: center;
+                            }
+                            Text {
+                                text: c.name;
+                                color: c.enabled ? #d8dce4 : #7d8391;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                horizontal-stretch: 1;
+                            }
+                            Text {
+                                text: c.version;
+                                color: #9aa3b2;
+                                vertical-alignment: center;
+                                overflow: elide;
+                                width: 160px;
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    spacing: 4px;
+                    width: 170px;
+                    Button { text: "Move up"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-up); } }
+                    Button { text: "Move down"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-down); } }
+                    Button { text: "Remove"; enabled: root.has-row && root.current.removable && !root.asking; clicked => { ComponentsState.action(ComponentAction.remove); } }
+                    Button { text: "Customize"; enabled: root.has-row && root.current.customizable && !root.asking; clicked => { ComponentsState.action(ComponentAction.customize); } }
+                    Button { text: "Revert"; enabled: root.has-row && root.current.revertible && !root.asking; clicked => { ComponentsState.action(ComponentAction.revert); } }
+                    Rectangle { height: 6px; }
+                    Button { text: "Add to Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-jar-mods); } }
+                    Button { text: "Replace Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.replace-jar); } }
+                    Button { text: "Add agents…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-agents); } }
+                    Button { text: "Add empty…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-empty); } }
+                    Rectangle { vertical-stretch: 1; }
+                    Button { text: "Reload"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.refresh); } }
+                }
+            }
+            if root.has-row && root.current.problem-title != "": VerticalLayout {
+                Text { text: root.current.problem-title; color: root.current.severity == 2 ? #e06c75 : #f0c674; font-weight: 700; }
+                Text { text: root.current.problems; color: #c8ccd4; wrap: word-wrap; }
+            }
+            if ComponentsState.adding: VerticalLayout {
+                spacing: 4px;
+                HorizontalLayout {
+                    Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit {
+                        text <=> ComponentsState.new-name;
+                        edited(t) => { ComponentsState.name-edited(t); }
+                    }
+                }
+                HorizontalLayout {
+                    Text { text: "uid"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> ComponentsState.new-uid; placeholder-text: ComponentsState.suggested-uid; }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    Button { text: "Add"; clicked => { ComponentsState.action(ComponentAction.accept-empty); } }
+                    Button { text: "Cancel"; clicked => { ComponentsState.action(ComponentAction.cancel); } }
+                }
+            }
+            if ComponentsState.question != "": HorizontalLayout {
+                spacing: 8px;
+                Text { text: ComponentsState.question; color: #f0c674; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                Button { text: "Yes"; clicked => { ComponentsState.action(ComponentAction.confirm); } }
+                Button { text: "No"; clicked => { ComponentsState.action(ComponentAction.cancel); } }
+            }
+            if ComponentsState.message != "": Text {
+                text: ComponentsState.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                Button { text: "Close"; clicked => { ComponentsState.action(ComponentAction.close); } }
+            }
+        }
+    }
+}

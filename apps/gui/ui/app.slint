@@ -18,6 +18,8 @@ import { NotesPage, NotesState } from "notes.slint";
 export { ProjectRow, UpdateRow }
 export { ExportState }
 export { IconCell, IconLine, IconState, NotesState }
+import { ComponentAction, ComponentRow, ComponentsDialog, ComponentsState } from "components.slint";
+export { ComponentAction, ComponentRow, ComponentsState }
 
 export struct InstanceRow {
     label: string,
@@ -581,6 +583,10 @@ export component MainWindow inherits Window {
                                 clicked => { root.open-create(false); }
                             }
                             if root.details.length > 0: Button {
+                                text: "Components…";
+                                clicked => { ComponentsState.action(ComponentAction.open); }
+                            }
+                            if root.details.length > 0: Button {
                                 text: "Settings…";
                                 clicked => { root.open-settings(true); }
                             }
@@ -882,6 +888,8 @@ export component MainWindow inherits Window {
         install => { root.install-updates(); }
         close => { root.show-updates = false; }
     }
+
+    if ComponentsState.shown: ComponentsDialog { }
 
     // status bar
     if root.status-text != "": Rectangle {

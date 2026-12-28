@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 pub mod account;
 pub use account::Player;
 pub mod java;
+pub mod components;
 pub mod create;
 pub mod export;
 pub mod icons;

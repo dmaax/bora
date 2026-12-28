@@ -68,7 +68,8 @@ pub struct VersionFile {
     pub problems: Vec<Problem>,
 }
 
-fn valid_uid(uid: &str) -> bool {
+/// The `uid` pattern of `OneSixVersionFormat::versionFileFromJson`.
+pub fn valid_uid(uid: &str) -> bool {
     // [a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]+)*
     !uid.is_empty() && uid.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
 }

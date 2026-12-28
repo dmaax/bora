@@ -92,8 +92,7 @@ pub fn places(dir: Option<&Path>, instance: &str) -> Result<Vec<Place>> {
 /// `MinecraftInstance::traits`: those of the launch profile. Without the
 /// metadata (never launched, or an unreadable file) there are none.
 fn has_trait(root: &Path, data: &Path, name: &str) -> bool {
-    let ctx = rl_meta::RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: rl_meta::RuntimeContext::current_system().into() };
-    rl_meta::instance_profile::build(root, &data.join("meta"), &ctx).is_ok_and(|b| b.profile.has_trait(name))
+    rl_meta::instance_profile::build(root, &data.join("meta"), &crate::components::runtime()).is_ok_and(|b| b.profile.has_trait(name))
 }
 
 fn folder(dir: Option<&Path>, instance: &str, place: &Place) -> Result<ResourceFolder> {
