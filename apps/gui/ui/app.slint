@@ -12,14 +12,18 @@ import { ConsoleAction, ConsolePage, ConsoleRow } from "console.slint";
 import { ImportDialog } from "import.slint";
 import { ExportDialog, ExportState } from "export.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
+import { IconCell, IconDialog, IconLine, IconState } from "icons.slint";
+import { NotesPage, NotesState } from "notes.slint";
 export { ProjectRow, UpdateRow }
 export { ExportState }
+export { IconCell, IconLine, IconState, NotesState }
 
 export struct InstanceRow {
     label: string,
     group: string,
     status: string,
-    selected: bool,
+    // `iconKey`, drawn by src/icons.rs
+    icon: image,
 }
 
 export struct DetailRow {
@@ -258,6 +262,18 @@ export component MainWindow inherits Window {
     callback refresh();
     callback select(int);
     callback toggle-group(string);
+    // The list's search box (not in Prism 12, D-033).
+    in-out property <string> instance-filter;
+    callback filter-instances();
+    // `InstanceView::activated`: double-click or Enter on a row.
+    callback activate(int);
+    // Up/down in the list.
+    callback move-selection(int);
+    in property <image> details-icon;
+    // The selected row (-1 = none); not a field of the rows, so selecting
+    // one changes no row.
+    in property <int> selected-row: -1;
+    public function focus-list() { list-keys.focus(); }
     callback create-instance();
 
     HorizontalLayout {
@@ -289,28 +305,70 @@ export component MainWindow inherits Window {
                     clicked => { root.open-settings(false); }
                 }
             }
+            HorizontalLayout {
+                padding: 4px;
+                padding-top: 0px;
+                LineEdit {
+                    text <=> root.instance-filter;
+                    placeholder-text: "Search instances";
+                    edited => { root.filter-instances(); }
+                }
+            }
+            // MainWindow::eventFilter (Delete, F2, F5), the actions' shortcuts
+            // (Ctrl+N, Ctrl+D, Ctrl+I, Ctrl+Z) and QAbstractItemView's keys
+            // (Enter activates, arrows move).
+            list-keys := FocusScope {
+                vertical-stretch: 1;
+                key-pressed(event) => {
+                    if (event.modifiers.control) {
+                        if (event.text == "n" || event.text == "N") { root.open-create(true); return accept; }
+                        if (root.details-title != "" && (event.text == "d" || event.text == "D")) { root.open-manage(ManageAction.copy); return accept; }
+                        if (root.details-title != "" && (event.text == "i" || event.text == "I")) { root.current-tab = 6; return accept; }
+                        if (root.can-undo-delete && (event.text == "z" || event.text == "Z")) { root.undo-delete(); return accept; }
+                        return reject;
+                    }
+                    if (event.text == Key.F5) { root.refresh(); return accept; }
+                    if (event.text == Key.UpArrow) { root.move-selection(-1); return accept; }
+                    if (event.text == Key.DownArrow) { root.move-selection(1); return accept; }
+                    if (root.details-title == "") { return reject; }
+                    if (event.text == Key.Delete || event.text == Key.Backspace) { root.open-manage(ManageAction.delete); return accept; }
+                    if (event.text == Key.F2) { root.open-manage(ManageAction.rename); return accept; }
+                    if (event.text == Key.Return) { root.activate(-1); return accept; }
+                    reject
+                }
             ListView {
+                width: parent.width;
+                height: parent.height;
                 for r[i] in root.instances: Rectangle {
                     height: r.group == "" ? 44px : 30px;   // group headers are compact rows
-                    background: r.group == "" ? (r.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
+                    background: r.group == "" ? (i == root.selected-row ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
                     TouchArea {
-                        clicked => { if r.group != "" { root.toggle-group(r.group); } else { root.select(i); } }
+                        clicked => { list-keys.focus(); if r.group != "" { root.toggle-group(r.group); } else { root.select(i); } }
+                        double-clicked => { if r.group == "" { root.activate(i); } }
                     }
                     if r.group == "": HorizontalLayout {
-                        padding-left: 8px;
+                        padding-left: 6px;
                         padding-right: 6px;
+                        spacing: 6px;
+                        Image {
+                            source: r.icon;
+                            width: 32px;
+                            height: 32px;
+                            y: 6px;
+                            image-fit: contain;
+                        }
                         VerticalLayout {
                             alignment: center;
                             Text {
                                 text: r.label;
-                                color: r.selected ? #ffffff : #d8dce4;
+                                color: i == root.selected-row ? #ffffff : #d8dce4;
                                 font-weight: 700;
                                 overflow: elide;
                                 horizontal-stretch: 1;
                             }
                             Text {
                                 text: r.status;
-                                color: r.selected ? #c6d6ec : #7d8391;
+                                color: i == root.selected-row ? #c6d6ec : #7d8391;
                                 font-size: 11px;
                                 overflow: elide;
                                 horizontal-stretch: 1;
@@ -343,6 +401,7 @@ export component MainWindow inherits Window {
                         }
                     }
                 }
+            }
             }
             HorizontalLayout {
                 padding: 4px;
@@ -492,6 +551,12 @@ export component MainWindow inherits Window {
                         padding: 8px;
                         HorizontalLayout {
                             spacing: 8px;
+                            if root.details.length > 0: Image {
+                                source: root.details-icon;
+                                width: 32px;
+                                height: 32px;
+                                image-fit: contain;
+                            }
                             Text {
                                 text: root.details-title;
                                 color: #d8dce4;
@@ -500,6 +565,10 @@ export component MainWindow inherits Window {
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
+                            }
+                            if root.details.length > 0: Button {
+                                text: "Icon…";
+                                clicked => { IconState.open(); }
                             }
                             if root.details.length > 0: Button {
                                 text: "Version…";
@@ -542,6 +611,10 @@ export component MainWindow inherits Window {
                             }
                         }
                     }
+                }
+                Tab {
+                    title: "Notes";  // appended last: the other tabs keep their index
+                    NotesPage { }
                 }
             }
         }
@@ -714,6 +787,8 @@ export component MainWindow inherits Window {
     }
 
     if ExportState.show: ExportDialog { }
+
+    if IconState.show: IconDialog { }
 
     if root.show-world-dialog: ManageDialog {
         action: root.world-dialog-kind;

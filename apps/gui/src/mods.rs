@@ -77,7 +77,7 @@ fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Sele
 }
 
 /// Opens a folder in the system's file manager.
-fn open_folder(path: &Path) -> std::io::Result<()> {
+pub(crate) fn open_folder(path: &Path) -> std::io::Result<()> {
     let program = if cfg!(windows) {
         "explorer"
     } else if cfg!(target_os = "macos") {

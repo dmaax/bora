@@ -1,0 +1,33 @@
+import { Button, TextEdit } from "std-widgets.slint";
+
+// The Notes tab's state, set and read by `src/notes.rs`.
+export global NotesState {
+    in property <bool> has-instance;
+    in-out property <string> text;
+    in-out property <bool> modified;
+    callback save();
+    callback revert();
+}
+
+// `ui/pages/instance/NotesPage.cpp`: the instance's `notes`, as plain text.
+export component NotesPage inherits VerticalLayout {
+    padding: 4px;
+    spacing: 4px;
+    if !NotesState.has-instance: Text {
+        text: "Select an instance to see its notes.";
+        color: #7d8391;
+    }
+    TextEdit {
+        text <=> NotesState.text;
+        enabled: NotesState.has-instance;
+        wrap: word-wrap;
+        vertical-stretch: 1;
+        edited => { NotesState.modified = true; }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        alignment: end;
+        Button { text: "Revert"; enabled: NotesState.modified; clicked => { NotesState.revert(); } }
+        Button { text: "Save"; primary: true; enabled: NotesState.modified; clicked => { NotesState.save(); } }
+    }
+}

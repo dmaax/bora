@@ -1,0 +1,117 @@
+import { Button, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+
+export struct IconCell {
+    key: string,
+    name: string,
+    image: image,
+}
+
+// One line of the grid.
+export struct IconLine {
+    cells: [IconCell],
+}
+
+// The icon picker's state, set and read by `src/icons.rs`.
+export global IconState {
+    in-out property <bool> show: false;
+    in property <string> title;
+    in property <[IconLine]> lines;
+    // IconPickerDialog's categories: All, Modern, Legacy, Modpacks, Custom.
+    in property <[string]> categories;
+    in-out property <int> category: 0;
+    in-out property <string> query;
+    in-out property <string> selected;
+    in property <bool> can-remove;
+    in property <string> message;
+    callback open();
+    callback filter();
+    callback pick(string);
+    callback add();
+    callback remove();
+    callback open-folder();
+    callback accept();
+}
+
+// `ui/dialogs/IconPickerDialog.cpp`
+export component IconDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 620px);
+        height: min(root.height - 40px, 520px);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: IconState.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    text <=> IconState.query;
+                    placeholder-text: "Search Icons...";
+                    edited => { IconState.filter(); }
+                    horizontal-stretch: 1;
+                }
+                ComboBox {
+                    model: IconState.categories;
+                    current-index <=> IconState.category;
+                    selected => { IconState.filter(); }
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for line in IconState.lines: HorizontalLayout {
+                    height: 84px;
+                    alignment: start;
+                    for cell in line.cells: Rectangle {
+                        width: 96px;
+                        background: cell.key == IconState.selected ? #3d6ea5 : transparent;
+                        border-radius: 3px;
+                        TouchArea {
+                            clicked => { IconState.selected = cell.key; IconState.pick(cell.key); }
+                            double-clicked => { IconState.selected = cell.key; IconState.accept(); }
+                        }
+                        VerticalLayout {
+                            padding: 4px;
+                            spacing: 2px;
+                            alignment: center;
+                            HorizontalLayout {
+                                alignment: center;
+                                Image { source: cell.image; width: 48px; height: 48px; image-fit: contain; }
+                            }
+                            Text {
+                                text: cell.name;
+                                color: #d8dce4;
+                                font-size: 11px;
+                                horizontal-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+            if IconState.message != "": Text {
+                text: IconState.message;
+                color: #cc6666;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Button { text: "Add Icon"; clicked => { IconState.add(); } }
+                Button { text: "Remove Icon"; enabled: IconState.can-remove; clicked => { IconState.remove(); } }
+                Button { text: "Open Folder"; clicked => { IconState.open-folder(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "Cancel"; clicked => { IconState.show = false; } }
+                Button { text: "OK"; primary: true; enabled: IconState.selected != ""; clicked => { IconState.accept(); } }
+            }
+        }
+    }
+}

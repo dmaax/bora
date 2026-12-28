@@ -1,9 +1,11 @@
 //! List construction for the instance view: group headers interleaved
-//! with instance rows, collapse support. Pure logic, unit-tested.
+//! with instance rows, collapse support, the search box. Pure logic, unit-tested.
+//! The instances come sorted (`rl_engine::instances::list`, InstanceProxyModel's
+//! `subSortLessThan`); groups are ordered like `InstanceView::updateGeometries`.
 
 use std::collections::HashSet;
 
-use slint::{SharedString, VecModel};
+use slint::{Model, SharedString, VecModel};
 
 use crate::Entry;
 
@@ -15,26 +17,47 @@ pub struct Row {
     pub entry: Option<Entry>,
 }
 
-pub fn rows_of(rows: &[Row]) -> VecModel<crate::InstanceRow> {
-    VecModel::from(
+/// Shows the rows and which one is selected. Rows that did not change are
+/// kept, so a click on a row that selects it does not recreate it (its
+/// double-click would be lost).
+pub fn show(ui: &crate::MainWindow, rows: &[Row], icons: &mut crate::icons::Icons) {
+    ui.set_selected_row(rows.iter().position(|r| r.entry.as_ref().is_some_and(|e| e.selected)).map_or(-1, |i| i as i32));
+    let rows = rows_of(rows, icons);
+    let model = ui.get_instances();
+    if model.row_count() == rows.len() {
+        for (i, row) in rows.into_iter().enumerate() {
+            if model.row_data(i).as_ref() != Some(&row) {
+                model.set_row_data(i, row);
+            }
+        }
+    } else {
+        ui.set_instances(std::rc::Rc::new(VecModel::from(rows)).into());
+    }
+}
+
+fn rows_of(rows: &[Row], icons: &mut crate::icons::Icons) -> Vec<crate::InstanceRow> {
+    {
         rows.iter()
             .map(|r| crate::InstanceRow {
+                icon: r.entry.as_ref().map(|e| icons.image(&e.icon_key)).unwrap_or_default(),
                 label: SharedString::from(r.entry.as_ref().map(|e| e.label.as_str()).unwrap_or_default()),
                 group: SharedString::from(r.group.as_str()),
                 status: SharedString::from(r.entry.as_ref().map(|e| e.status.text()).unwrap_or_default()),
-                selected: r.entry.as_ref().is_some_and(|e| e.selected),
             })
-            .collect::<Vec<_>>(),
-    )
+            .collect::<Vec<_>>()
+    }
 }
 
-/// Header rows interleaved with instance rows, group order from
-/// `instgroups.json`, ungrouped instances first (Prism's "ungrouped" section).
-/// Collapsed groups keep only their header (with an indicator).
-pub fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList, collapsed: &HashSet<String>) -> Vec<Row> {
+/// Header rows interleaved with instance rows, groups by name
+/// (`QMap<LocaleString, …>`: `localeAwareCompare`), ungrouped instances first
+/// (the group "" sorts first). Collapsed groups keep only their header (with
+/// an indicator). With a search text only matching instances (name contains
+/// it, ignoring case) and their groups are shown.
+pub fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList, collapsed: &HashSet<String>, filter: &str) -> Vec<Row> {
     let mut out = Vec::new();
     let mut grouped: Vec<(String, Vec<Entry>)> = Vec::new();
-    for e in entries {
+    let filter = filter.trim().to_lowercase();
+    for e in entries.iter().filter(|e| e.label.to_lowercase().contains(&filter)) {
         if let Some(g) = groups.group_of(&e.id) {
             if let Some(slot) = grouped.iter_mut().find(|(name, _)| name == g) {
                 slot.1.push(e.clone());
@@ -46,6 +69,7 @@ pub fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList, co
             out.push(Row { group: String::new(), entry: Some(e.clone()) });
         }
     }
+    grouped.sort_by(|a, b| rl_instance::sort::locale_cmp(&a.0, &b.0).then_with(|| a.0.cmp(&b.0)));
     for (name, members) in grouped {
         out.push(Row { group: name.clone(), entry: None });
         if !collapsed.contains(&name) {
@@ -74,7 +98,7 @@ mod tests {
     use crate::Status;
 
     fn entry(id: &str, _group: Option<&str>) -> Entry {
-        Entry { id: id.into(), selected: false, label: format!("L{id}"), status: Status::Idle }
+        Entry { id: id.into(), selected: false, label: format!("L{id}"), icon_key: "default".into(), status: Status::Idle }
     }
 
     fn groups(pairs: &[(&str, &[&str])]) -> rl_instance::groups::GroupList {
@@ -93,21 +117,31 @@ mod tests {
     fn grouped_and_ungrouped_with_collapse() {
         let entries = vec![entry("a", None), entry("b", None), entry("g1", None), entry("g2", None)];
         let groups = groups(&[("Vanilla", &["g1"]), ("Modded", &["g2"])]);
-        let rows = build_rows(&entries, &groups, &Default::default());
-        // ungrouped first, then header + member per group
+        let rows = build_rows(&entries, &groups, &Default::default(), "");
+        // ungrouped first, then header + member per group, groups by name
         assert_eq!(rows.len(), 6);
         assert_eq!(rows[0].entry.as_ref().unwrap().id, "a");
-        assert_eq!(rows[2].group, "Vanilla");
-        assert_eq!(rows[3].entry.as_ref().unwrap().id, "g1");
-        assert_eq!(rows[4].group, "Modded");
+        assert_eq!(rows[2].group, "Modded");
+        assert_eq!(rows[3].entry.as_ref().unwrap().id, "g2");
+        assert_eq!(rows[4].group, "Vanilla");
 
         // collapsing Vanilla drops its member; Modded stays open
         let mut collapsed = HashSet::new();
         collapsed.insert("Vanilla".into());
-        let rows = build_rows(&entries, &groups, &collapsed);
+        let rows = build_rows(&entries, &groups, &collapsed, "");
         assert_eq!(rows.len(), 5);
-        assert_eq!(rows[2].group, "Vanilla"); // Vanilla header kept
-        assert_eq!(rows[3].group, "Modded"); // Modded header next
-        assert!(rows[4].group.is_empty() && rows[4].entry.as_ref().unwrap().id == "g2"); // g2 under Modded
+        assert_eq!(rows[2].group, "Modded");
+        assert!(rows[3].group.is_empty() && rows[3].entry.as_ref().unwrap().id == "g2"); // g2 under Modded
+        assert_eq!(rows[4].group, "Vanilla"); // Vanilla header kept, its member hidden
+    }
+
+    #[test]
+    fn search_keeps_matching_instances_and_their_groups() {
+        let entries = vec![entry("a", None), entry("b", None), entry("g1", None), entry("g2", None)];
+        let groups = groups(&[("Vanilla", &["g1"]), ("Modded", &["g2"])]);
+        let ids = |filter| build_rows(&entries, &groups, &Default::default(), filter).iter().map(|r| r.entry.as_ref().map_or(format!("[{}]", r.group), |e| e.id.clone())).collect::<Vec<_>>();
+        assert_eq!(ids("lg1"), ["[Vanilla]", "g1"]);
+        assert_eq!(ids(" LB "), ["b"]);
+        assert_eq!(ids("zzz"), Vec::<String>::new());
     }
 }

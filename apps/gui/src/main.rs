@@ -13,9 +13,11 @@ mod console;
 mod downloads;
 mod create;
 mod export;
+mod icons;
 mod java;
 mod manage;
 mod mods;
+mod notes;
 mod packs;
 mod screenshots;
 mod servers;
@@ -29,9 +31,9 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use slint::{ComponentHandle, SharedString, VecModel};
+use slint::{ComponentHandle, Model, SharedString, VecModel};
 
-use list::{build_rows, rebuild_rows, rows_of, Row};
+use list::{build_rows, rebuild_rows, Row};
 
 #[derive(Clone)]
 enum PumpMsg {
@@ -67,8 +69,12 @@ struct Entry {
     id: String,
     selected: bool,
     label: String,
+    icon_key: String,
     status: Status,
 }
+
+/// The "Instance" tab (`current-tab`).
+const INSTANCE_TAB: i32 = 6;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Status {
@@ -100,12 +106,14 @@ fn main() -> anyhow::Result<()> {
     // ---- console pump: drains lines pushed from the launch thread ----
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
     let data = data_dir_from_args()?;
+    let icons: icons::Shared = Rc::new(RefCell::new(icons::Icons::load(&data)));
     let console = console::setup(&ui, &data);
     {
         let console = console.clone();
         let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
+        let icons = icons.clone();
         let _pump = slint::Timer::default();
         _pump.start(slint::TimerMode::Repeated, Duration::from_millis(50), move || {
             let mut done: Option<(String, Result<i32, String>)> = None;
@@ -127,7 +135,7 @@ fn main() -> anyhow::Result<()> {
                     }
                     rebuild_rows(&mut rows.borrow_mut(), &list);
                     ui.set_row_count(rows.borrow().len() as i32);
-                    ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
+                    list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
                 }
                 ui.set_status_text(SharedString::from(match result {
                     Ok(code) => format!("Instance {id} exited with code {code}"),
@@ -152,6 +160,7 @@ fn main() -> anyhow::Result<()> {
         let collapsed = collapsed.clone();
         let groups_cache = groups_cache.clone();
         let data = data.clone();
+        let icons = icons.clone();
         move || {
             let mut list = discover(&data);
             for old in entries.borrow().iter() {
@@ -164,12 +173,11 @@ fn main() -> anyhow::Result<()> {
                 .map(|(g, _)| g)
                 .unwrap_or_default();
             *groups_cache.borrow_mut() = groups;
-            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow());
-            if let Some(ui) = weak.upgrade() {
-                ui.set_row_count(rows.borrow().len() as i32);
-                ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
-                ui.set_data_dir(SharedString::from(data.display().to_string()));
-            }
+            let Some(ui) = weak.upgrade() else { return };
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow(), &ui.get_instance_filter());
+            ui.set_row_count(rows.borrow().len() as i32);
+            list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
+            ui.set_data_dir(SharedString::from(data.display().to_string()));
         }
     };
     rebuild();
@@ -196,33 +204,43 @@ fn main() -> anyhow::Result<()> {
         let rows = rows.clone();
         let collapsed = collapsed.clone();
         let groups_cache = groups_cache.clone();
+        let icons = icons.clone();
         move || {
-            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow());
-            if let Some(ui) = weak.upgrade() {
-                ui.set_row_count(rows.borrow().len() as i32);
-                ui.set_instances(Rc::new(rows_of(&rows.borrow())).into());
-            }
+            let Some(ui) = weak.upgrade() else { return };
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow(), &ui.get_instance_filter());
+            ui.set_row_count(rows.borrow().len() as i32);
+            list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
         }
     };
 
     // ---- selection ----
     // Shows this instance, or none.
+    let notes = notes::setup(&ui, &data);
     let select: manage::Select = {
         let weak = ui.as_weak();
         let rows = rows.clone();
         let entries = entries.clone();
         let details = details.clone();
         let data = data.clone();
+        let icons = icons.clone();
         Rc::new(move |picked| {
+            // Only instances that exist can be selected.
+            let picked = picked.filter(|id| entries.borrow().iter().any(|e| e.id == *id));
             for e in entries.borrow_mut().iter_mut() {
                 e.selected = Some(e.id.as_str()) == picked;
             }
             rebuild_rows(&mut rows.borrow_mut(), &entries.borrow());
-            let new_rows = rows_of(&rows.borrow());
             let Some(ui) = weak.upgrade() else { return };
-            ui.set_instances(Rc::new(new_rows).into());
+            list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
+            // MainWindow::instanceChanged: remembered for the next start ("" = none).
+            if let Err(e) = rl_engine::instances::set_selected(Some(&data), picked.unwrap_or_default()) {
+                ui.set_status_text(format!("{e:#}").into());
+            }
+            notes.show(&ui, picked);
             if let Some(id) = picked {
                 show_details(&ui, &details, &data, id);
+                let key = entries.borrow().iter().find(|e| e.id == id).map(|e| e.icon_key.clone()).unwrap_or_default();
+                ui.set_details_icon(icons.borrow_mut().image(&key));
             } else {
                 details.set_vec(Vec::new());
                 ui.set_is_modpack(false);
@@ -248,18 +266,75 @@ fn main() -> anyhow::Result<()> {
     {
         let rebuild = rebuild.clone();
         let select = select.clone();
-        manage::setup(&ui, &data, selected, Rc::new(move |id| {
+        let changed: manage::Select = Rc::new(move |id| {
             rebuild();
             select(id);
-        }));
+        });
+        manage::setup(&ui, &data, selected, changed.clone());
+        let entries = entries.clone();
+        let current: icons::Current = Rc::new(move || entries.borrow().iter().find(|e| e.selected).map(|e| (e.id.clone(), e.label.clone(), e.icon_key.clone())));
+        icons::setup(&ui, &data, icons.clone(), current, changed);
+    }
+
+    // ---- the selection of the last run (MainWindow: setSelectedInstanceById) ----
+    if let Ok(view) = rl_engine::instances::view(Some(&data))
+        && !view.selected.is_empty()
+        && entries.borrow().iter().any(|e| e.id == view.selected)
+    {
+        select(Some(&view.selected));
+    }
+
+    // ---- search box ----
+    ui.on_filter_instances(refresh_view.clone());
+
+    // ---- keyboard: up/down ----
+    {
+        let (rows, select) = (rows.clone(), select.clone());
+        ui.on_move_selection(move |step| {
+            let ids: Vec<String> = rows.borrow().iter().filter_map(|r| r.entry.as_ref().map(|e| e.id.clone())).collect();
+            let current = rows.borrow().iter().filter_map(|r| r.entry.as_ref()).position(|e| e.selected);
+            let next = match current {
+                Some(i) => i.saturating_add_signed(step as isize).min(ids.len().saturating_sub(1)),
+                None => 0,
+            };
+            if let Some(id) = ids.get(next) {
+                select(Some(id));
+            }
+        });
+    }
+
+    // ---- double-click / Enter (MainWindow::instanceActivated) ----
+    {
+        let (weak, rows, select, data) = (ui.as_weak(), rows.clone(), select.clone(), data.clone());
+        ui.on_activate(move |i| {
+            let Some(ui) = weak.upgrade() else { return };
+            if i >= 0 {
+                let picked = rows.borrow().get(i as usize).and_then(|r| r.entry.as_ref().map(|e| e.id.clone()));
+                let Some(id) = picked else { return };
+                select(Some(&id));
+            }
+            if ui.get_details_title().is_empty() {
+                return;
+            }
+            // EditInstanceOnDoubleClick: the instance window; here, its tab (D-033).
+            if rl_engine::instances::view(Some(&data)).is_ok_and(|v| v.edit_on_double_click) {
+                ui.set_current_tab(INSTANCE_TAB);
+            } else if ui.get_player_index() >= ui.get_accounts().row_count() as i32 && ui.get_offline_name().trim().is_empty() {
+                ui.set_status_text("Enter a player name to play offline".into());
+            } else if !ui.get_busy() {
+                ui.invoke_launch_selected();
+            }
+        });
     }
 
     // ---- refresh ----
     {
         let rebuild = rebuild.clone();
         let weak = ui.as_weak();
-        let (entries, details, data) = (entries.clone(), details.clone(), data.clone());
+        let (entries, details, data, icons) = (entries.clone(), details.clone(), data.clone(), icons.clone());
         ui.on_refresh(move || {
+            // IconsDir may have changed, or its files.
+            icons.borrow_mut().reload(&data);
             rebuild();
             if let Some(ui) = weak.upgrade() {
                 let picked = entries.borrow().iter().find(|e| e.selected).map(|e| e.id.clone());
@@ -296,6 +371,7 @@ fn main() -> anyhow::Result<()> {
         let ui_handle = ui.clone_strong();
         let entries = entries.clone();
         let rows = rows.clone();
+        let icons = icons.clone();
         ui.on_launch_selected(move || {
             let join = ui_handle.get_join_server();
             ui_handle.set_join_server("".into());
@@ -314,7 +390,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 rebuild_rows(&mut rows.borrow_mut(), &list);
             }
-            ui_handle.set_instances(Rc::new(rows_of(&rows.borrow())).into());
+            list::show(&ui_handle, &rows.borrow(), &mut icons.borrow_mut());
 
             let player = accounts::player(&ui_handle);
             let mut opts = rl_engine::LaunchOptions {
@@ -435,33 +511,11 @@ fn api_level_index(l: rl_api::MessageLevel) -> i32 {
     }
 }
 
-/// Read every instance under the data dir (discovery + `name` from
-/// `instance.cfg`; fresh launches have not happened in this process).
+/// Every instance, sorted by `InstSortMode` (`rl_engine::instances::list`).
 fn discover(data: &Path) -> Vec<Entry> {
-    use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
-    let global_file = match SettingsFile::load(&data.join("prismlauncher.cfg"), Flavor::native()) {
-        Ok(f) => f,
-        Err(_) => return Vec::new(),
-    };
-    let global = GlobalSettings::new(
-        global_file,
-        DynamicDefaults {
-            console_font: "Monospace".into(),
-            console_font_size: 11,
-            max_mem_alloc: 4096,
-            downloads_dir: String::new(),
-            auto_java: false,
-            jvisualvm_path: String::new(),
-        },
-    );
-    let instance_dir = data.join("instances");
-    let mut out = Vec::new();
-    for d in rl_instance::discovery::discover(&[instance_dir]) {
-        let cfg = d.path.join("instance.cfg");
-        let Ok(inst) = SettingsFile::load(&cfg, Flavor::native()).map(InstanceSettings::new) else { continue };
-        let name = inst.get("name", &global).map(|v| v.to_qstring()).unwrap_or_else(|_| d.id.clone());
-        out.push(Entry { id: d.id, selected: false, label: name, status: Status::Idle });
-    }
-    out.sort_by(|a, b| a.id.cmp(&b.id));
-    out
+    rl_engine::instances::list(Some(data))
+        .unwrap_or_default()
+        .into_iter()
+        .map(|l| Entry { id: l.id, selected: false, label: l.name, icon_key: l.icon_key, status: Status::Idle })
+        .collect()
 }
