@@ -23,6 +23,9 @@ rl-nbt.workspace = true
 rl-resources.workspace = true
 rl-serverping.workspace = true
 trash = "5.4"
+# Instance icons (`icons.rs`); both are already in the tree through slint.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "ico"] }
+resvg = { version = "0.47", default-features = false }
 url = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 serde_json.workspace = true

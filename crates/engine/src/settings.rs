@@ -89,6 +89,11 @@ const ROWS: &[(Kind, &str, &str)] = &[
 
 /// The launcher's settings, after the groups it shares with the instances.
 const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
+    // LauncherPage.ui: "Instance view sorting mode", the double-click box and the icons folder.
+    (Kind::Group, "", "Instances"),
+    (Kind::Choice(&[("Name", "By name"), ("LastLaunch", "By last launched"), ("Playtime", "By total time played")]), "InstSortMode", "Sort"),
+    (Kind::Check, "EditInstanceOnDoubleClick", "Double-click opens the instance's page instead of launching it"),
+    (Kind::Text, "IconsDir", "Instance icons folder"),
     (Kind::Group, "", "Java"),
     (Kind::Text, "JavaPath", "Java executable"),
     (Kind::Check, "IgnoreJavaCompatibility", "Skip the Java compatibility check"),

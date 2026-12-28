@@ -1,0 +1,20 @@
+Built-in instance icons, copied unchanged from Prism Launcher 12.0.0
+(launcher/resources/multimc/{scalable,128x128,50x50,32x32}/instances/, as listed
+in launcher/resources/multimc/multimc.qrc). For each icon key only the largest
+file is kept (the SVG if there is one, else the biggest PNG).
+
+Licenses, as stated in multimc.qrc and COPYING.md of Prism Launcher:
+
+- Flat icons (bee, brick, chicken, creeper, diamond, dirt, enderman, enderpearl,
+  flame, fox, ftb_logo, gear, gold, grass, herobrine, iron, magitech, meat,
+  netherstar, planks, skeleton, squarecreeper, steve, stone, tnt):
+  CC BY-SA 4.0, Santiago Cézar.
+- quiltmc.svg: CC0, QuiltMC.
+- fabricmc.svg: CC0, unascribed
+  (https://github.com/FabricMC/community/blob/main/media/unascribed/README.md).
+- forge.png: LGPL-3.0, Forge Development LLC.
+- liteloader.png: CC BY-SA 4.0, LiteLoader.
+- The *_legacy icons, ftb_glow.png, modrinth.svg, neoforged.svg and
+  prismlauncher.svg: part of MultiMC / Prism Launcher (Apache-2.0 / GPL-3.0).
+  Project logos remain the marks of their owners; they are shipped only so that
+  instances made with Prism that use these icon keys look the same.

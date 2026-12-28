@@ -34,6 +34,8 @@ pub use account::Player;
 pub mod java;
 pub mod create;
 pub mod export;
+pub mod icons;
+pub mod instances;
 pub mod manage;
 pub mod mods;
 pub mod resources;
@@ -272,8 +274,14 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let meta = MetaFiles::new(&meta_url, data.join("meta"), job.clone(), cache.clone());
     let mode = if opts.net_offline || session.launch_mode == LaunchMode::Offline { NetMode::Offline } else { NetMode::Online };
 
-    // Game folders (CreateGameFolders)
+    // MinecraftInstance::createLaunchTask saves the icon before the steps run
+    // (a game folder that does not exist yet gets none: oracle scenario
+    // dot-minecraft has `.minecraft/icon.png`, the scenarios without a game
+    // folder before the launch have no icon.png).
     let game_root = game_root(&inst_root);
+    icons::save_for_launch(&data.join(global.get("IconsDir")?.to_qstring()), &inst.get("iconKey", &global)?.to_qstring(), &game_root);
+
+    // Game folders (CreateGameFolders)
     runtime::create_game_folders(&game_root)?;
 
     // Components: load meta (verified against the index chain) and resolve
