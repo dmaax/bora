@@ -20,6 +20,7 @@ mod manage;
 mod migrate;
 mod mods;
 mod notes;
+mod other_logs;
 mod packs;
 mod screenshots;
 mod servers;
@@ -196,6 +197,7 @@ fn main() -> anyhow::Result<()> {
     settings::setup(&ui, &data, selected.clone());
     java::setup(&ui, &data, selected.clone());
     components::setup(&ui, &data, selected.clone());
+    other_logs::setup(&ui, &data, selected.clone());
     worlds::setup(&ui, &data, selected.clone());
     servers::setup(&ui, &data, selected.clone());
     screenshots::setup(&ui, &data, selected.clone());
@@ -506,7 +508,7 @@ impl rl_engine::EventSink for ChannelSink {
     fn crashed(&self, _instance: &str) {}
 }
 
-fn api_level_index(l: rl_api::MessageLevel) -> i32 {
+pub(crate) fn api_level_index(l: rl_api::MessageLevel) -> i32 {
     use rl_api::MessageLevel::*;
     match l {
         Unknown | StdOut | StdErr | Launcher => 0,

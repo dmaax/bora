@@ -24,6 +24,7 @@ rl-nbt.workspace = true
 rl-resources.workspace = true
 rl-serverping.workspace = true
 trash = "5.4"
+flate2 = "1"
 # Instance icons (`icons.rs`); both are already in the tree through slint.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "ico"] }
 resvg = { version = "0.47", default-features = false }
@@ -37,7 +38,6 @@ tokio = { version = "1", features = ["rt", "process", "io-util", "sync", "time",
 tokio-util.workspace = true
 
 [dev-dependencies]
-flate2 = "1"
 tempfile.workspace = true
 
 [lints]

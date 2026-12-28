@@ -71,6 +71,16 @@ impl LogModel {
         change
     }
 
+    /// `LogModel::setOverflowMessage`
+    pub fn set_overflow_message(&mut self, message: String) {
+        self.overflow_message = message;
+    }
+
+    /// `LogModel::isOverFlow`
+    pub fn is_over_flow(&self) -> bool {
+        self.lines.len() >= self.max_lines && self.stop_on_overflow
+    }
+
     pub fn suspend(&mut self, suspend: bool) {
         self.suspended = suspend;
     }

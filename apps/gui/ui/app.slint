@@ -20,6 +20,8 @@ export { ExportState }
 export { IconCell, IconLine, IconState, NotesState }
 import { ComponentAction, ComponentRow, ComponentsDialog, ComponentsState } from "components.slint";
 export { ComponentAction, ComponentRow, ComponentsState }
+import { OtherLogsAction, OtherLogsPage, OtherLogsState } from "logs.slint";
+export { OtherLogsAction, OtherLogsState }
 
 export struct InstanceRow {
     label: string,
@@ -209,6 +211,14 @@ export component MainWindow inherits Window {
     out property <bool> screenshots-shown: tabs.current-index == 5;
     changed screenshots-shown => {
         if (self.screenshots-shown) { root.screenshot-action(ScreenshotAction.refresh); }
+    }
+    // OtherLogsPage::openedImpl lists the logs when the page opens.
+    out property <bool> other-logs-shown: tabs.current-index == 8;
+    changed other-logs-shown => {
+        if (self.other-logs-shown) { OtherLogsState.action(OtherLogsAction.refresh); }
+    }
+    changed details-title => {
+        if (self.other-logs-shown) { OtherLogsState.action(OtherLogsAction.refresh); }
     }
     in property <image> screenshot-view;
     in-out property <bool> show-screenshot: false;
@@ -627,6 +637,10 @@ export component MainWindow inherits Window {
                 Tab {
                     title: "Notes";  // appended last: the other tabs keep their index
                     NotesPage { }
+                }
+                Tab {
+                    title: "Other logs";  // see other-logs-shown; last, as in Prism
+                    OtherLogsPage { }
                 }
             }
         }

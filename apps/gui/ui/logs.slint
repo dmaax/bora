@@ -1,0 +1,107 @@
+// The "Other logs" tab: port of ui/pages/instance/OtherLogsPage.ui.
+import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+import { ConsoleRow } from "console.slint";
+
+export enum OtherLogsAction { refresh, select, reload, copy, delete, delete-all, confirm, cancel, find, find-previous }
+
+export global OtherLogsState {
+    in property <[string]> files;
+    in-out property <int> file: -1;
+    in property <[ConsoleRow]> lines;
+    // A file is shown (`setControlsEnabled`).
+    in property <bool> has-file;
+    in property <string> message;
+    in property <string> question;
+    // The row of the last match of the search, or -1.
+    in property <int> found: -1;
+    // Changes when a file was read: the view goes to the bottom.
+    in property <int> loaded;
+    in-out property <string> search;
+    in property <string> font-family: "Monospace";
+    in property <length> font-size: 11px * 96 / 72;
+    callback action(OtherLogsAction);
+}
+
+export component OtherLogsPage inherits VerticalLayout {
+    property <bool> wrap: true;
+    property <bool> color-lines: true;
+    property <int> found: OtherLogsState.found;
+    property <int> loaded: OtherLogsState.loaded;
+    property <length> bottom: min(0px, list.visible-height - list.viewport-height);
+    changed loaded => { list.viewport-y = root.bottom; }
+    changed found => {
+        if (root.found >= 0) {
+            // Rows can wrap, so the place is estimated (like the console).
+            let per-row = list.viewport-height / max(1, OtherLogsState.lines.length);
+            list.viewport-y = max(root.bottom, min(0px, list.visible-height / 2 - root.found * per-row));
+        }
+    }
+
+    padding: 4px;
+    spacing: 4px;
+    HorizontalLayout {
+        spacing: 4px;
+        ComboBox {
+            model: OtherLogsState.files;
+            current-index <=> OtherLogsState.file;
+            enabled: OtherLogsState.files.length > 0;
+            horizontal-stretch: 1;
+            selected => { OtherLogsState.action(OtherLogsAction.select); }
+        }
+        Button { text: "Delete"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.delete); } }
+        Button { text: "Delete all"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.delete-all); } }
+    }
+    if OtherLogsState.question != "": HorizontalLayout {
+        spacing: 8px;
+        Text { text: OtherLogsState.question; color: #f0c674; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+        Button { text: "Yes"; clicked => { OtherLogsState.action(OtherLogsAction.confirm); } }
+        Button { text: "No"; clicked => { OtherLogsState.action(OtherLogsAction.cancel); } }
+    }
+    if OtherLogsState.message != "": Text {
+        text: OtherLogsState.message;
+        color: #f0c674;
+        wrap: word-wrap;
+    }
+    list := ListView {
+        vertical-stretch: 1;
+        for l[i] in OtherLogsState.lines: Rectangle {
+            height: t.preferred-height;
+            background: i == OtherLogsState.found ? #3d6ea5 : transparent;
+            t := Text {
+                x: 4px;
+                width: parent.width - 8px;
+                text: l.text;
+                font-family: OtherLogsState.font-family;
+                font-size: OtherLogsState.font-size;
+                wrap: root.wrap ? word-wrap : no-wrap;
+                overflow: root.wrap ? clip : elide;
+                // the console's level colours
+                color: !root.color-lines || i == OtherLogsState.found ? #d8dce4
+                    : l.level == 5 || l.level == 6 ? #cc6666  // error, fatal
+                    : l.level == 4 ? #f0c674  // warning
+                    : l.level == 0 ? #8ab4f8  // launcher, unknown
+                    : #d8dce4;
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        CheckBox { text: "Wrap lines"; checked <=> root.wrap; }
+        CheckBox { text: "Color lines"; checked <=> root.color-lines; }
+        Rectangle { horizontal-stretch: 1; }
+        Button { text: "Copy"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.copy); } }
+        Button { text: "Reload"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.reload); } }
+    }
+    HorizontalLayout {
+        spacing: 4px;
+        LineEdit {
+            placeholder-text: "Search";
+            text <=> OtherLogsState.search;
+            horizontal-stretch: 1;
+            accepted => { OtherLogsState.action(OtherLogsAction.find); }
+        }
+        Button { text: "Find"; clicked => { OtherLogsState.action(OtherLogsAction.find); } }
+        Button { text: "Previous"; clicked => { OtherLogsState.action(OtherLogsAction.find-previous); } }
+        Button { text: "Bottom"; clicked => { list.viewport-y = root.bottom; } }
+    }
+}
