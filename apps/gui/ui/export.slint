@@ -1,0 +1,111 @@
+import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+
+// The export dialog's state, set and read by `src/export.rs`.
+export global ExportState {
+    in-out property <bool> show: false;
+    in property <string> title;
+    in property <string> message;
+    in property <bool> busy;
+    // The instance's name, used when the pack's name is empty.
+    in property <string> instance-name;
+    // 0 = Prism Launcher zip, 1 = Modrinth pack.
+    in-out property <int> format: 0;
+    in-out property <string> name;
+    in-out property <string> version;
+    in-out property <string> summary;
+    in-out property <bool> optional-files: true;
+    in-out property <string> path;
+    callback open();
+    callback format-changed();
+    callback browse();
+    callback accept();
+}
+
+// `ExportInstanceDialog` and `ExportPackDialog` (Modrinth), without the file tree:
+// what to leave out is read from `.packignore`.
+export component ExportDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 480px);
+        height: layout.preferred-height;
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: ExportState.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            HorizontalLayout {
+                Text { text: "Format"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                ComboBox {
+                    model: ["Prism Launcher (zip)", "Modrinth (mrpack)"];
+                    current-index <=> ExportState.format;
+                    enabled: !ExportState.busy;
+                    selected => { ExportState.format-changed(); }
+                }
+            }
+            if ExportState.format == 1: VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> ExportState.name; placeholder-text: ExportState.instance-name; enabled: !ExportState.busy; }
+                }
+                HorizontalLayout {
+                    Text { text: "Version"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> ExportState.version; enabled: !ExportState.busy; }
+                }
+                HorizontalLayout {
+                    Text { text: "Summary"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> ExportState.summary; enabled: !ExportState.busy; }
+                }
+                CheckBox {
+                    text: "Mark disabled files as optional";
+                    checked <=> ExportState.optional-files;
+                    enabled: !ExportState.busy;
+                }
+            }
+            HorizontalLayout {
+                spacing: 4px;
+                Text { text: "File"; width: 76px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> ExportState.path; enabled: !ExportState.busy; }
+                Button {
+                    text: "Browse…";
+                    enabled: !ExportState.busy;
+                    clicked => { ExportState.browse(); }
+                }
+            }
+            Text {
+                text: "Files listed in the instance's .packignore are left out.";
+                color: #67718a;
+                wrap: word-wrap;
+            }
+            if ExportState.message != "": Text {
+                text: ExportState.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: "Export";
+                    // `ExportPackDialog::validate`
+                    enabled: !ExportState.busy && ExportState.path != "" && (ExportState.format == 0 || ExportState.version != "");
+                    clicked => { ExportState.accept(); }
+                }
+                Button {
+                    text: "Cancel";
+                    enabled: !ExportState.busy;
+                    clicked => { ExportState.show = false; }
+                }
+            }
+        }
+    }
+}

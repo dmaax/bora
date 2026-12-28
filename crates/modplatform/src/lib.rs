@@ -6,11 +6,13 @@
 //!   (`GetModDependenciesTask.cpp`, `ResourceDownloadTask.cpp`).
 //! * [`mrpack`] — modpacks (`ModrinthInstanceCreationTask.cpp`).
 //! * [`packupdate`] — modpack updates.
+//! * [`packexport`] — `.mrpack` export (`ModrinthPackExportTask.cpp`).
 //! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 
 pub mod install;
 pub mod modrinth;
 pub mod mrpack;
+pub mod packexport;
 pub mod packupdate;
 pub mod packwiz;
 pub mod update;

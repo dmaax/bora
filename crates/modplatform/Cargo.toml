@@ -11,6 +11,7 @@ rl-config.workspace = true
 rl-instance.workspace = true
 rl-meta.workspace = true
 rl-net.workspace = true
+rl-qtjson.workspace = true
 rl-resources.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

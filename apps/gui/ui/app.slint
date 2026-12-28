@@ -10,8 +10,10 @@ import { WorldAction, WorldRow, WorldsPage } from "worlds.slint";
 import { JavaDialog, JavaRow } from "java.slint";
 import { ConsoleAction, ConsolePage, ConsoleRow } from "console.slint";
 import { ImportDialog } from "import.slint";
+import { ExportDialog, ExportState } from "export.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 export { ProjectRow, UpdateRow }
+export { ExportState }
 
 export struct InstanceRow {
     label: string,
@@ -361,6 +363,11 @@ export component MainWindow inherits Window {
                     enabled: root.details-title != "";
                     clicked => { root.open-manage(ManageAction.delete); }
                 }
+                Button {
+                    text: "Export…";
+                    enabled: root.details-title != "";
+                    clicked => { ExportState.open(); }
+                }
             }
             HorizontalLayout {
                 padding: 4px;
@@ -705,6 +712,8 @@ export component MainWindow inherits Window {
         accept => { root.accept-manage(); }
         close => { root.show-manage = false; }
     }
+
+    if ExportState.show: ExportDialog { }
 
     if root.show-world-dialog: ManageDialog {
         action: root.world-dialog-kind;

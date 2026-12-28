@@ -12,6 +12,7 @@ mod accounts;
 mod console;
 mod downloads;
 mod create;
+mod export;
 mod java;
 mod manage;
 mod mods;
@@ -184,6 +185,7 @@ fn main() -> anyhow::Result<()> {
     servers::setup(&ui, &data, selected.clone());
     screenshots::setup(&ui, &data, selected.clone());
     mods::setup(&ui, &data, selected.clone());
+    export::setup(&ui, &data, selected.clone());
     let packs = packs::setup(&ui, &data, selected.clone());
     downloads::setup(&ui, &data, packs, selected.clone());
 

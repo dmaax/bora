@@ -22,6 +22,8 @@ pub struct Metadata {
     pub loaders: Vec<String>,
     pub hash_format: String,
     pub hash: String,
+    /// `download.url`
+    pub url: String,
     /// Excluded from updates.
     pub locked: bool,
 }
@@ -55,6 +57,7 @@ pub fn read(path: &Path) -> Option<Metadata> {
         loaders: loaders.filter_map(Value::as_str).map(str::to_owned).collect(),
         hash_format: hash("hash-format"),
         hash: hash("hash"),
+        url: hash("url"),
         locked: t.get("x-prismlauncher-lock-update").and_then(Value::as_bool).unwrap_or(false),
     })
 }

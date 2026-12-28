@@ -191,7 +191,7 @@ impl Modrinth {
         self.request(path, None).await
     }
 
-    async fn post(&self, path: &str, body: Value) -> Result<serde_json::Map<String, Value>, Error> {
+    pub(crate) async fn post(&self, path: &str, body: Value) -> Result<serde_json::Map<String, Value>, Error> {
         match self.request(path, Some(body.to_string().into_bytes())).await? {
             Value::Object(o) => Ok(o),
             _ => Err(Error::Response),

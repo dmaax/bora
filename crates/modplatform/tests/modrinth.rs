@@ -403,3 +403,33 @@ async fn written_metadata_has_prisms_layout() {
     assert_eq!(t["update"]["modrinth"]["mod-id"].as_str(), Some(MOD_MENU));
     assert!(text.contains("\n[download]\n"), "{text}");
 }
+
+/// `ModrinthPackExportTask`: a mod without metadata is found by its hash and
+/// downloaded by the pack; files Modrinth does not know go into `overrides/`.
+#[tokio::test]
+async fn export_looks_up_unknown_files() {
+    use rl_modplatform::packexport;
+    let (api, log) = server().await;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("inst");
+    let game = root.join("minecraft");
+    std::fs::create_dir_all(game.join("mods")).unwrap();
+    std::fs::write(game.join("mods/modmenu.jar"), JAR).unwrap();
+    std::fs::write(game.join("mods/private.jar"), b"mine").unwrap();
+    let pack = rl_instance::pack::PackProfileFile::parse(br#"{"components":[{"uid":"net.minecraft","version":"1.21.4"}],"formatVersion":1}"#).unwrap();
+    let options = packexport::Options { name: "P".into(), version: "1".into(), summary: String::new(), optional_files: true };
+    let filter = packexport::filter(&root, &game, &[game.join("mods")]);
+    let output = dir.path().join("p.mrpack");
+    packexport::export(&api, &options, &game, &pack, &filter, true, &output, &mut |_, _| {}).await.unwrap();
+
+    let request = log.lock().unwrap().iter().find(|r| r.starts_with("/version_files")).cloned().unwrap();
+    assert!(request.contains(&rl_net::checksum::digest_hex(Algorithm::Sha512, JAR)) && request.contains(r#""algorithm":"sha512""#));
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&output).unwrap()).unwrap();
+    assert_eq!(zip.file_names().collect::<Vec<_>>(), ["modrinth.index.json", "overrides/mods/private.jar"]);
+    let index: serde_json::Value = serde_json::from_reader(zip.by_name("modrinth.index.json").unwrap()).unwrap();
+    assert_eq!(index["dependencies"], serde_json::json!({ "minecraft": "1.21.4" }));
+    let file = &index["files"][0];
+    assert_eq!(file["path"], "mods/modmenu.jar");
+    assert_eq!(file["downloads"], serde_json::json!(["https://cdn.modrinth.com/data/mOgUt4GM/versions/7iGb2ltH/modmenu-13.0.3.jar"]));
+    assert_eq!((file["fileSize"].as_i64(), file["hashes"]["sha1"].as_str()), (Some(1050777), Some("4cab0014a7223c6988fde70064579dc66ef8f000")));
+}

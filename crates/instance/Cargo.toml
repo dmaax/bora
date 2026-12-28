@@ -11,6 +11,8 @@ rl-config.workspace = true
 rl-qtjson.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+jiff = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile.workspace = true

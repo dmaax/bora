@@ -4933,11 +4933,13 @@ dependencies = [
 name = "rl-instance"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "rl-config",
  "rl-qtjson",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "zip",
 ]
 
 [[package]]
@@ -5011,6 +5013,7 @@ dependencies = [
  "rl-instance",
  "rl-meta",
  "rl-net",
+ "rl-qtjson",
  "rl-resources",
  "serde_json",
  "tempfile",
