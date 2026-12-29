@@ -17,6 +17,7 @@ mod export;
 mod icons;
 mod java;
 mod manage;
+mod menus;
 mod migrate;
 mod mods;
 mod notes;
@@ -118,6 +119,7 @@ fn main() -> anyhow::Result<()> {
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
     let startup = startup::parse(&std::env::args().collect::<Vec<_>>()).map_err(anyhow::Error::msg)?;
     let data = data_dir_from_args()?;
+    let kill: menus::Kill = Rc::default();
     let icons: icons::Shared = Rc::new(RefCell::new(icons::Icons::load(&data)));
     let console = console::setup(&ui, &data);
     {
@@ -281,6 +283,7 @@ fn main() -> anyhow::Result<()> {
         });
     }
     shortcut::setup(&ui, &data, selected.clone(), icons.clone());
+    menus::setup(&ui, &data, selected.clone(), kill.clone(), Rc::new(rebuild.clone()));
     {
         let rebuild = rebuild.clone();
         let select = select.clone();
@@ -424,7 +427,9 @@ fn main() -> anyhow::Result<()> {
                 jars: None,
                 join_server: (!join.is_empty()).then(|| join.into()),
                 join_world: (!world.is_empty()).then(|| world.into()),
+                kill: Some(rl_engine::CancellationToken::new()),
             };
+            *kill.borrow_mut() = opts.kill.clone();
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();
             std::thread::spawn(move || {

@@ -27,7 +27,6 @@ use rl_meta::{instance_profile, RuntimeContext};
 use rl_net::job::{build_client, Proxy};
 use rl_net::{JobConfig, MetaCache, NetJob};
 use tokio::sync::Mutex;
-use tokio_util::sync::CancellationToken;
 
 pub mod account;
 pub use account::Player;
@@ -36,6 +35,8 @@ pub mod logs;
 pub mod components;
 pub mod create;
 pub mod export;
+pub mod folders;
+pub mod groups;
 pub mod icons;
 pub mod instances;
 pub mod import;
@@ -69,7 +70,11 @@ pub struct LaunchOptions {
     pub join_server: Option<String>,
     /// A world to join (`--world`), when there is no server to join.
     pub join_world: Option<String>,
+    /// Cancelled: the game is killed (`Application::kill`).
+    pub kill: Option<CancellationToken>,
 }
+
+pub use tokio_util::sync::CancellationToken;
 
 /// Where the pipeline reports progress and console lines (CLI: stdout/stderr
 /// with `[launcher]` prefixes; GUI: `rl-api` events).
@@ -474,6 +479,13 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         inst.set("lastLaunchTime", now_ms(), &mut global)?;
     }
     let started = std::time::Instant::now();
+    let kill = opts.kill.clone().unwrap_or_default();
+    if kill.is_cancelled() {
+        if bin_jar_built {
+            rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+        }
+        bail!("the launch was aborted");
+    }
     let (mut process, mut output) = match runtime::spawn_game(&argv, &game_env, &game_root, &script).await {
         Ok(x) => x,
         Err(e) => {
@@ -534,6 +546,11 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         s = process.child.wait() => s?,
         _ = tokio::signal::ctrl_c() => {
             sink.launcher_line("interrupted, killing the game".into());
+            process.child.kill().await?;
+            process.child.wait().await?
+        }
+        _ = kill.cancelled() => {
+            sink.launcher_line("killing the game".into());
             process.child.kill().await?;
             process.child.wait().await?
         }

@@ -1,0 +1,108 @@
+import { Button, ComboBox, LineEdit } from "std-widgets.slint";
+
+export struct FolderEntry {
+    label: string,
+    separator-after: bool,
+}
+
+// The Folders menu and the instance actions of `ui/MainWindow.ui`, set and read
+// by `src/menus.rs`.
+export global MenusState {
+    in property <[FolderEntry]> folders;
+    callback open-folder(int);
+    // The selected instance's actions.
+    callback open-instance-folder();
+    callback kill();
+    // "Change Group…": `QInputDialog::getItem` with the groups, editable; an
+    // empty name is no group (Prism lists it first).
+    in-out property <bool> show-group: false;
+    in property <string> group-title;
+    in property <[string]> groups;
+    in-out property <string> group;
+    callback open-group();
+    callback accept-group();
+}
+
+// The "Folders" button with its menu (`actionFoldersButton`, `foldersMenu`).
+export component FoldersButton inherits Rectangle {
+    min-width: button.min-width;
+    preferred-width: button.preferred-width;
+    min-height: button.min-height;
+    button := Button {
+        width: 100%;
+        height: 100%;
+        text: "Folders";
+        clicked => { popup.show(); }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height;
+        width: 220px;
+        Rectangle {
+            background: #23262d;
+            border-width: 1px;
+            border-color: #3a4150;
+            VerticalLayout {
+                padding: 4px;
+                for f[i] in MenusState.folders: VerticalLayout {
+                    item := TouchArea {
+                        height: 26px;
+                        clicked => { MenusState.open-folder(i); }
+                        Rectangle {
+                            background: item.has-hover ? #3d6ea5 : transparent;
+                            Text {
+                                x: 8px;
+                                text: f.label;
+                                color: #d8dce4;
+                                vertical-alignment: center;
+                                height: 100%;
+                            }
+                        }
+                    }
+                    if f.separator-after: Rectangle { height: 7px; Rectangle { height: 1px; background: #3a4150; } }
+                }
+            }
+        }
+    }
+}
+
+// `MainWindow::on_actionChangeInstGroup_triggered`: "Group name", "Enter a new group name."
+export component GroupDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 400px);
+        height: layout.preferred-height;
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: MenusState.group-title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            Text { text: "Enter a new group name."; color: #9aa3b2; }
+            LineEdit {
+                text <=> MenusState.group;
+                placeholder-text: "(no group)";
+                accepted => { MenusState.accept-group(); }
+            }
+            if MenusState.groups.length > 0: ComboBox {
+                model: MenusState.groups;
+                current-index: -1;
+                selected(name) => { MenusState.group = name; }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button { text: "Cancel"; clicked => { MenusState.show-group = false; } }
+                Button { text: "OK"; primary: true; clicked => { MenusState.accept-group(); } }
+            }
+        }
+    }
+}

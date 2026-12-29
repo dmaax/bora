@@ -26,7 +26,8 @@ export { OtherLogsAction, OtherLogsState }
 import { PasteDialog, PasteState } from "paste.slint";
 export { PasteState }
 import { ShortcutDialog, ShortcutState } from "shortcut.slint";
-export { ShortcutState }
+import { FolderEntry, FoldersButton, GroupDialog, MenusState } from "menus.slint";
+export { FolderEntry, MenusState, ShortcutState }
 
 export struct InstanceRow {
     label: string,
@@ -328,6 +329,7 @@ export component MainWindow inherits Window {
                     text: "Settings…";
                     clicked => { root.open-settings(false); }
                 }
+                FoldersButton { }
             }
             HorizontalLayout {
                 padding: 4px;
@@ -452,11 +454,21 @@ export component MainWindow inherits Window {
                     clicked => { ExportState.open(); }
                 }
             }
-            // The rest of the instance toolbar (`ui/MainWindow.ui`).
+            // The rest of the instance toolbar (`ui/MainWindow.ui`): Change Group, Folder, Create Shortcut.
             HorizontalLayout {
                 padding: 4px;
                 padding-bottom: 0px;
                 spacing: 4px;
+                Button {
+                    text: "Group…";
+                    enabled: root.details-title != "";
+                    clicked => { MenusState.open-group(); }
+                }
+                Button {
+                    text: "Folder";
+                    enabled: root.details-title != "";
+                    clicked => { MenusState.open-instance-folder(); }
+                }
                 Button {
                     text: "Shortcut…";
                     enabled: root.details-title != "";
@@ -498,11 +510,17 @@ export component MainWindow inherits Window {
             }
             HorizontalLayout {
                 padding: 4px;
+                spacing: 4px;
                 Button {
                     text: root.busy ? "Launching…" : "Launch";
                     enabled: !root.busy && (!root.plays-offline || root.offline-name != "");
                     clicked => { root.launch-selected(); }
                     horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Kill";
+                    enabled: root.busy;
+                    clicked => { MenusState.kill(); }
                 }
             }
         }
@@ -926,6 +944,8 @@ export component MainWindow inherits Window {
     if PasteState.shown: PasteDialog { }
 
     if ShortcutState.show: ShortcutDialog { }
+
+    if MenusState.show-group: GroupDialog { }
 
     // status bar
     if root.status-text != "": Rectangle {
