@@ -27,6 +27,9 @@ export component SettingsDialog inherits Rectangle {
     callback open-language();
     // ui/pages/global/ExternalToolsPage
     callback open-tools();
+    // the "Updater" box of ui/pages/global/LauncherPage (src/updater.rs)
+    in property <bool> updater;
+    callback open-updater();
     callback save();
     callback close();
 
@@ -120,6 +123,10 @@ export component SettingsDialog inherits Rectangle {
                 if root.appearance: Button {
                     text: @tr("ExternalToolsPage" => "Tools") + "…";
                     clicked => { root.open-tools(); }
+                }
+                if root.appearance && root.updater: Button {
+                    text: @tr("LauncherPage" => "Updater") + "…";
+                    clicked => { root.open-updater(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button {

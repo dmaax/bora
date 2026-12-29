@@ -38,6 +38,8 @@ import { OtherLogsAction, OtherLogsPage, OtherLogsState } from "logs.slint";
 export { OtherLogsAction, OtherLogsState }
 import { PasteDialog, PasteState } from "paste.slint";
 export { PasteState }
+import { UpdateAvailableDialog, UpdaterMessage, UpdaterSettingsDialog, UpdaterState } from "updater.slint";
+export { UpdaterState }
 import { ShortcutDialog, ShortcutState } from "shortcut.slint";
 import { FolderEntry, FoldersButton, GroupDialog, MenusState } from "menus.slint";
 export { FolderEntry, MenusState, ShortcutState }
@@ -429,6 +431,12 @@ export component MainWindow inherits Window {
         // helpMenu: the links are hidden as Prism hides them when its build has no URL.
         Menu {
             title: @tr("MainWindow" => "&Help");
+            // actionCheckUpdate, shown when the updater is enabled
+            if UpdaterState.enabled: MenuItem {
+                title: @tr("MainWindow" => "&Update...");
+                enabled: !UpdaterState.checking && !root.busy;
+                activated => { UpdaterState.check-now(); }
+            }
             MenuItem { title: @tr("MainWindow" => "&About {}", "Bora"); activated => { AboutState.shown = true; } }
         }
     }
@@ -455,6 +463,11 @@ export component MainWindow inherits Window {
         if !root.menu-bar-setting: Button {
             text: @tr("MainWindow" => "&About {}", "Bora");
             clicked => { AboutState.shown = true; }
+        }
+        if !root.menu-bar-setting && UpdaterState.enabled: Button {
+            text: @tr("MainWindow" => "&Update...");
+            enabled: !UpdaterState.checking && !root.busy;
+            clicked => { UpdaterState.check-now(); }
         }
         Text {
             text: root.data-dir;
@@ -1082,6 +1095,8 @@ export component MainWindow inherits Window {
         open-appearance => { AppearanceState.open(); }
         open-language => { LanguageState.open(); }
         open-tools => { ToolsState.open(); }
+        updater: UpdaterState.enabled;
+        open-updater => { UpdaterState.settings-shown = true; }
         title: root.settings-title;
         rows: root.settings-rows;
         hint: root.settings-hint;
@@ -1123,6 +1138,9 @@ export component MainWindow inherits Window {
     if LanguageState.shown: LanguageDialog { }
     if ToolsState.shown: ToolsDialog { }
     if AboutState.shown: AboutDialog { }
+    if UpdaterState.settings-shown: UpdaterSettingsDialog { }
+    if UpdaterState.offer-shown: UpdateAvailableDialog { }
+    if UpdaterState.message-shown: UpdaterMessage { }
 
     // status bar (actionToggleStatusBar)
     property <bool> status-shown: root.status-text != "" && AppearanceState.status-bar;

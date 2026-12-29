@@ -69,6 +69,30 @@ pub fn parse(args: &[String]) -> Result<Option<Launch>, String> {
     Ok(None)
 }
 
+/// `-I/--import <url>` (repeatable) and the positional `[URL...]`
+/// (`Application.cpp`: "same as -I / --import"), in order.
+pub fn imports(args: &[String]) -> Vec<String> {
+    const VALUED: [&str; 15] =
+        ["-d", "--dir", "-l", "--launch", "-s", "--server", "-w", "--world", "-a", "--profile", "-o", "--offline", "-I", "--import", "--show"];
+    let mut out = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        if let Some(v) = arg.strip_prefix("--import=") {
+            out.push(v.to_owned());
+        } else if arg == "-I" || arg == "--import" {
+            i += 1;
+            out.extend(args.get(i).cloned());
+        } else if VALUED.contains(&arg) {
+            i += 1;
+        } else if !arg.starts_with('-') {
+            out.push(arg.to_owned());
+        }
+        i += 1;
+    }
+    out
+}
+
 /// `performMainStartupAction`: the instance is selected and launched, with the
 /// server or world, the account (none by that name: no launch) or the offline
 /// name asked for. Prism shows no main window then; here it is the window
@@ -118,5 +142,12 @@ mod tests {
         assert_eq!(parse(&args(&["bora", "--launch=pack"])).unwrap().unwrap().instance, "pack");
         assert!(parse(&args(&["bora", "--server", "x"])).is_err());
         assert!(parse(&args(&["bora", "--launch"])).is_err());
+    }
+
+    #[test]
+    fn import_urls_like_prism() {
+        assert!(imports(&args(&["bora", "-d", "/data", "--launch", "x"])).is_empty());
+        let got = imports(&args(&["bora", "-I", "a.zip", "--dir", "/d", "b.mrpack", "--import=https://x.org/c.zip", "--alive"]));
+        assert_eq!(got, ["a.zip", "b.mrpack", "https://x.org/c.zip"]);
     }
 }

@@ -1,0 +1,211 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox, SpinBox, TextEdit } from "std-widgets.slint";
+
+// The updater in the launcher (src/updater.rs): ui/dialogs/UpdateAvailableDialog,
+// the "Updater" box of ui/pages/global/LauncherPage, and the update messages
+// of Application.cpp (lock present, update failed, update succeeded).
+export global UpdaterState {
+    // Application::updaterEnabled: actionCheckUpdate and the settings box
+    in property <bool> enabled: false;
+    // a check is running (actionCheckUpdate disabled)
+    in property <bool> checking: false;
+    callback check-now();
+
+    // UpdateAvailableDialog
+    in-out property <bool> offer-shown: false;
+    in property <string> offer-header;
+    in property <string> offer-version;
+    in property <string> offer-notes;
+    // 0 Skip This Version, 1 Remind Me Later, 2 Install Update
+    callback offer-answer(int);
+
+    // a QMessageBox: title, text, details; buttons 0 "OK", 1 "Ignore"/"Abort"
+    in-out property <bool> message-shown: false;
+    in property <string> message-title;
+    in property <string> message-text;
+    in property <string> message-details;
+    in property <int> message-buttons;
+    // 0 OK, 1 Ignore, 2 Abort
+    callback message-answer(int);
+
+    // LauncherPage's "Updater" box
+    in-out property <bool> settings-shown: false;
+    in-out property <bool> auto-check;
+    in-out property <int> interval-hours;
+    callback settings-save();
+}
+
+export component UpdateAvailableDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 560px);
+        height: min(root.height - 40px, 460px);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: @tr("UpdateAvailableDialog" => "Update Available");
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            Text {
+                text: UpdaterState.offer-header;
+                color: Theme.text;
+                font-weight: 700;
+                font-size: 14px;
+            }
+            Text {
+                text: UpdaterState.offer-version;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: @tr("UpdateAvailableDialog" => "Release Notes:");
+                color: Theme.text;
+            }
+            TextEdit {
+                text: UpdaterState.offer-notes;
+                read-only: true;
+                vertical-stretch: 1;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: @tr("UpdateAvailableDialog" => "Skip This Version");
+                    clicked => { UpdaterState.offer-answer(0); }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: @tr("UpdateAvailableDialog" => "Remind Me Later");
+                    clicked => { UpdaterState.offer-answer(1); }
+                }
+                Button {
+                    text: @tr("UpdateAvailableDialog" => "Install Update");
+                    primary: true;
+                    clicked => { UpdaterState.offer-answer(2); }
+                }
+            }
+        }
+    }
+}
+
+export component UpdaterMessage inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    property <bool> details-open: false;
+    Rectangle {
+        width: min(root.width - 40px, 560px);
+        height: min(root.height - 40px, layout.preferred-height);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: UpdaterState.message-title;
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            Text {
+                text: UpdaterState.message-text;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if root.details-open && UpdaterState.message-details != "": TextEdit {
+                text: UpdaterState.message-details;
+                read-only: true;
+                height: 160px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                if UpdaterState.message-details != "": Button {
+                    text: root.details-open ? "Hide Details..." : "Show Details...";
+                    clicked => { root.details-open = !root.details-open; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                if UpdaterState.message-buttons == 0: Button {
+                    text: "OK";
+                    clicked => { UpdaterState.message-answer(0); }
+                }
+                if UpdaterState.message-buttons == 1: Button {
+                    text: "Ignore";
+                    clicked => { UpdaterState.message-answer(1); }
+                }
+                if UpdaterState.message-buttons == 1: Button {
+                    text: "Abort";
+                    primary: true;
+                    clicked => { UpdaterState.message-answer(2); }
+                }
+            }
+        }
+    }
+}
+
+export component UpdaterSettingsDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 420px);
+        height: min(root.height - 40px, layout.preferred-height);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: @tr("LauncherPage" => "Updater");
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            CheckBox {
+                text: @tr("LauncherPage" => "Check for updates automatically");
+                checked <=> UpdaterState.auto-check;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: @tr("LauncherPage" => "How Often?");
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+                SpinBox {
+                    minimum: 0;
+                    maximum: 168;
+                    value <=> UpdaterState.interval-hours;
+                }
+                Text {
+                    // specialValueText, prefix and suffix of updateIntervalSpinBox
+                    text: UpdaterState.interval-hours == 0 ? @tr("LauncherPage" => "On Launch") : @tr("LauncherPage" => " hours");
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: @tr("LauncherPage" => "Set to 0 to only check on launch");
+                color: Theme.faded;
+                font-size: 11px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: @tr("PageDialog" => "&OK");
+                    clicked => { UpdaterState.settings-save(); }
+                }
+                Button {
+                    text: @tr("PageDialog" => "&Cancel");
+                    clicked => { UpdaterState.settings-shown = false; }
+                }
+            }
+        }
+    }
+}

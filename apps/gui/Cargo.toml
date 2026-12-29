@@ -19,6 +19,8 @@ bora-instance.workspace = true
 bora-paths.workspace = true
 bora-resources.workspace = true
 bora-qm.workspace = true
+bora-update.workspace = true
+bora-peer.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "macros", "sync"] }

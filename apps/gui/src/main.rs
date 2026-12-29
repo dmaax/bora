@@ -17,6 +17,7 @@ mod downloads;
 mod drop;
 mod create;
 mod export;
+mod forward;
 mod ftb;
 mod i18n;
 mod icons;
@@ -34,6 +35,7 @@ mod servers;
 mod settings;
 mod technic;
 mod tools;
+mod updater;
 mod atlauncher;
 mod shortcut;
 mod setup_wizard;
@@ -113,6 +115,12 @@ impl Status {
 }
 
 fn main() -> anyhow::Result<()> {
+    // PLAT-04: a second start forwards its command to the first and exits
+    let peer = {
+        let args: Vec<String> = std::env::args().collect();
+        let launch = startup::parse(&args).map_err(anyhow::Error::msg)?;
+        forward::claim(&data_dir_from_args()?, launch.as_ref(), &startup::imports(&args))
+    };
     let ui = MainWindow::new()?;
     let details: Rc<VecModel<DetailRow>> = Rc::new(VecModel::default());
     ui.set_details(details.clone().into());
@@ -297,6 +305,7 @@ fn main() -> anyhow::Result<()> {
     menus::setup(&ui, &data, selected.clone(), kill.clone(), Rc::new(rebuild.clone()));
     i18n::setup(&ui, &data);
     tools::setup(&ui, &data);
+    updater::setup(&ui, &data);
     {
         let rebuild = rebuild.clone();
         let select = select.clone();
@@ -472,10 +481,18 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
-    // ---- the setup wizard, then --launch (shortcuts): Application::performMainStartupAction ----
+    // ---- messages from later starts (PLAT-04) ----
+    if let Some(server) = peer {
+        forward::serve(server, &ui, &startup_data, startup_select.clone());
+    }
+
+    // ---- the setup wizard, then --import and --launch: Application::performMainStartupAction ----
+    let imports = startup::imports(&std::env::args().collect::<Vec<_>>());
     let weak = ui.as_weak();
     setup_wizard::setup(&ui, &startup_data.clone(), wizard, move || {
-        if let (Some(launch), Some(ui)) = (&startup, weak.upgrade()) {
+        let Some(ui) = weak.upgrade() else { return };
+        forward::startup_imports(&ui, &imports);
+        if let Some(launch) = &startup {
             startup::launch(&ui, &startup_data, launch, &*startup_select);
         }
     });
