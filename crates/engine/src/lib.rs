@@ -221,6 +221,38 @@ async fn resolve_components(pack: &mut PackProfileFile, patches: &Path, data: &P
     }
 }
 
+/// `MinecraftInstance::createUpdateTask` after `FoldersTask`: `LibrariesTask`,
+/// `LegacyFMLLibrariesTask` and `AssetUpdateTask`, for a resolved profile.
+#[allow(clippy::too_many_arguments)]
+async fn update_game_files(
+    built: &instance_profile::InstanceProfile,
+    ctx: &RuntimeContext,
+    inst_root: &Path,
+    data: &Path,
+    global: &GlobalSettings,
+    job: &Arc<NetJob>,
+    cache: &Arc<Mutex<MetaCache>>,
+    say: &(dyn Fn(String) + Sync),
+) -> Result<()> {
+    let profile = &built.profile;
+    let game_root = game_root(inst_root);
+    let updater = Updater { job: job.clone(), cache: cache.clone(), cancel: CancellationToken::new() };
+    say("Downloading required library files...".into());
+    updater.libraries(&plan_libraries(profile, ctx, inst_root)).await?;
+    let mc = built.components.iter().find(|c| c.uid == "net.minecraft").map(|c| c.version.clone()).unwrap_or_default();
+    let has_forge = built.components.iter().any(|c| c.uid == "net.minecraftforge");
+    let fml = plan_fml_libs(profile, &mc, has_forge, &game_root, |p| p.exists());
+    let fml_base = Some(global.get("LegacyFMLLibsURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::fmllibs::DEFAULT_BASE_URL.into());
+    updater.fml_libs(&fml, &fml_base, &game_root).await?;
+    if let Some(idx) = plan_asset_index(profile, data) {
+        say(format!("Updating assets index {}...", idx.id));
+        let res_base = Some(global.get("ResourceURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::assets::DEFAULT_RESOURCE_BASE.into());
+        updater.assets(&idx, data, &res_base).await?;
+    }
+    cache.lock().await.save()?;
+    Ok(())
+}
+
 /// The game directory inside an instance.
 pub fn game_root(instance: &Path) -> PathBuf {
     let (old, new) = (instance.join(".minecraft"), instance.join("minecraft"));
@@ -389,20 +421,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         }
     }
     if mode == NetMode::Online {
-        let updater = Updater { job: job.clone(), cache: cache.clone(), cancel: CancellationToken::new() };
-        sink.launcher_line("Downloading required library files...".into());
-        updater.libraries(&plan_libraries(profile, &ctx, &inst_root)).await?;
-        let mc = built.components.iter().find(|c| c.uid == "net.minecraft").map(|c| c.version.clone()).unwrap_or_default();
-        let has_forge = built.components.iter().any(|c| c.uid == "net.minecraftforge");
-        let fml = plan_fml_libs(profile, &mc, has_forge, &game_root, |p| p.exists());
-        let fml_base = Some(global.get("LegacyFMLLibsURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::fmllibs::DEFAULT_BASE_URL.into());
-        updater.fml_libs(&fml, &fml_base, &game_root).await?;
-        if let Some(idx) = plan_asset_index(profile, &data) {
-            sink.launcher_line(format!("Updating assets index {}...", idx.id));
-            let res_base = Some(global.get("ResourceURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::assets::DEFAULT_RESOURCE_BASE.into());
-            updater.assets(&idx, &data, &res_base).await?;
-        }
-        cache.lock().await.save()?;
+        update_game_files(&built, &ctx, &inst_root, &data, &global, &job, &cache, &|line| sink.launcher_line(line)).await?;
     }
 
     // Natives + assets

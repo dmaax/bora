@@ -48,6 +48,7 @@ fn row(c: &Component) -> ComponentRow {
         removable: c.removable,
         customizable: c.customizable,
         revertible: c.revertible,
+        custom: c.custom,
         severity: c.severity as i32,
         problem_title: problem_title.into(),
         problems: problems.trim_end().into(),
@@ -68,6 +69,53 @@ fn refresh(ui: &MainWindow, data: &Path, state: &mut State, keep: Option<&str>) 
     g.set_rows(ModelRc::new(VecModel::from(state.rows.iter().map(row).collect::<Vec<_>>())));
     let index = selected.and_then(|uid| state.rows.iter().position(|c| c.uid == uid));
     g.set_selected(index.map_or(-1, |i| i as i32));
+}
+
+/// Runs `work` on its own thread while the dialog is busy, then shows the
+/// components again. `say` shows progress.
+fn run_busy(
+    ui: &MainWindow,
+    state: &Shared,
+    data: &Path,
+    work: impl FnOnce(PathBuf, String, Box<dyn Fn(String) + Send + Sync>) -> anyhow::Result<String> + Send + 'static,
+) {
+    let g = ui.global::<ComponentsState>();
+    g.set_busy(true);
+    g.set_message("".into());
+    let instance = state.borrow().instance.clone();
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let weak = ui.as_weak();
+    let say: Box<dyn Fn(String) + Send + Sync> = Box::new(move |text| {
+        let _ = weak.upgrade_in_event_loop(move |ui| ui.global::<ComponentsState>().set_message(text.into()));
+    });
+    let dir = data.to_owned();
+    std::thread::spawn(move || tx.send(work(dir, instance, say)));
+    let (weak, state, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    let _ = slint::spawn_local(async move {
+        let (result, Some(ui)) = (rx.await, weak.upgrade()) else { return };
+        let g = ui.global::<ComponentsState>();
+        g.set_busy(false);
+        let result = result.unwrap_or_else(|_| Err(anyhow::anyhow!("stopped unexpectedly")));
+        g.set_message(result.unwrap_or_else(|e| format!("{e:#}")).into());
+        let message = g.get_message();
+        refresh(&ui, &dir, &mut state.borrow_mut(), None);
+        // `refresh` only reports its own failure.
+        if g.get_message().is_empty() {
+            g.set_message(message);
+        }
+    });
+}
+
+/// `Application::openJsonEditor`: the `JsonEditor` program, or the system's choice.
+fn open_json(dir: &Path, file: &Path) -> anyhow::Result<()> {
+    match components::json_editor(Some(dir))? {
+        Some(editor) => {
+            let mut child = std::process::Command::new(editor).arg(file).spawn()?;
+            std::thread::spawn(move || child.wait());
+        }
+        None => crate::mods::open_folder(file)?,
+    }
+    Ok(())
 }
 
 fn report(ui: &MainWindow, result: anyhow::Result<()>) {
@@ -110,7 +158,34 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 ui.invoke_refresh();
                 return;
             }
-            ComponentAction::Refresh => report(&ui, Ok(())),
+            ComponentAction::Refresh => {
+                // `on_actionReload_triggered`: `reload(Net::Mode::Online)`
+                return run_busy(&ui, &shared, &dir, |dir, instance, _| {
+                    crate::accounts::block_on(components::reload(Some(&dir), &instance))?;
+                    Ok(String::new())
+                });
+            }
+            ComponentAction::DownloadAll => {
+                return run_busy(&ui, &shared, &dir, |dir, instance, say| {
+                    crate::accounts::block_on(components::download_all(Some(&dir), &instance, &*say))?;
+                    Ok("Downloaded everything".into())
+                });
+            }
+            ComponentAction::InstallLoader => {
+                // The version dialog changes the loader (D-024); it is drawn below this one.
+                g.set_shown(false);
+                ui.invoke_refresh();
+                ui.invoke_open_create(false);
+                return;
+            }
+            ComponentAction::Edit => {
+                let Some(c) = current() else { return };
+                let result = components::patch_file(d, &instance, &c.uid).and_then(|file| match file {
+                    Some(file) => open_json(&dir, &file),
+                    None => anyhow::bail!("{} has no file of its own", c.name),
+                });
+                return report(&ui, result);
+            }
             ComponentAction::MoveUp | ComponentAction::MoveDown => {
                 let Some(c) = current() else { return };
                 report(&ui, components::move_component(d, &instance, &c.uid, action == ComponentAction::MoveUp));
@@ -163,7 +238,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 }
                 report(&ui, result);
             }
-            ComponentAction::AddJarMods | ComponentAction::ReplaceJar | ComponentAction::AddAgents => {
+            ComponentAction::AddJarMods | ComponentAction::ReplaceJar | ComponentAction::AddAgents | ComponentAction::ImportComponents => {
                 let (weak, shared, dir) = (ui.as_weak(), shared.clone(), dir.clone());
                 let _ = slint::spawn_local(async move {
                     // `GuiUtil::browseForFiles` / `browseForFile` with Prism's filters
@@ -171,6 +246,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                     let picked: Vec<PathBuf> = match action {
                         ComponentAction::AddJarMods => dialog.set_title("Select jar mods").add_filter("Minecraft.jar mods", &["zip", "jar"]).pick_files().await.unwrap_or_default(),
                         ComponentAction::AddAgents => dialog.set_title("Select agents").add_filter("Java agents", &["jar"]).pick_files().await.unwrap_or_default(),
+                        ComponentAction::ImportComponents => dialog.set_title("Select components").add_filter("Components", &["json"]).pick_files().await.unwrap_or_default(),
                         _ => dialog.set_title("Select jar").add_filter("Minecraft.jar replacement", &["jar"]).pick_file().await.into_iter().collect(),
                     }
                     .iter()
@@ -184,6 +260,11 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                     report(&ui, match action {
                         ComponentAction::AddJarMods => components::add_jar_mods(d, &instance, &picked),
                         ComponentAction::AddAgents => components::add_agents(d, &instance, &picked),
+                        // `on_actionImport_Components_triggered`
+                        ComponentAction::ImportComponents => components::import_components(d, &instance, &picked).and_then(|failed| {
+                            anyhow::ensure!(failed.is_empty(), "Some components could not be imported: {}", failed.join("; "));
+                            Ok(())
+                        }),
                         _ => components::replace_jar(d, &instance, &picked[0]),
                     });
                     refresh(&ui, &dir, &mut shared.borrow_mut(), None);

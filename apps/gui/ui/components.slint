@@ -1,10 +1,11 @@
-import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
+import { Button, CheckBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 // The components of an instance (Prism's version page, `VersionPage.cpp`).
 export enum ComponentAction {
     open, refresh, move-up, move-down, remove, customize, revert,
     add-jar-mods, replace-jar, add-agents, add-empty, accept-empty,
-    confirm, cancel, close
+    confirm, cancel, close,
+    install-loader, import-components, edit, download-all
 }
 
 export struct ComponentRow {
@@ -15,6 +16,8 @@ export struct ComponentRow {
     removable: bool,
     customizable: bool,
     revertible: bool,
+    // Has a file in patches/ (`isCustom`): it can be edited.
+    custom: bool,
     // 0 none, 1 warning, 2 error
     severity: int,
     // `VersionPage::packageCurrent`: the heading and the list of problems.
@@ -33,6 +36,8 @@ export global ComponentsState {
     in-out property <bool> adding: false;
     in-out property <string> new-name;
     in-out property <string> new-uid;
+    // Reloading or downloading: the components must not change meanwhile.
+    in property <bool> busy: false;
     in property <string> suggested-uid;
     callback action(ComponentAction);
     callback toggle(int);
@@ -42,7 +47,7 @@ export global ComponentsState {
 export component ComponentsDialog inherits Rectangle {
     property <bool> has-row: ComponentsState.selected >= 0 && ComponentsState.selected < ComponentsState.rows.length;
     property <ComponentRow> current: has-row ? ComponentsState.rows[ComponentsState.selected] : { };
-    property <bool> asking: ComponentsState.question != "" || ComponentsState.adding;
+    property <bool> asking: ComponentsState.question != "" || ComponentsState.adding || ComponentsState.busy;
 
     background: #000000aa;
     TouchArea { }
@@ -64,6 +69,7 @@ export component ComponentsDialog inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 8px;
+                vertical-stretch: 1;
                 ListView {
                     horizontal-stretch: 1;
                     for c[i] in ComponentsState.rows: Rectangle {
@@ -102,21 +108,27 @@ export component ComponentsDialog inherits Rectangle {
                         }
                     }
                 }
-                VerticalLayout {
-                    spacing: 4px;
-                    width: 170px;
-                    Button { text: "Move up"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-up); } }
-                    Button { text: "Move down"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-down); } }
-                    Button { text: "Remove"; enabled: root.has-row && root.current.removable && !root.asking; clicked => { ComponentsState.action(ComponentAction.remove); } }
-                    Button { text: "Customize"; enabled: root.has-row && root.current.customizable && !root.asking; clicked => { ComponentsState.action(ComponentAction.customize); } }
-                    Button { text: "Revert"; enabled: root.has-row && root.current.revertible && !root.asking; clicked => { ComponentsState.action(ComponentAction.revert); } }
-                    Rectangle { height: 6px; }
-                    Button { text: "Add to Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-jar-mods); } }
-                    Button { text: "Replace Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.replace-jar); } }
-                    Button { text: "Add agents…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-agents); } }
-                    Button { text: "Add empty…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-empty); } }
-                    Rectangle { vertical-stretch: 1; }
-                    Button { text: "Reload"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.refresh); } }
+                // Scrolls when the window is too low for all the buttons.
+                ScrollView {
+                    width: 186px;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 4px;
+                        padding-right: 14px;
+                        Button { text: "Move up"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-up); } }
+                        Button { text: "Move down"; enabled: root.has-row && !root.asking; clicked => { ComponentsState.action(ComponentAction.move-down); } }
+                        Button { text: "Remove"; enabled: root.has-row && root.current.removable && !root.asking; clicked => { ComponentsState.action(ComponentAction.remove); } }
+                        Button { text: "Customize"; enabled: root.has-row && root.current.customizable && !root.asking; clicked => { ComponentsState.action(ComponentAction.customize); } }
+                        Button { text: "Edit"; enabled: root.has-row && root.current.custom && !root.asking; clicked => { ComponentsState.action(ComponentAction.edit); } }
+                        Button { text: "Revert"; enabled: root.has-row && root.current.revertible && !root.asking; clicked => { ComponentsState.action(ComponentAction.revert); } }
+                        Rectangle { height: 6px; }
+                        Button { text: "Install loader…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.install-loader); } }
+                        Button { text: "Add to Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-jar-mods); } }
+                        Button { text: "Replace Minecraft.jar…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.replace-jar); } }
+                        Button { text: "Add agents…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-agents); } }
+                        Button { text: "Add empty…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.add-empty); } }
+                        Button { text: "Import components…"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.import-components); } }
+                    }
                 }
             }
             if root.has-row && root.current.problem-title != "": VerticalLayout {
@@ -155,9 +167,12 @@ export component ComponentsDialog inherits Rectangle {
                 wrap: word-wrap;
             }
             // The form and the question have their own buttons; the dialog has no room for both.
-            if !root.asking: HorizontalLayout {
-                alignment: end;
-                Button { text: "Close"; clicked => { ComponentsState.action(ComponentAction.close); } }
+            if !root.asking || ComponentsState.busy: HorizontalLayout {
+                spacing: 8px;
+                Button { text: "Download all"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.download-all); } }
+                Button { text: "Reload"; enabled: !root.asking; clicked => { ComponentsState.action(ComponentAction.refresh); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "Close"; enabled: !ComponentsState.busy; clicked => { ComponentsState.action(ComponentAction.close); } }
             }
         }
     }

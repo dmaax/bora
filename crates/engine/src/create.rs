@@ -26,7 +26,7 @@ pub const LOADERS: [(&str, &str); 5] = [
 
 const LITELOADER: &str = LOADERS[4].0;
 
-async fn meta_files(data: &crate::Data) -> Result<MetaFiles> {
+pub(crate) async fn meta_files(data: &crate::Data) -> Result<MetaFiles> {
     let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
     let cache = Arc::new(Mutex::new(rl_net::MetaCache::with_prism_bases(&data.path)));
     // Not saved: a launch may be writing it.

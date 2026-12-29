@@ -372,6 +372,115 @@ pub fn add_empty(dir: Option<&Path>, instance: &str, uid: &str, name: &str) -> R
     inst.append(&json!({ "formatVersion": 1, "name": name, "uid": uid, "version": "1" }))
 }
 
+/// `PackProfile::installComponents`: each file is copied to
+/// `patches/<uid>.json` as it is, and the component is appended unless the
+/// instance has it already (`insertComponent` refuses it, the file stays and
+/// customises that one). The uid is the file's, or its name when it cannot be
+/// read (`createErrorVersionFile`). An existing file is not replaced
+/// (`QFile::copy`). Returns why files were not imported.
+///
+/// D-038: a uid that does not match the pattern of Prism's version files is
+/// refused, as for empty components (D-035b): Prism uses it as a file name.
+pub fn import_components(dir: Option<&Path>, instance: &str, files: &[PathBuf]) -> Result<Vec<String>> {
+    let mut inst = Instance::open(dir, instance)?;
+    std::fs::create_dir_all(inst.patches())?;
+    let mut failed = Vec::new();
+    for source in files {
+        let data = match std::fs::read(source) {
+            Ok(data) => data,
+            Err(e) => {
+                failed.push(format!("{}: {e}", source.display()));
+                continue;
+            }
+        };
+        let file = VersionFile::parse(&data, &source.display().to_string(), false).ok();
+        let uid = file.as_ref().map_or_else(|| base_name(source), |f| f.uid.clone());
+        if !rl_meta::version_file::valid_uid(&uid) {
+            failed.push(format!("{}: \"{uid}\" is not a valid uid", source.display()));
+            continue;
+        }
+        let target = inst.patch(&uid);
+        if target.exists() {
+            failed.push(format!("{}: {} already exists", source.display(), target.display()));
+            continue;
+        }
+        if let Err(e) = std::fs::write(&target, &data) {
+            failed.push(format!("{}: {e}", source.display()));
+            continue;
+        }
+        if !inst.pack.components.iter().any(|c| c.uid == uid) {
+            let (name, version) = file.map(|f| (f.name, f.version)).unwrap_or_default();
+            inst.pack.components.push(ComponentEntry { uid, cached_version: version, cached_name: name, ..Default::default() });
+        }
+    }
+    inst.save()?;
+    Ok(failed)
+}
+
+/// `VersionPage::on_actionEdit_triggered`: the file of a custom component, to
+/// open in the JSON editor. `None` when it has none.
+pub fn patch_file(dir: Option<&Path>, instance: &str, uid: &str) -> Result<Option<PathBuf>> {
+    let inst = Instance::open(dir, instance)?;
+    inst.index(uid)?;
+    let patch = inst.patch(uid);
+    Ok(patch.exists().then_some(patch))
+}
+
+/// `Application::openJsonEditor`: the program of the `JsonEditor` setting, or
+/// (when it is empty) what the system opens the file with.
+pub fn json_editor(dir: Option<&Path>) -> Result<Option<String>> {
+    let editor = crate::open_data(dir)?.global.get("JsonEditor")?.to_qstring();
+    Ok(Some(editor).filter(|e| !e.is_empty()))
+}
+
+/// `VersionPage::on_actionReload_triggered` → `PackProfile::reload(Net::Mode::Online)`:
+/// the metadata of every component is fetched again and the dependencies
+/// resolved; `mmc-pack.json` is written when that changed it.
+pub async fn reload(dir: Option<&Path>, instance: &str) -> Result<()> {
+    let data = crate::open_data(dir)?;
+    let inst = Instance::open(dir, instance)?;
+    let meta = crate::create::meta_files(&data).await?;
+    let mut pack = inst.pack.clone();
+    crate::resolve_components(&mut pack, &inst.patches(), &data.path, &meta, rl_gamefiles::meta_files::NetMode::Online).await?;
+    if pack != inst.pack {
+        rl_config::fsx::atomic_write(&inst.root.join("mmc-pack.json"), &pack.to_bytes())?;
+    }
+    Ok(())
+}
+
+/// `AccountList::anyAccountIsValid`: an account that owns Minecraft.
+fn any_account_is_valid(data: &Path) -> Result<bool> {
+    Ok(rl_auth::AccountStore::open(data, rl_auth::Keychain)?.accounts().any(|a| a.owns_minecraft()))
+}
+
+/// `VersionPage::on_actionDownload_All_triggered`: `MinecraftInstance::createUpdateTask`
+/// without a launch — the game folder, libraries, legacy FML libraries and
+/// assets. The components are resolved online first, as a launch does.
+pub async fn download_all(dir: Option<&Path>, instance: &str, say: &(dyn Fn(String) + Sync)) -> Result<()> {
+    let data = crate::open_data(dir)?;
+    ensure!(
+        any_account_is_valid(&data.path)?,
+        "Cannot download Minecraft or update instances unless you have at least one account added.\nPlease add a Microsoft account."
+    );
+    say("Loading the components...".into());
+    reload(dir, instance).await?;
+    let inst = Instance::open(dir, instance)?;
+    // `FoldersTask`
+    std::fs::create_dir_all(crate::game_root(&inst.root))?;
+    let settings = rl_config::InstanceSettings::new(rl_config::SettingsFile::load(&inst.root.join("instance.cfg"), rl_config::Flavor::native())?);
+    let stored = |key: &str| settings.get(key, &data.global).map(|v| v.to_qstring()).unwrap_or_default();
+    // The libraries of the Java the instance last ran with, as a launch picks them.
+    let ctx = rl_meta::RuntimeContext { java_architecture: stored("JavaArchitecture"), java_real_architecture: stored("JavaRealArchitecture"), ..runtime() };
+    let built = rl_meta::instance_profile::build(&inst.root, &inst.meta, &ctx)?;
+    let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let cache = std::sync::Arc::new(tokio::sync::Mutex::new(rl_net::MetaCache::with_prism_bases(&data.path)));
+    cache.lock().await.load();
+    let job = std::sync::Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone())));
+    crate::update_game_files(&built, &ctx, &inst.root, &data.path, &data.global, &job, &cache, say).await?;
+    say("Downloaded everything".into());
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -500,5 +609,100 @@ mod tests {
         remove(d, "a", &c[2].uid).unwrap();
         assert!(!root.join(format!("jarmods/{id}.jar")).exists());
         assert!(!root.join(format!("patches/{}.json", c[2].uid)).exists());
+    }
+
+    #[test]
+    fn imported_components_are_copied_as_they_are() {
+        let (dir, root) = instance(r#"{"uid":"net.minecraft","version":"1.21.4","important":true}"#);
+        let d = Some(dir.path());
+        let source = dir.path().join("source");
+        fs::create_dir_all(&source).unwrap();
+        let good = r#"{"formatVersion":1,"uid":"org.example.thing","name":"Thing","version":"2","+libraries":[]}"#;
+        fs::write(source.join("thing.json"), good).unwrap();
+        // Not JSON: named after the file, copied all the same (`createErrorVersionFile`).
+        fs::write(source.join("broken.thing.json"), "{ nope").unwrap();
+        fs::write(source.join("evil.json"), r#"{"uid":"../../evil","name":"Evil"}"#).unwrap();
+        // Already a component: the file customises it.
+        fs::write(source.join("mc.json"), r#"{"formatVersion":1,"uid":"net.minecraft","name":"Minecraft","version":"1.21.4"}"#).unwrap();
+        let files = ["thing.json", "broken.thing.json", "evil.json", "mc.json"].map(|f| source.join(f));
+        let failed = import_components(d, "a", &files).unwrap();
+        assert_eq!(failed.len(), 1, "{failed:?}");
+        assert!(failed[0].contains("\"../../evil\" is not a valid uid"), "{failed:?}");
+        assert_eq!(fs::read_to_string(root.join("patches/org.example.thing.json")).unwrap(), good);
+        assert_eq!(fs::read_to_string(root.join("patches/broken.thing.json")).unwrap(), "{ nope");
+        assert!(!dir.path().join("evil.json").exists() && !root.join("evil.json").exists());
+        let rows = list(d, "a").unwrap();
+        let shown: Vec<_> = rows.iter().map(|c| (c.uid.as_str(), c.name.as_str(), c.version.as_str())).collect();
+        assert_eq!(shown, [
+            ("net.minecraft", "Minecraft", "1.21.4 (Custom)"),
+            ("org.example.thing", "Thing", "2 (Custom)"),
+            ("broken.thing", "broken.thing", " (Custom)"),
+        ]);
+        // `QFile::copy` does not replace a file.
+        let again = import_components(d, "a", &files[..1]).unwrap();
+        assert!(again[0].contains("already exists"), "{again:?}");
+        assert_eq!(list(d, "a").unwrap().len(), 3);
+
+        assert_eq!(patch_file(d, "a", "org.example.thing").unwrap(), Some(root.join("patches/org.example.thing.json")));
+        remove(d, "a", "org.example.thing").unwrap();
+        assert!(patch_file(d, "a", "org.example.thing").is_err());
+        revert(d, "a", "net.minecraft").unwrap();
+        assert_eq!(patch_file(d, "a", "net.minecraft").unwrap(), None);
+        assert_eq!(json_editor(d).unwrap(), None);
+    }
+
+    /// Serves `body` for every request; returns the base URL and the requested paths.
+    async fn serve(body: &'static [u8]) -> (String, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+        use tokio::io::{AsyncBufReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let seen = log.clone();
+        tokio::spawn(async move {
+            loop {
+                let (socket, _) = listener.accept().await.unwrap();
+                let mut socket = tokio::io::BufReader::new(socket);
+                let mut line = String::new();
+                socket.read_line(&mut line).await.unwrap();
+                seen.lock().unwrap().push(line.split(' ').nth(1).unwrap_or_default().to_owned());
+                let mut header = String::new();
+                while socket.read_line(&mut header).await.unwrap() > 2 {
+                    header.clear();
+                }
+                let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+                let _ = socket.write_all(&[head.as_bytes(), body].concat()).await;
+            }
+        });
+        (base, log)
+    }
+
+    #[tokio::test]
+    async fn download_all_updates_the_game_files_without_a_launch() {
+        const JAR: &[u8] = b"library";
+        let (dir, root) = instance(r#"{"uid":"net.minecraft","version":"1.21.4","important":true}"#);
+        let d = Some(dir.path());
+        let (base, log) = serve(JAR).await;
+        let sha1 = rl_net::checksum::digest_hex(rl_net::Algorithm::Sha1, JAR);
+        fs::create_dir_all(root.join("patches")).unwrap();
+        let patch = format!(
+            r#"{{"formatVersion":1,"uid":"net.minecraft","name":"Minecraft","version":"1.21.4","mainClass":"Main","libraries":[{{"name":"com.example:lib:1","downloads":{{"artifact":{{"path":"com/example/lib/1/lib-1.jar","url":"{base}/lib.jar","sha1":"{sha1}","size":{}}}}}}}]}}"#,
+            JAR.len()
+        );
+        fs::write(root.join("patches/net.minecraft.json"), patch).unwrap();
+        fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nNetworkRetryLimit=0\n").unwrap();
+
+        // `anyAccountIsValid`
+        let said = std::sync::Mutex::new(Vec::new());
+        let say = |line: String| said.lock().unwrap().push(line);
+        let refused = download_all(d, "a", &say).await.unwrap_err();
+        assert!(format!("{refused}").starts_with("Cannot download Minecraft or update instances unless you have at least one account added."));
+        let accounts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12/vanilla-1.7.10/after/accounts.json");
+        fs::copy(accounts, dir.path().join(rl_auth::store::FILE_NAME)).unwrap();
+
+        download_all(d, "a", &say).await.unwrap();
+        assert_eq!(fs::read(dir.path().join("libraries/com/example/lib/1/lib-1.jar")).unwrap(), JAR);
+        assert!(root.join("minecraft").is_dir(), "FoldersTask");
+        assert_eq!(*log.lock().unwrap(), ["/lib.jar"]);
+        assert_eq!(said.lock().unwrap().last().map(String::as_str), Some("Downloaded everything"));
     }
 }
