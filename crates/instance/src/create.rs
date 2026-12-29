@@ -169,6 +169,21 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
     Ok(())
 }
 
+/// What constructing a `MinecraftInstance` on a staged `instance.cfg` writes:
+/// `BaseInstance`'s constructor gives it a `uuid` when it has none
+/// (`BaseInstance.cpp:89-96`), `MinecraftInstance`'s sets `InstanceType` to
+/// `OneSix` (`MinecraftInstance.cpp:250`).
+pub fn construct_minecraft_instance(inst: &mut rl_config::InstanceSettings, global: &mut rl_config::GlobalSettings) -> Result<(), CreateError> {
+    if inst.get("uuid", global)?.to_qstring().is_empty() {
+        let uuid = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+        inst.set("uuid", uuid, global)?;
+    }
+    if inst.get("InstanceType", global)?.to_qstring() != "OneSix" {
+        inst.set("InstanceType", "OneSix", global)?;
+    }
+    Ok(())
+}
+
 /// A minimal global settings object for the staged instance.cfg writes.
 /// The vanilla-create path in Prism creates the instance against the
 /// application's global settings; the only values written here (name,

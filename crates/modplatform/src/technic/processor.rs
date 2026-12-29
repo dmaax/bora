@@ -186,6 +186,8 @@ pub fn process(staging: &Path, name: &str, icon: &str, minecraft: &str) -> Resul
     let game = staging.join("minecraft");
     let mut inst = InstanceSettings::new(SettingsFile::load(&staging.join("instance.cfg"), Flavor::native()).map_err(failed)?);
     let mut global = rl_instance::create::default_global(staging)?;
+    // `MinecraftInstance instance(globalSettings, …)`: uuid and InstanceType.
+    rl_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
     inst.set("name", name, &mut global).map_err(failed)?;
     if icon != "default" {
         inst.set("iconKey", icon, &mut global).map_err(failed)?;
