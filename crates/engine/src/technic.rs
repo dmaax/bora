@@ -79,6 +79,14 @@ mod tests {
     use std::io::Write;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+    /// A failed search reads "network error: …" once, not twice (`{:#}` also
+    /// printed the error's source, which was the same error).
+    #[test]
+    fn network_errors_are_shown_once() {
+        let e = anyhow::Error::from(rl_modplatform::Error::Network(rl_net::DownloadError::Network("refused".into())));
+        assert_eq!(format!("{e:#}"), "network error: refused");
+    }
+
     /// Serves the pack's API answers, its zip and its logo.
     async fn serve() -> String {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();

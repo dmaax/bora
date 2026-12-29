@@ -30,19 +30,19 @@ pub use modrinth::{Dependency, Kind, Modrinth, Project, Version};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("{0}")]
+    #[error(transparent)]
     Network(#[from] rl_net::DownloadError),
     #[error("Modrinth's response could not be understood")]
     Response,
     #[error("refusing the unsafe file name {0:?}")]
     FileName(String),
-    #[error("{0}")]
+    #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error("an update of this modpack was interrupted; the files it had replaced are in {}", .0.display())]
     Interrupted(std::path::PathBuf),
     #[error("invalid modpack: {0}")]
     Pack(String),
-    #[error("{0}")]
+    #[error(transparent)]
     Create(#[from] rl_instance::create::CreateError),
 }
 

@@ -109,9 +109,13 @@ export component ComponentsDialog inherits Rectangle {
                     }
                 }
                 // Scrolls when the window is too low for all the buttons.
-                ScrollView {
+                // No horizontal bar: its line showed under the buttons when nothing scrolled.
+                buttons := ScrollView {
                     width: 186px;
+                    horizontal-scrollbar-policy: always-off;
+                    viewport-width: self.visible-width;
                     VerticalLayout {
+                        width: buttons.visible-width;
                         alignment: start;
                         spacing: 4px;
                         padding-right: 14px;
