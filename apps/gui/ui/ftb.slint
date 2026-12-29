@@ -1,0 +1,281 @@
+import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView, TabWidget } from "std-widgets.slint";
+
+export struct FtbRow {
+    name: string,
+    // The synopsis, or "Minecraft x" for an FTB App instance.
+    note: string,
+    logo: image,
+}
+
+export struct FtbBlockedRow {
+    name: string,
+    url: string,
+    found: bool,
+}
+
+component PackList inherits ListView {
+    in property <[FtbRow]> rows;
+    in property <int> selected: -1;
+    in property <bool> busy;
+    callback pick(int);
+    for pack[i] in root.rows: Rectangle {
+        height: 58px;
+        background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+        TouchArea {
+            enabled: !root.busy;
+            clicked => { root.pick(i); }
+        }
+        HorizontalLayout {
+            padding: 5px;
+            spacing: 8px;
+            Image {
+                source: pack.logo;
+                width: 48px;
+                height: 48px;
+                image-fit: contain;
+            }
+            VerticalLayout {
+                alignment: center;
+                Text { text: pack.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                Text { text: pack.note; color: #9aa3b2; overflow: elide; }
+            }
+        }
+    }
+}
+
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    in-out property <string> text;
+    spacing: 6px;
+    Text { text: root.label; width: 50px; color: #9aa3b2; vertical-alignment: center; }
+    LineEdit { text <=> root.text; horizontal-stretch: 1; }
+}
+
+// Prism's FTB pages of the new-instance dialog: FtbPage.ui (packs of
+// api.feed-the-beast.com) and ImportFTBPage.ui (instances of the FTB App),
+// with BlockedModsDialog for files only CurseForge has.
+export component FtbWindow inherits Window {
+    title: "FTB modpacks";
+    preferred-width: 860px;
+    preferred-height: 600px;
+    min-width: 600px;
+    min-height: 420px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    // FTB packs
+    in property <[FtbRow]> packs;
+    in property <int> selected: -1;
+    in property <string> details;
+    in property <[string]> versions;
+    in-out property <int> version;
+    in property <[string]> sortings;
+    in-out property <int> sorting;
+    in-out property <string> name;
+    in-out property <string> group;
+    in property <bool> can-install;
+    callback filter(string);
+    callback sort-changed(int);
+    callback pick(int);
+    callback install();
+    // files to download by hand
+    in property <bool> show-blocked;
+    in property <[FtbBlockedRow]> blocked;
+    in property <bool> all-found;
+    callback blocked-folder();
+    callback blocked-rescan();
+    callback blocked-accept();
+    callback blocked-cancel();
+    callback open-url(string);
+
+    // FTB App instances
+    in property <[FtbRow]> apps;
+    in property <int> app-selected: -1;
+    in property <string> app-path;
+    in property <[string]> app-sortings;
+    in-out property <int> app-sorting;
+    in-out property <string> app-name;
+    in-out property <string> app-group;
+    callback app-filter(string);
+    callback app-sort-changed(int);
+    callback app-pick(int);
+    callback app-browse();
+    callback app-refresh();
+    callback app-import();
+
+    in property <bool> busy;
+    in property <string> message;
+    callback close();
+
+    background: #1d2026;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        TabWidget {
+            vertical-stretch: 1;
+            Tab {
+                title: "FTB";
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit {
+                            placeholder-text: "Search and filter...";
+                            horizontal-stretch: 1;
+                            edited(text) => { root.filter(text); }
+                        }
+                        ComboBox {
+                            model: root.sortings;
+                            current-index <=> root.sorting;
+                            selected => { root.sort-changed(self.current-index); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        vertical-stretch: 1;
+                        PackList {
+                            horizontal-stretch: 1;
+                            rows: root.packs;
+                            selected: root.selected;
+                            busy: root.busy;
+                            pick(i) => { root.pick(i); }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            ScrollView {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    Text {
+                                        text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
+                                        color: #d8dce4;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Version selected:"; color: #9aa3b2; vertical-alignment: center; }
+                                ComboBox {
+                                    horizontal-stretch: 1;
+                                    model: root.versions;
+                                    enabled: !root.busy && root.versions.length > 1;
+                                    current-index <=> root.version;
+                                }
+                            }
+                            Field { label: "Name"; text <=> root.name; }
+                            Field { label: "Group"; text <=> root.group; }
+                            HorizontalLayout {
+                                Text {
+                                    text: "Note: Many recent FTB modpacks are also available from CurseForge!";
+                                    color: #9aa3b2;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                                Button {
+                                    text: "Install";
+                                    enabled: !root.busy && root.can-install && root.versions.length > 0;
+                                    clicked => { root.install(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Tab {
+                title: "Import from FTB App";
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        LineEdit {
+                            placeholder-text: "Search and filter...";
+                            horizontal-stretch: 1;
+                            edited(text) => { root.app-filter(text); }
+                        }
+                        ComboBox {
+                            model: root.app-sortings;
+                            current-index <=> root.app-sorting;
+                            selected => { root.app-sort-changed(self.current-index); }
+                        }
+                    }
+                    PackList {
+                        vertical-stretch: 1;
+                        rows: root.apps;
+                        selected: root.app-selected;
+                        busy: root.busy;
+                        pick(i) => { root.app-pick(i); }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: "Folder"; width: 50px; color: #9aa3b2; vertical-alignment: center; }
+                        Text { text: root.app-path == "" ? "(the FTB App was not found)" : root.app-path; color: #d8dce4; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        Button { text: "Browse"; enabled: !root.busy; clicked => { root.app-browse(); } }
+                        Button { text: "Refresh"; enabled: !root.busy; clicked => { root.app-refresh(); } }
+                    }
+                    Field { label: "Name"; text <=> root.app-name; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Field { label: "Group"; text <=> root.app-group; horizontal-stretch: 1; }
+                        Button {
+                            text: "Import";
+                            enabled: !root.busy && root.app-selected >= 0;
+                            clicked => { root.app-import(); }
+                        }
+                    }
+                }
+            }
+        }
+        Text {
+            text: root.busy && root.message == "" ? "Please wait…" : root.message;
+            color: #f0c674;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: "Close"; clicked => { root.close(); } }
+        }
+    }
+
+    // BlockedModsDialog.ui
+    if root.show-blocked: Rectangle {
+        background: #000000aa;
+        TouchArea { }
+        Rectangle {
+            width: min(root.width - 40px, 640px);
+            height: min(root.height - 40px, 420px);
+            background: #1d2026;
+            border-width: 1px;
+            border-color: #3a4150;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text { text: "Blocked files found"; color: #d8dce4; font-weight: 800; font-size: 15px; }
+                Text {
+                    text: "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.\nFiles in your downloads folder are found by their hash.";
+                    color: #9aa3b2;
+                    wrap: word-wrap;
+                }
+                ListView {
+                    vertical-stretch: 1;
+                    for file in root.blocked: HorizontalLayout {
+                        padding: 4px;
+                        spacing: 8px;
+                        Text { text: file.found ? "✔" : "✘"; color: file.found ? #8bc34a : #e57373; vertical-alignment: center; }
+                        Text { text: file.name; color: #d8dce4; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        Button { text: "Open"; clicked => { root.open-url(file.url); } }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Button { text: "Add folder"; enabled: !root.busy; clicked => { root.blocked-folder(); } }
+                    Button { text: "Rescan"; enabled: !root.busy; clicked => { root.blocked-rescan(); } }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: root.all-found ? "OK" : "Skip"; enabled: !root.busy; clicked => { root.blocked-accept(); } }
+                    Button { text: "Cancel"; clicked => { root.blocked-cancel(); } }
+                }
+            }
+        }
+    }
+}

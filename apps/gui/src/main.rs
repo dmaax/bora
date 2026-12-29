@@ -14,6 +14,7 @@ mod console;
 mod downloads;
 mod create;
 mod export;
+mod ftb;
 mod icons;
 mod java;
 mod manage;
@@ -214,6 +215,7 @@ fn main() -> anyhow::Result<()> {
     migrate::setup(&ui, &data);
     technic::setup(&ui, &data);
     atlauncher::setup(&ui, &data);
+    ftb::setup(&ui, &data);
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {

@@ -13,6 +13,7 @@ import { ImportDialog } from "import.slint";
 export { MigrateWindow, MigrateRow } from "migrate.slint";
 export { TechnicWindow, TechnicRow } from "technic.slint";
 export { AtlWindow, AtlRow, AtlModRow } from "atlauncher.slint";
+export { FtbWindow, FtbRow, FtbBlockedRow } from "ftb.slint";
 import { ExportDialog, ExportState } from "export.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 import { IconCell, IconDialog, IconLine, IconState } from "icons.slint";
@@ -165,6 +166,7 @@ export component MainWindow inherits Window {
     callback open-migrate();
     callback open-technic();
     callback open-atlauncher();
+    callback open-ftb();
     callback import-path-edited();
     callback import-pack();
 
@@ -839,6 +841,7 @@ export component MainWindow inherits Window {
         migrate => { root.open-migrate(); }
         technic => { root.open-technic(); }
         atlauncher => { root.open-atlauncher(); }
+        ftb => { root.open-ftb(); }
         path-edited => { root.import-path-edited(); }
         import => { root.import-pack(); }
         close => { root.show-import = false; }

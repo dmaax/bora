@@ -14,6 +14,7 @@ export component ImportDialog inherits Rectangle {
     callback migrate();
     callback technic();
     callback atlauncher();
+    callback ftb();
     callback path-edited();
     callback import();
     callback close();
@@ -113,6 +114,7 @@ export component ImportDialog inherits Rectangle {
                     clicked => { root.technic(); }
                 }
                 Button { text: "ATLauncher…"; enabled: !root.busy; clicked => { root.atlauncher(); } }
+                Button { text: "FTB…"; enabled: !root.busy; clicked => { root.ftb(); } }
                 Rectangle { horizontal-stretch: 1; }
                 Button {
                     text: "Import";
