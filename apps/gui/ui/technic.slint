@@ -1,0 +1,135 @@
+import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
+
+export struct TechnicRow {
+    name: string,
+    logo: image,
+}
+
+// Prism's Technic page (ui/pages/modplatform/technic/TechnicPage.ui): search
+// the Technic platform (trending when empty, "#slug" or an API URL for one
+// pack), pick a pack and its version, install it as a new instance.
+export component TechnicWindow inherits Window {
+    title: "Technic modpacks";
+    preferred-width: 820px;
+    preferred-height: 580px;
+    min-width: 560px;
+    min-height: 400px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    in property <[TechnicRow]> packs;
+    in property <int> selected: -1;
+    in property <string> details;  // name, author, description as text
+    in property <[string]> versions;
+    in-out property <int> version;
+    in-out property <string> name;
+    in-out property <string> group;
+    in property <bool> can-install;
+    in property <bool> busy;
+    in property <string> message;
+    callback search(string);
+    callback pick(int);
+    callback install();
+    callback close();
+
+    background: #1d2026;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            query := LineEdit {
+                placeholder-text: "Search Technic (empty = trending, #slug for one pack)";
+                horizontal-stretch: 1;
+                accepted(text) => { root.search(text); }
+            }
+            Button {
+                text: "Search";
+                clicked => { root.search(query.text); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 1;
+            ListView {
+                horizontal-stretch: 1;
+                for pack[i] in root.packs: Rectangle {
+                    height: 58px;
+                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea {
+                        enabled: !root.busy;
+                        clicked => { root.pick(i); }
+                    }
+                    HorizontalLayout {
+                        padding: 5px;
+                        spacing: 8px;
+                        Image {
+                            source: pack.logo;
+                            width: 48px;
+                            height: 48px;
+                            image-fit: contain;
+                        }
+                        Text {
+                            text: pack.name;
+                            color: #d8dce4;
+                            font-weight: 700;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        Text {
+                            text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
+                            color: #d8dce4;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Version"; color: #9aa3b2; vertical-alignment: center; }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: root.versions;
+                        enabled: !root.busy && root.versions.length > 1;
+                        current-index <=> root.version;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Name"; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.name; horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Group"; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.group; horizontal-stretch: 1; }
+                }
+            }
+        }
+        Text {
+            text: root.busy && root.message == "" ? "Please wait…" : root.message;
+            color: #f0c674;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: "Install";
+                enabled: !root.busy && root.can-install && root.versions.length > 0;
+                clicked => { root.install(); }
+            }
+            Button {
+                text: "Close";
+                clicked => { root.close(); }
+            }
+        }
+    }
+}

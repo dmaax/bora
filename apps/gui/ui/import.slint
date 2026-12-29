@@ -12,6 +12,7 @@ export component ImportDialog inherits Rectangle {
     callback browse();
     callback browse-folder();
     callback migrate();
+    callback technic();
     callback path-edited();
     callback import();
     callback close();
@@ -28,7 +29,7 @@ export component ImportDialog inherits Rectangle {
             padding: 14px;
             spacing: 8px;
             Text {
-                text: "Import an instance or a Modrinth modpack";
+                text: "Import an instance, a Modrinth or a Technic modpack";
                 color: #d8dce4;
                 font-weight: 800;
                 font-size: 15px;
@@ -104,6 +105,11 @@ export component ImportDialog inherits Rectangle {
                     text: "From another launcher…";
                     enabled: !root.busy;
                     clicked => { root.migrate(); }
+                }
+                Button {
+                    text: "Technic…";
+                    enabled: !root.busy;
+                    clicked => { root.technic(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button {

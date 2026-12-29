@@ -11,6 +11,7 @@ import { JavaDialog, JavaRow } from "java.slint";
 import { ConsoleAction, ConsolePage, ConsoleRow } from "console.slint";
 import { ImportDialog } from "import.slint";
 export { MigrateWindow, MigrateRow } from "migrate.slint";
+export { TechnicWindow, TechnicRow } from "technic.slint";
 import { ExportDialog, ExportState } from "export.slint";
 import { DownloadDialog, ProjectRow, UpdateDialog, UpdateRow } from "download.slint";
 import { IconCell, IconDialog, IconLine, IconState } from "icons.slint";
@@ -153,6 +154,7 @@ export component MainWindow inherits Window {
     callback import-browse();
     callback import-browse-folder();
     callback open-migrate();
+    callback open-technic();
     callback import-path-edited();
     callback import-pack();
 
@@ -796,6 +798,7 @@ export component MainWindow inherits Window {
         browse => { root.import-browse(); }
         browse-folder => { root.import-browse-folder(); }
         migrate => { root.open-migrate(); }
+        technic => { root.open-technic(); }
         path-edited => { root.import-path-edited(); }
         import => { root.import-pack(); }
         close => { root.show-import = false; }
