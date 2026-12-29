@@ -1,5 +1,5 @@
 //! Our engine against goldens captured from real Prism 12.0.0 driven through
-//! its GUI (`tests/parity/run-gui.sh`, `tests/fixtures/prism-12/<scenario>/`).
+//! its GUI (`tests/parity/run-gui.sh`, `tests/fixtures/prism-12-gui/<scenario>/`).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use rl_engine::import::Request;
 use rl_modplatform::mrpack::Imported;
 
 fn fixture(scenario: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12").join(scenario)
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12-gui").join(scenario)
 }
 
 /// Every file under `root` (relative path → bytes), staging folders left out.
