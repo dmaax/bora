@@ -25,6 +25,8 @@ export component SettingsDialog inherits Rectangle {
     callback open-appearance();
     // ui/pages/global/LanguagePage
     callback open-language();
+    // ui/pages/global/ExternalToolsPage
+    callback open-tools();
     callback save();
     callback close();
 
@@ -114,6 +116,10 @@ export component SettingsDialog inherits Rectangle {
                 if root.appearance: Button {
                     text: @tr("LanguagePage" => "Language") + "…";
                     clicked => { root.open-language(); }
+                }
+                if root.appearance: Button {
+                    text: @tr("ExternalToolsPage" => "Tools") + "…";
+                    clicked => { root.open-tools(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button {

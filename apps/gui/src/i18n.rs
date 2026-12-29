@@ -134,10 +134,13 @@ impl tr::Translator for Texts {
     }
 }
 
-/// A text set from Rust, translated like `@tr` (Prism's source text).
+/// A text set from Rust, translated like `@tr` (Prism's source text); its
+/// placeholders come back as `{0}`, `{1}`… in both cases.
 pub fn tr(context: &str, source: &str) -> String {
     let current = CURRENT.read().ok().and_then(|c| c.clone());
-    lookup(current.as_deref(), context, source, None)
+    let qt = to_qt(source);
+    let found = current.as_deref().and_then(|c| c.translate(context, &qt, ""));
+    from_qt(&found.unwrap_or(qt)).replace("{{", "{").replace("}}", "}")
 }
 
 /// `selectLanguage`: use this language's texts from now on (every `@tr` is re-evaluated).

@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { Button, ListView } from "std-widgets.slint";
+import { ToolsState } from "settings-tools.slint";
 
 export enum WorldAction { refresh, import, copy, rename, back-up, delete }
 
@@ -33,6 +34,38 @@ export component WorldsPage inherits VerticalLayout {
         Button { text: "Rename…"; enabled: root.has-world; clicked => { root.action(WorldAction.rename); } }
         Button { text: "Back up…"; enabled: root.has-world; clicked => { root.action(WorldAction.back-up); } }
         Button { text: "Delete…"; enabled: root.has-world; clicked => { root.action(WorldAction.delete); } }
+        // actionWorldTools: the tools of the launcher settings, or a way to add some.
+        tools-button := Button { text: "World Tools"; enabled: root.has-world; clicked => { tools-menu.show(); } }
+        tools-menu := PopupWindow {
+            x: tools-button.x;
+            y: tools-button.y + tools-button.height;
+            width: 200px;
+            Rectangle {
+                background: Theme.window;
+                border-width: 1px;
+                border-color: Theme.border;
+                VerticalLayout {
+                    padding: 4px;
+                    if ToolsState.world-tool-names.length == 0: Text { text: "No Tools Added"; color: Theme.faded; height: 26px; vertical-alignment: center; }
+                    if ToolsState.world-tool-names.length == 0: tools-open := TouchArea {
+                        height: 26px;
+                        clicked => { ToolsState.open(); }
+                        Rectangle {
+                            background: tools-open.has-hover ? Theme.highlight : transparent;
+                            Text { x: 8px; text: "Open Settings"; color: Theme.text; vertical-alignment: center; height: 100%; }
+                        }
+                    }
+                    for name[i] in ToolsState.world-tool-names: item := TouchArea {
+                        height: 26px;
+                        clicked => { ToolsState.launch-world-tool(i); }
+                        Rectangle {
+                            background: item.has-hover ? Theme.highlight : transparent;
+                            Text { x: 8px; text: name; color: Theme.text; vertical-alignment: center; height: 100%; overflow: elide; }
+                        }
+                    }
+                }
+            }
+        }
         Button { text: "Import…"; enabled: root.has-instance; clicked => { root.action(WorldAction.import); } }
         Button { text: "Refresh"; enabled: root.has-instance; clicked => { root.action(WorldAction.refresh); } }
     }

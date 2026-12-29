@@ -52,6 +52,7 @@ pub mod screenshots;
 pub mod servers;
 pub mod settings;
 pub mod themes;
+pub mod tools;
 pub mod translations;
 pub mod technic;
 pub mod atlauncher;
@@ -177,7 +178,12 @@ fn open_data(dir: Option<&Path>) -> Result<Data> {
             max_mem_alloc: DynamicDefaults::max_jvm_mem_for(total_ram_mib()),
             downloads_dir: home.join("Downloads").display().to_string(),
             auto_java: java_unset,
-            jvisualvm_path: String::new(),
+            // JVisualVMFactory::registerSettings
+            jvisualvm_path: ["jvisualvm", "visualvm"]
+                .iter()
+                .find_map(|name| tools::find_executable(name, std::env::var_os("PATH").as_deref()))
+                .map(|p| p.display().to_string())
+                .unwrap_or_default(),
         },
     );
     Ok(Data { path, adjusted_by: data_dir.adjusted_by, global })

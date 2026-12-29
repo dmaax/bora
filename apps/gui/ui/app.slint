@@ -4,6 +4,8 @@ import { AppearanceDialog, AppearanceField, AppearanceState, Cat } from "appeara
 export { AppearanceField, AppearanceState }
 import { AboutDialog, AboutState } from "about.slint";
 import { LanguageDialog, LanguageRow, LanguageState } from "settings-language.slint";
+import { ToolField, ToolsDialog, ToolsState, WorldToolRow } from "settings-tools.slint";
+export { ToolField, ToolsState, WorldToolRow }
 export { LanguageRow, LanguageState }
 export { AboutState }
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
@@ -1069,6 +1071,7 @@ export component MainWindow inherits Window {
         appearance: root.settings-launcher;
         open-appearance => { AppearanceState.open(); }
         open-language => { LanguageState.open(); }
+        open-tools => { ToolsState.open(); }
         title: root.settings-title;
         rows: root.settings-rows;
         hint: root.settings-hint;
@@ -1108,6 +1111,7 @@ export component MainWindow inherits Window {
 
     if AppearanceState.shown: AppearanceDialog { }
     if LanguageState.shown: LanguageDialog { }
+    if ToolsState.shown: ToolsDialog { }
     if AboutState.shown: AboutDialog { }
 
     // status bar (actionToggleStatusBar)
