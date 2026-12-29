@@ -1,0 +1,23 @@
+[package]
+name = "bora-updater"
+description = "The updater executable (Prism's prismlauncher_updater): check, download, verify, install with backup and rollback"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[[bin]]
+name = "bora-updater"
+path = "src/main.rs"
+
+[dependencies]
+bora-update.workspace = true
+bora-paths.workspace = true
+tokio = { version = "1", features = ["rt", "macros"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
