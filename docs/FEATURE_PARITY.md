@@ -67,7 +67,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
 | INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
 | INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | P |
-| INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | NI |
+| INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | P |
 | INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | P |
 | INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | P |
 | INST-20 | Instance window (paged dialog) with pages: Log, Version, Managed pack, Mods, Core mods, Nil mods, Resource packs, Global data packs, Texture packs, Shader packs, Notes, Worlds, Servers, Screenshots, Settings, Other logs | `InstancePageProvider.h` | | e2e (UI) | NI |
@@ -86,7 +86,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | VER-06 | LaunchProfile assembly: apply components in order → main class, applet class, MC args, tweakers, libraries, natives, maven files, jar mods, traits, JVM args, agents, assets index, problems/severity | `minecraft/LaunchProfile.cpp`, `Component.cpp` | C! | oracle (launch argv) | IT |
 | VER-07 | Library resolution: Gradle specifiers (`GradleSpecifier`), rules (OS name/arch/version), natives classifiers incl. `${arch}`, local libraries in instance `libraries/`, `hint=local`, `hint=always-stale` | `minecraft/Library.cpp`, `Rule.cpp`, `GradleSpecifier.h` | C! | fixture (`GradleSpecifier_test`, `Library_test`) | IU |
 | VER-08 | Version list UI: filter by type (release/snapshot/old_alpha/old_beta/experiments), "latest", recommended | `ui/pages/instance/VersionPage.cpp`, `ui/dialogs/VersionSelectDialog.cpp` | | e2e (UI) | P |
-| VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | P |
+| VER-09 | Version page operations: change version, add component, install loader, add to Minecraft.jar, replace Minecraft.jar, add agents, add empty, customize/revert, edit patch, move up/down, remove, reload, download all | `ui/pages/instance/VersionPage.cpp` | C! | oracle | IU |
 | VER-10 | "UseLatestMinecraftVersion" auto-update per type | `MinecraftInstance.cpp` | C! | unit | NI |
 | VER-11 | Asset index & objects download, legacy `virtual`/`resources` reconstruction (pre-1.6, 1.7.2) | `minecraft/AssetsUtils.cpp`, `minecraft/launch/ReconstructAssets.cpp` | C! | e2e | P |
 | VER-12 | Library download into shared `libraries/` cache, checksum (sha1) verification, `EnsureOfflineLibraries` offline check | `minecraft/update/LibrariesTask.cpp` | C! | e2e + unit | IT |
@@ -119,7 +119,7 @@ meta) except where noted.
 | RES-03 | Packwiz-style metadata `mods/.index/<slug>.pw.toml` (Prism's mod index, `ModMetadataDisabled`) | `modplatform/packwiz/Packwiz.cpp` | C! | fixture (`Packwiz_test`) | P |
 | RES-04 | Core mods (`coremods/`), nil mods (`nilmods/`), loader mods list | `MinecraftInstance.cpp` | C! | fixture | IT |
 | RES-05 | Resource packs: `pack.mcmeta` (pack_format, description incl. JSON text components), `pack.png`, folder/zip | `minecraft/mod/ResourcePack.cpp` | | fixture (`ResourcePackParse_test`) | IT |
-| RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | P |
+| RES-06 | Texture packs (pre-1.6): `pack.txt`, `pack.png` | `minecraft/mod/TexturePack.cpp` | | fixture (`TexturePackParse_test`) | IU |
 | RES-07 | Shader packs (zip/folder with `shaders/`) | `minecraft/mod/ShaderPack.cpp` | | fixture (`ShaderPackParse_test`) | P |
 | RES-08 | Data packs (per world and global `GlobalDataPacksPath`) | `minecraft/mod/DataPack.cpp`, `ui/pages/instance/DataPackPage.cpp` | C! | fixture (`DataPackParse_test`) | P |
 | RES-09 | Worlds: list (`level.dat` NBT: name, seed, game type, last played, size, icon), copy/rename/delete/backup, copy seed, MCEdit/world tools (`WorldTools`), install/import world zip | `minecraft/World.cpp`, `WorldList.cpp`, `WorldTasks.cpp` | C! | fixture (`WorldSaveParse_test`) | P |
@@ -156,7 +156,7 @@ meta) except where noted.
 | PACK-05 | CurseForge zip install (`manifest.json`, file resolving via API, overrides, loader mapping, optional mods dialog) | `modplatform/flame/FlameInstanceCreationTask.cpp`, `FileResolvingTask.cpp` | C! | oracle | NI |
 | PACK-06 | CurseForge browser & update | `ui/pages/modplatform/flame/*` | C! | contract | NI |
 | PACK-07 | CurseForge export (`manifest.json`, `modlist.html`, `ExportRecommendedRAM`) | `modplatform/flame/FlamePackExportTask.cpp` | C! | oracle | NI |
-| PACK-08 | Technic: platform API browse, Solder packs, single-zip packs, `bin/modpack.jar` → Forge processing | `modplatform/technic/*` | C! | contract + fixture | NI |
+| PACK-08 | Technic: platform API browse, Solder packs, single-zip packs, `bin/modpack.jar` → Forge processing | `modplatform/technic/*` | C! | contract + fixture | IU |
 | PACK-09 | ATLauncher: pack index, manifest install (mods, loaders, configs, optional mods, share codes, `ATLShareCode`) | `modplatform/atlauncher/*` | C! | contract | NI |
 | PACK-10 | FTB (modern API) packs | `modplatform/ftb/*` (+ `ui/pages/modplatform/ftb`) | | contract | NI |
 | PACK-11 | Legacy FTB (public & private pack codes) | `modplatform/legacy_ftb/*` | | contract | NI |
@@ -208,7 +208,7 @@ meta) except where noted.
 | NET-07 | Resource/meta URL overrides (`MetaURLOverride`, `ResourceURLOverride`, `LegacyFMLLibsURLOverride`) | `Application.cpp:870-890` | unit | IU |
 | NET-08 | Network failure dialog with per-file errors | `ui/dialogs/NetworkJobFailedDialog.cpp` | e2e (UI) | NI |
 | NET-09 | Resumable downloads (Range) where server supports it — **beyond Prism parity, required by GOAL** | — | unit | IU |
-| NET-10 | Paste upload of logs: mclo.gs (default), 0x0, paste.gg, hastebin, custom base (`PastebinType`, `PastebinURL`) | `net/PasteUpload.cpp` | contract | NI |
+| NET-10 | Paste upload of logs: mclo.gs (default), 0x0, paste.gg, hastebin, custom base (`PastebinType`, `PastebinURL`) | `net/PasteUpload.cpp` | contract | IU |
 
 ## 11. Launch pipeline
 
@@ -242,7 +242,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 |---|---|---|---|---|
 | LOG-01 | Live console with level colouring (Launcher/Message/Debug/Info/Warning/Error/Fatal/StdOut/StdErr), log4j XML event parsing | `launch/LaunchTask.cpp`, `logs/LogParser.cpp` | fixture (`XmlLogs_test`, `tests/testdata/TestLogs`) | IT |
 | LOG-02 | Level guessing from plain text lines | `MessageLevel.cpp`, `logs/LogParser.cpp::guessLevel` | fixture | IT |
-| LOG-03 | Find next/previous, wrap, colours, keep updating/autoscroll, copy, clear, upload (paste) — Prism 12.0.0 has no "save" | `ui/pages/instance/LogPage.cpp` | e2e (UI) | P |
+| LOG-03 | Find next/previous, wrap, colours, keep updating/autoscroll, copy, clear, upload (paste) — Prism 12.0.0 has no "save" | `ui/pages/instance/LogPage.cpp` | e2e (UI) | IU |
 | LOG-04 | Max lines + overflow stop (`ConsoleMaxLines`, `ConsoleOverflowStop`), font settings | `Application.cpp` | unit | IU |
 | LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | IU |
 | LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | P |
@@ -268,8 +268,8 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | ID | Feature | Prism source | Status |
 |---|---|---|---|
 | UI-MAIN-01 | Toolbar/menu bar mode (`MenuBarInsteadOfToolBar`), lockable toolbars, status bar toggle | `ui/MainWindow.cpp` | NI |
-| UI-MAIN-02 | Instance toolbar actions: launch (+offline/demo/account), kill, edit, change group, folder, export (zip/mrpack/CF), copy, delete, shortcut, rename, change icon | `ui/MainWindow.cpp` | NI |
-| UI-MAIN-03 | Folders menu: instances, central mods, launcher root, icons, logs, java, skins, catpacks, icon/widget themes, template | `ui/MainWindow.cpp` | NI |
+| UI-MAIN-02 | Instance toolbar actions: launch (+offline/demo/account), kill, edit, change group, folder, export (zip/mrpack/CF), copy, delete, shortcut, rename, change icon | `ui/MainWindow.cpp` | P |
+| UI-MAIN-03 | Folders menu: instances, central mods, launcher root, icons, logs, java, skins, catpacks, icon/widget themes, template | `ui/MainWindow.cpp` | IU |
 | UI-MAIN-04 | Help menu: report bug, Discord/Matrix/Reddit, wiki, about (credits, license), news (RSS), check for update | `ui/dialogs/AboutDialog.*`, `news/*` | NI |
 | UI-MAIN-05 | Account selector in toolbar, add/manage accounts, default account | `ui/MainWindow.cpp` | P |
 | UI-MAIN-06 | Cat (background image) with packs `CatPacks`, seasonal | `ui/themes/CatPack.cpp` | NI |
@@ -318,23 +318,23 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 3 | 3 | 12 | 4 |
-| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 3 | 3 | 1 |
+| 2. Instance management | 22 | 3 | 3 | 13 | 3 |
+| 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 4 | 2 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
-| 5. Local resources (mods, packs, worlds) | 19 | 2 | 2 | 10 | 5 |
+| 5. Local resources (mods, packs, worlds) | 19 | 2 | 3 | 9 | 5 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 0 | 1 | 6 | 8 |
+| 7. Modpacks | 15 | 0 | 2 | 6 | 7 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 4 | 1 |
-| 10. Downloads & networking | 10 | 2 | 5 | 1 | 2 |
+| 10. Downloads & networking | 10 | 2 | 6 | 1 | 1 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
-| 12. Console & logs | 8 | 2 | 3 | 2 | 1 |
+| 12. Console & logs | 8 | 2 | 4 | 1 | 1 |
 | 13. Global settings UI pages | 9 | 0 | 0 | 6 | 3 |
-| 14. Main window & misc UX | 11 | 0 | 0 | 2 | 9 |
+| 14. Main window & misc UX | 11 | 0 | 1 | 3 | 7 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 4 | 1 | 1 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 33 | 37 | 60 | 56 |
+| **Total** | 186 | 33 | 43 | 59 | 51 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

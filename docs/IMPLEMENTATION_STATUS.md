@@ -805,10 +805,64 @@ are UI pieces on top).
 - Missing: texture pack downloads and icons; JSON edit, import components, install loader and online
   reload in the dialog; log upload.
 
+## M48 — Technic modpacks (2026-12-29)
+
+- **Import** (`rl_modplatform::technic::processor`, `TechnicPackProcessor.cpp`): Technic zips and
+  folders are imported instead of refused: `bin/modpack.jar` (its `version.json`, or the jar as a
+  jar mod with Forge from `forgeversion.properties`), `bin/version.json` (Forge, NeoForge, Fabric,
+  Quilt), the pack in `minecraft/`, `iconKey` only when not `default`.
+- **Platform** (`rl_modplatform::technic`, `engine::technic`): trending, search, `#slug` and API URLs
+  with `build=multimc` and `cid` from `TechnicClientID` when set (empty by default); pack metadata;
+  Solder builds (recommended selected); single-zip and Solder installs (md5 checked); the logo as
+  the `technic_<slug>` icon. D-037.
+- **GUI**: a "Technic…" window from the import dialog; the Technic client ID in the settings.
+- Evidence: unit tests from Prism's code paths, mock-server tests (search, zip, Solder, bad md5),
+  engine import and install tests; manual run in a container: a Technic zip with a Forge
+  `bin/version.json` imported (`net.minecraft` 1.12.2 + Forge 14.23.5.2860), Prism's
+  "inheritsFrom is missing" error for a vanilla one, the window's error offline.
+- Missing: an oracle scenario (Prism importing the same zip), cancel and byte progress, the window
+  as a page of the new-instance dialog.
+
+## M49 — Texture pack downloads, the rest of the components dialog, log upload (2026-12-29)
+
+- **Texture packs** are downloaded from Modrinth's resource packs for every Minecraft version up
+  to 1.6 (`TexturePackModel.cpp`); resource, texture and data packs show their `pack.png`.
+- **Components…**: import components (copied as patches), edit (the `JsonEditor` or the system's
+  program), online reload, install loader (the version dialog, D-024) and download all
+  (`createUpdateTask` without a launch, the same update step as a launch). D-038, D-038b.
+- **Log upload** (`PasteUpload.cpp`, `AnonymizeLog.cpp`, `GuiUtil::uploadPaste`): 0x0.st, hastebin,
+  paste.gg and mclo.gs (default), with the confirmation, mclo.gs truncation and the link in the
+  clipboard; from the console and Other logs; the service in the launcher settings. The
+  `PastebinType` default is now mclo.gs (3), as in Prism 12.0.0. D-038a.
+- Evidence: unit tests and mock servers for each service and for Download all; manual run in a
+  container: the dialog with every button inside it, Download all refused without an account with
+  Prism's message, the upload question and its error offline.
+- Missing: the loader conflict questions of `InstallLoaderDialog`; Prism evidence for paste;
+  texture pack downloads not seen in the GUI (no network).
+
+## M50 — Shortcuts, instance actions, Folders menu, collapsed groups (2026-12-29)
+
+- **Shortcuts** (`engine::shortcuts`, `ShortcutUtils.cpp`, `CreateShortcutDialog.cpp`,
+  `FS::createShortcut`): Linux `.desktop` files as Prism writes them, the 64 px `icon.png`, desktop /
+  applications menu (XDG) / other targets, macOS `.app` bundles, the `shortcuts` setting as compact
+  JSON; deleting or trashing the instance takes its shortcuts along, undo brings them back.
+  `rl-gui` takes Prism's `-l/--launch <id|uuid>`, `-s`, `-w`, `-a`, `-o`. D-036.
+- **Instance actions and Folders menu** (`MainWindow.cpp`): change group, instance folder, kill;
+  the Folders menu entries in Prism's order, created as `openPath(…, true)` creates them.
+- **Collapsed groups** are saved as `hidden` / `ungrouped.hidden` in `instgroups.json`; an
+  "Ungrouped" header as Prism's.
+- Evidence: tests (expected `.desktop` bytes derived from `FileSystem.cpp`, shortcuts written to
+  temp dirs only, `instgroups.json` layout, folder paths); manual run in a container: a desktop
+  shortcut written with `--launch <uuid>` and tracked in `instance.cfg`, the Folders menu (a missing
+  folder created), an instance moved to a new group and the group collapsed in `instgroups.json`.
+- Missing: Windows `.lnk`, the Flatpak exec command, the shortcut icon picker, group
+  rename/delete/icon, demo launch, a real menu bar.
+
 ## Next steps (in order)
 
-1. Grow the GUI: texture pack downloads and icons (RES-06), the rest of the components dialog
-   (VER-09), log upload (LOG-03/07), Technic import (INST-11), shortcuts (INST-17).
+1. Grow the GUI: ATLauncher and FTB packs (PACK-09/10), themes and a menu bar (UI-MAIN-01/07),
+   drag and drop import (UI-MAIN-08), Windows shortcuts (INST-17), oracle scenarios for Technic
+   imports and shortcuts.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

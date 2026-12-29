@@ -313,3 +313,43 @@ keep (`order`, `runtimes`, …); we copy the meta document into `patches/<uid>.j
 require, so a uid like `../x` cannot leave `patches/`. A second "Replace Minecraft.jar" is refused
 until the first is removed, where Prism overwrites the jar and silently skips the component.
 Tests: `crates/engine/src/components.rs` (`customize_and_revert`, `added_components_are_files_like_prism_writes`).
+
+## D-036 · 2026-12-29 · Accepted — `--launch` shows the main window
+
+Prism's `-l/--launch` launches without a main window unless `--show-window` is given. We have no
+separate instance or console window, so `--launch` opens the main window, selects the instance and
+launches it there; `--show-window` is not parsed, and a shortcut opens the whole launcher. Launching
+with `--profile` makes that account the default, as choosing it in the window does; Prism leaves
+the default alone. In an AppImage without `$APPIMAGE` no shortcut is written, where Prism writes one
+with an empty path. Windows `.lnk` files are not written yet.
+Tests: `crates/engine/src/shortcuts.rs`, `apps/gui/src/startup.rs`.
+
+## D-037 · 2026-12-29 · Accepted — Technic details
+
+The search term is percent-encoded into the URL; Prism passes it as typed, so `&` or `#` broke the
+query. The `#slug` lookup uses the configured API base (the same URL in production). A single-zip
+pack is downloaded to a staging folder and deleted afterwards; Prism keeps it in the metacache. A
+failed search reports the error instead of an empty list. Extraction refuses links and paths
+leaving the game folder (as D-034). `build=multimc` is kept: it is the build Prism reports, not a
+credential (D-007); `TechnicClientID` defaults to empty and no `cid` is sent then, as in Prism.
+Tests: `crates/modplatform/src/technic`, `crates/modplatform/tests/technic.rs`.
+
+## D-038 · 2026-12-29 · Accepted — Imported components need valid uids
+
+`PackProfile::installComponents` names the copy after the file's uid, which may be anything
+(`../x`). As for empty components (D-035), a uid that does not match Prism's version-file pattern is
+refused, and the other files are still imported.
+Tests: `crates/engine/src/components.rs` (`imported_components_are_copied_as_they_are`).
+
+## D-038a · 2026-12-29 · Accepted — mclo.gs uploads are fully form-encoded
+
+Prism builds the body with `QUrlQuery::toString()`, which leaves `+` unencoded, so mclo.gs reads a
+`+` as a space. We percent-encode every byte that is not unreserved; the log arrives unchanged.
+Tests: `crates/engine/src/paste.rs` (`mclogs`).
+
+## D-038b · 2026-12-29 · Accepted — Install loader is the version dialog
+
+"Install loader…" in the components dialog opens the instance's version dialog, which resolves
+before writing and replaces a conflicting loader (D-024). Prism's `InstallLoaderDialog` instead asks
+whether to keep, disable or uninstall the other loader.
+Tests: `crates/engine/src/create.rs`.
