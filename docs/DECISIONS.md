@@ -353,3 +353,45 @@ Tests: `crates/engine/src/paste.rs` (`mclogs`).
 before writing and replaces a conflicting loader (D-024). Prism's `InstallLoaderDialog` instead asks
 whether to keep, disable or uninstall the other loader.
 Tests: `crates/engine/src/create.rs`.
+
+## D-039 · 2026-12-29 · Accepted — ATLauncher details
+
+Prism's questions (install message, optional mods, loader version, blocked mods) are answered
+before the install rather than during it; the result is the same. Downloads go to a staging folder
+deleted afterwards (Prism keeps them in the `ATLauncherPacks` metacache). Configs.zip and mod
+archives are extracted with the safe extractor (as D-034/D-037): unsafe entries or links fail the
+install, where Prism ignores a failed Configs.zip extraction; an `extractFolder` prefix matches
+whole folders; keeps/deletes do not follow links. Version names and share codes are
+percent-encoded into URLs. A dependency naming a mod that is not optional is ignored (Prism's
+`m_index[name]` gives 0 and toggles the first optional mod). A "choose" loader with no version
+chosen fails with a message; Prism stops without finishing. Prism's other selection quirks and the
+tweaker parsing are kept.
+Tests: `crates/modplatform/src/atlauncher`, `crates/modplatform/tests/atlauncher.rs`.
+
+## D-040 · 2026-12-29 · Accepted — FTB details
+
+Files of an FTB pack without a URL are on CurseForge only; Prism resolves them with its CurseForge
+key (D-007 forbids reusing it), and without a key its install fails. They are treated as Prism's
+blocked files instead: listed with `https://www.curseforge.com/projects/<id>`, found by FTB's sha1
+in the downloads folder (recursive per `DownloadsDirWatchRecursive`), the central mods folder or a
+chosen folder, copied, and the rest skipped only when the user agrees. The pack's name is kept
+where `FTB::loadModpack` strips it while computing `safeName`. A version without a Minecraft target
+is refused (Prism creates an instance that cannot start). Pack paths with `..` are refused. Path
+separators in an FTB App pack name become `-` in its icon file name. The legacy zip is downloaded
+to staging and deleted (as D-037); a private pack code with `/`, `?`, `#` or `..` is refused.
+Tests: `crates/modplatform/src/ftb`, `crates/modplatform/tests/ftb.rs`, `crates/engine/src/ftb.rs`.
+
+## D-041 · 2026-12-29 · Accepted — Themes without Qt, dropped files through winit
+
+A theme is applied as its QPalette: the GUI paints its surfaces from Window, Base, AlternateBase,
+Text, Highlight, HighlightedText and Link, with fainter shades mixed from them; Slint's std widgets
+take a light or dark style, chosen by comparing Window and WindowText luma. Qt widget styles and
+QSS stylesheets cannot be applied; the Appearance page says so. An empty or unknown
+`ApplicationTheme` means the System theme, which uses Qt's light Fusion palette, or Qt 6's dark one
+when the system is dark. Default log colours on a dark base are mixed half-way with the text colour
+(Prism uses `Rainbow::tint`). Appearance settings are saved when they change (opacity when the
+slider is released); Prism saves some on Apply. Animated cats show their first frame; the icon
+theme is only stored. Drops come from winit's `DroppedFile`: only local files and folders, not web
+links, and nothing on Wayland; dropped files are not identified as resources (mods are refused,
+everything else goes to the import dialog). `unstable-winit-030` ties `rl-gui` to Slint 1.16.x.
+Tests: `crates/engine/src/themes.rs`, `apps/gui/src/appearance.rs`, `apps/gui/src/drop.rs`.

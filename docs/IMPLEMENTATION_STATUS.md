@@ -858,11 +858,85 @@ are UI pieces on top).
 - Missing: Windows `.lnk`, the Flatpak exec command, the shortcut icon picker, group
   rename/delete/icon, demo launch, a real menu bar.
 
+## M51 — ATLauncher modpacks (2026-12-29)
+
+- **Platform** (`rl_modplatform::atlauncher`, `ATLPackIndex/Manifest/ShareCode.cpp`,
+  `AtlListModel/AtlFilterModel.cpp`): `packsnew.json` (public, non-system packs with a version),
+  search (`#id`, name), the three sortings (`StringUtils::naturalCompare` for names), every
+  `Configs.json` field Prism reads, share codes, logos in `cache/ATLauncherPacks/logos` (icon
+  `atl_<name>`).
+- **Install** (`atlauncher::install`, `ATLPackInstallTask.cpp`): Configs.zip (sha1), mods by
+  download type and mod type (folders, jar mods, Forge as a component, extract/decomp/pack
+  extracts; md5, safe paths), optional mods with `AtlOptionalModDialog`'s rules
+  (`atlauncher::optional`), the libraries patch (LiteLoader by md5, detected names, exemptions),
+  the loader (recommended/latest/chosen/fixed), the pack patch (main class, tweakers),
+  `instance.cfg` with ManagedPack `atlauncher`; keeps/deletes for reinstall/update. Prism's
+  questions are answered before the install. D-039.
+- **GUI**: an "ATLauncher…" window from the import dialog: list, search, sorting, versions, the
+  install message, the optional mods dialog (warnings, share code, recommended, clear all), the
+  loader version chooser.
+- Evidence: unit tests from Prism's code paths, mock-server tests
+  (`crates/modplatform/tests/atlauncher.rs`: a full pack with exact patches and component order,
+  loaders, failures), an engine install test; manual run in a container: the window and its error
+  offline.
+- Missing: the blocked-mods dialog (browser downloads fail), an oracle scenario, cancel and byte
+  progress.
+
+## M52 — FTB modpacks (2026-12-29)
+
+- **FTB** (`rl_modplatform::ftb`, `engine::ftb`, `FTBPackManifest.cpp`, `FTBPackInstallTask.cpp`,
+  `FtbListModel.cpp`, `FtbFilterModel.cpp`): the list from `modpack/all`, each pack one by one,
+  versions newest first, sorting by plays/installs/name and the filter; install into `.minecraft`
+  with sha1 checks, server-only files skipped; `net.minecraft` + the loader; `ManagedPack*=ftb`; the
+  square art as the `ftb_<safeName>` icon. Files only on CurseForge are blocked files: found by hash
+  in the downloads and central mods folders or a chosen folder, skipped only when the user agrees
+  (D-040).
+- **FTB App import** (`ftb::app`, `import_ftb/*`): instances from `FTBAppInstancesPath` and the FTB
+  App's `instanceLocation`; `instance.json`, the legacy `version.json` loader; the folder copied
+  into `minecraft/` (outside links refused); `OneSix`, `totalTimePlayed`, `JvmArgs`; `folder.jpg` or
+  `.ftbapp/logo` as the icon.
+- **Legacy FTB** (`ftb::legacy`, `legacy_ftb/*`): public, third-party and private
+  (`private_packs.txt`) XML lists, the zip install (Forge from `pack.json`, jar mods from
+  `instMods`). The CDN (`dist.creeper.host/FTB2`) was not contacted; whether it still serves is
+  unknown.
+- **GUI**: an "FTB…" window from the import dialog with FTB, FTB App and FTB Legacy tabs and the
+  blocked-files dialog.
+- Evidence: unit tests from Prism's code paths, mock-server tests (list, install, blocked files,
+  bad sha1, path traversal, legacy), fixture folders for the FTB App, engine tests; manual run in a
+  container: the window and its error offline.
+- Missing: oracle scenarios, CurseForge resolution (D-007), a file watcher in the blocked-files
+  dialog, cancel and byte progress.
+
+## M53 — Themes, menu bar, drag and drop (2026-12-29)
+
+- **Themes** (`rl_engine::themes`, `ui/themes/*`): System, Dark and Bright with Prism's palettes,
+  custom `themes/<name>/theme.json` (colours, log colours), QSS-only themes listed. Every window
+  paints from a `Theme` global; Slint's widget style follows the window colour; the System theme
+  follows the system's light or dark setting. Icon themes are listed and saved. D-041.
+- **Appearance page** (from the launcher settings): theme, icons, cat pack with folders and reload,
+  enable cat, opacity, scaling, a preview.
+- **Cat** (`CatPack.cpp`, `CatPainter.cpp`): Prism's built-in cats with their seasonal variants
+  (licences in `apps/gui/cats/NOTICE`), `catpacks/` images and `catpack.json` variants, drawn behind
+  the instance list with `CatOpacity` and `CatFit`.
+- **Menu bar** (`MainWindow.ui`): with `MenuBarInsteadOfToolBar`, File, Edit, View, Folders,
+  Accounts and Help replace the toolbar; Alt shows it otherwise. `StatusBarVisible` is applied. An
+  About dialog: a GPL-3.0-only rewrite with a working name, not Prism.
+- **Drag and drop** (`MainWindow::processURLs`): dropped files and folders open the import dialog
+  with their path; mods are refused.
+- Fixes: a network error is shown once; no stray scrollbar in the components dialog; the import
+  dialog's buttons on two rows so the four platform buttons fit.
+- Evidence: Prism's `CatPack_test` data (`tests/fixtures/prism-src/CatPacks`); unit tests for themes,
+  colours, cat folders, sizes, settings and drops; manual runs in a container: the System, Nord,
+  Bright and Dark themes, the cat, the Appearance page, the menus, About, a zip dropped with an XDND
+  source then imported, the ATLauncher and FTB windows in the light theme.
+- Missing: QSS and Qt widget styles; icon themes have no effect; animated cats show the first frame;
+  Lock Toolbars, Clear Metadata Cache, news and update; URL drops, drops on Wayland.
+
 ## Next steps (in order)
 
-1. Grow the GUI: ATLauncher and FTB packs (PACK-09/10), themes and a menu bar (UI-MAIN-01/07),
-   drag and drop import (UI-MAIN-08), Windows shortcuts (INST-17), oracle scenarios for Technic
-   imports and shortcuts.
+1. Grow the GUI: the ATLauncher blocked-mods dialog, Windows shortcuts (INST-17), the language
+   catalog (UI-MAIN-09), external tools (UI-SET-08), oracle scenarios for the Technic, ATLauncher
+   and FTB imports and for shortcuts.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.
