@@ -1,0 +1,21 @@
+[package]
+name = "bora-peer"
+description = "Single-instance enforcement and argument forwarding (Prism's LocalPeer and ApplicationMessage)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+bora-qtjson.workspace = true
+serde_json.workspace = true
+sha1 = "0.10"
+hex = "0.4"
+tokio = { version = "1", features = ["rt", "net", "io-util", "time", "sync", "macros"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
