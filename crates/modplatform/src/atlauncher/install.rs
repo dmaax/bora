@@ -33,6 +33,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Atl, DownloadType, LoaderType, ModType, PackVersion, PathRule, PathRules, VersionLibrary, VersionMod, bad, encode, safe_name};
 use crate::Error;
+use crate::blocked::BlockedMod;
 use crate::mrpack::Created;
 use crate::technic::processor::{Components, install_jar_mod, uuid};
 
@@ -115,6 +116,19 @@ pub fn suggested(list: &VersionList, minecraft: Option<&str>) -> Option<String> 
 /// (`DownloadType::Browser`), in pack order.
 pub fn blocked_mods<'a>(version: &'a PackVersion, selected: &[String]) -> Vec<&'a VersionMod> {
     version.mods.iter().filter(|m| wanted(m, selected) && m.download == DownloadType::Browser).collect()
+}
+
+/// [`blocked_mods`] as `BlockedModsDialog` lists them (md5, the file name).
+pub fn blocked_list(version: &PackVersion, selected: &[String]) -> Vec<BlockedMod> {
+    blocked_mods(version, selected)
+        .into_iter()
+        .map(|m| BlockedMod { name: m.file.clone(), website_url: m.url.clone(), hash: m.md5.clone(), ..Default::default() })
+        .collect()
+}
+
+/// The dialog's answer as [`Choices::blocked`]: the found files by URL.
+pub fn blocked_answer(mods: &[BlockedMod]) -> HashMap<String, PathBuf> {
+    mods.iter().filter_map(|m| m.local.clone().map(|p| (m.website_url.clone(), p))).collect()
 }
 
 /// Client mods that are not optional or were selected.

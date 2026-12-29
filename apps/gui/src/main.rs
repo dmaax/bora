@@ -10,6 +10,7 @@ slint::include_modules!();
 
 mod accounts;
 mod appearance;
+mod blocked;
 mod components;
 mod console;
 mod downloads;

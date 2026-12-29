@@ -31,6 +31,7 @@ use tokio::sync::Mutex;
 pub mod account;
 pub use account::Player;
 pub mod java;
+pub mod blocked;
 pub mod logs;
 pub mod components;
 pub mod create;

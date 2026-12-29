@@ -1,0 +1,117 @@
+// BlockedModsDialog.ui: files a pack needs that must be downloaded by hand.
+import { Theme } from "theme.slint";
+import { Button, ListView, Palette } from "std-widgets.slint";
+
+export struct BlockedRow {
+    name: string,
+    url: string,
+    hash: string,
+    found: bool,
+    // Where it was found.
+    local: string,
+}
+
+export component BlockedWindow inherits Window {
+    preferred-width: 720px;
+    preferred-height: 560px;
+    min-width: 480px;
+    min-height: 380px;
+    background: Theme.window;
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
+
+    in property <string> dialog-title;
+    title: root.dialog-title;
+    // `labelDescription`
+    in property <string> description;
+    in property <[BlockedRow]> mods;
+    in property <[string]> watched;
+    in property <bool> all-found;
+    callback open-url(string);
+    callback open-folder(string);
+    callback open-missing();
+    callback add-folder();
+    callback accept();
+    callback cancel();
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+        Text { text: root.description; color: Theme.text; wrap: word-wrap; }
+        Text {
+            text: "Your configured global mods folder and default downloads folder are automatically checked for the downloaded mods and they will be copied to the instance if found.\n\nOptionally, you may drag and drop the downloaded mods onto this dialog or add a folder to watch if you did not download the mods to a default location.";
+            color: Theme.muted;
+            wrap: word-wrap;
+        }
+        Text { text: "Click 'Open Missing' to open all the download links in the browser."; color: Theme.text; font-weight: 700; wrap: word-wrap; }
+
+        Text { text: "Blocked Mods"; color: Theme.header-text; font-weight: 700; }
+        Rectangle {
+            vertical-stretch: 3;
+            background: Theme.base;
+            border-width: 1px;
+            border-color: Theme.border;
+            ListView {
+                for m in root.mods: VerticalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: m.name + ":"; color: Theme.text; font-weight: 700; vertical-alignment: center; }
+                        Text {
+                            text: m.url;
+                            color: Theme.link;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                            TouchArea { mouse-cursor: pointer; clicked => { root.open-url(m.url); } }
+                        }
+                    }
+                    Text { text: "Hash: " + m.hash; color: Theme.muted; overflow: elide; }
+                    Text {
+                        // &#x2714; HEAVY CHECK MARK / &#x2718; HEAVY BALLOT X, as Prism's
+                        text: m.found ? "✔ Found at " + m.local : "✘ Not Found";
+                        color: m.found ? Theme.good : Theme.error;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Text {
+                text: root.all-found ? "" : "Please download the missing mods.";
+                color: Theme.warning;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            Button { text: "Open Missing"; enabled: !root.all-found; clicked => { root.open-missing(); } }
+        }
+
+        Text { text: "Watched Folders"; color: Theme.header-text; font-weight: 700; }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 60px;
+            background: Theme.base;
+            border-width: 1px;
+            border-color: Theme.border;
+            ListView {
+                for dir in root.watched: Text {
+                    text: dir;
+                    color: Theme.link;
+                    overflow: elide;
+                    TouchArea { mouse-cursor: pointer; clicked => { root.open-folder(dir); } }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Button { text: "Add Download Folder"; clicked => { root.add-folder(); } }
+            Rectangle { horizontal-stretch: 1; }
+            // Prism's OK becomes "Skip" while files are missing; both accept.
+            Button { text: root.all-found ? "OK" : "Skip"; primary: true; clicked => { root.accept(); } }
+            Button { text: "Cancel"; clicked => { root.cancel(); } }
+        }
+    }
+}

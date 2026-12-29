@@ -15,7 +15,7 @@ use rl_modplatform::atlauncher::Atl;
 use rl_modplatform::atlauncher::install::{Meta, Request};
 use rl_modplatform::mrpack::Created;
 
-pub use rl_modplatform::atlauncher::install::{Choices, InstallMode, blocked_mods, choosable, loader_choice, message, suggested};
+pub use rl_modplatform::atlauncher::install::{Choices, InstallMode, blocked_answer, blocked_list, blocked_mods, choosable, loader_choice, message, suggested};
 pub use rl_modplatform::atlauncher::optional::OptionalMods;
 pub use rl_modplatform::atlauncher::{IndexedPack, PackVersion, ShareCode, Sorting, VersionMod, filter, tooltip};
 

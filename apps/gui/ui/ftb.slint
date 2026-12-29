@@ -8,12 +8,6 @@ export struct FtbRow {
     logo: image,
 }
 
-export struct FtbBlockedRow {
-    name: string,
-    url: string,
-    found: bool,
-}
-
 component PackList inherits ListView {
     in property <[FtbRow]> rows;
     in property <int> selected: -1;
@@ -54,7 +48,7 @@ component Field inherits HorizontalLayout {
 
 // Prism's FTB pages of the new-instance dialog: FtbPage.ui (packs of
 // api.feed-the-beast.com) and ImportFTBPage.ui (instances of the FTB App),
-// with BlockedModsDialog for files only CurseForge has.
+// files only CurseForge has go through BlockedWindow (blocked.slint).
 export component FtbWindow inherits Window {
     title: "FTB modpacks";
     preferred-width: 860px;
@@ -81,14 +75,6 @@ export component FtbWindow inherits Window {
     callback pick(int);
     callback install();
     // files to download by hand
-    in property <bool> show-blocked;
-    in property <[FtbBlockedRow]> blocked;
-    in property <bool> all-found;
-    callback blocked-folder();
-    callback blocked-rescan();
-    callback blocked-accept();
-    callback blocked-cancel();
-    callback open-url(string);
 
     // FTB App instances
     in property <[FtbRow]> apps;
@@ -336,47 +322,6 @@ export component FtbWindow inherits Window {
         HorizontalLayout {
             Rectangle { horizontal-stretch: 1; }
             Button { text: "Close"; clicked => { root.close(); } }
-        }
-    }
-
-    // BlockedModsDialog.ui
-    if root.show-blocked: Rectangle {
-        background: #000000aa;
-        TouchArea { }
-        Rectangle {
-            width: min(root.width - 40px, 640px);
-            height: min(root.height - 40px, 420px);
-            background: Theme.window;
-            border-width: 1px;
-            border-color: Theme.border;
-            VerticalLayout {
-                padding: 14px;
-                spacing: 8px;
-                Text { text: "Blocked files found"; color: Theme.text; font-weight: 800; font-size: 15px; }
-                Text {
-                    text: "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.\nFiles in your downloads folder are found by their hash.";
-                    color: Theme.muted;
-                    wrap: word-wrap;
-                }
-                ListView {
-                    vertical-stretch: 1;
-                    for file in root.blocked: HorizontalLayout {
-                        padding: 4px;
-                        spacing: 8px;
-                        Text { text: file.found ? "✔" : "✘"; color: file.found ? Theme.good : Theme.error; vertical-alignment: center; }
-                        Text { text: file.name; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
-                        Button { text: "Open"; clicked => { root.open-url(file.url); } }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Button { text: "Add folder"; enabled: !root.busy; clicked => { root.blocked-folder(); } }
-                    Button { text: "Rescan"; enabled: !root.busy; clicked => { root.blocked-rescan(); } }
-                    Rectangle { horizontal-stretch: 1; }
-                    Button { text: root.all-found ? "OK" : "Skip"; enabled: !root.busy; clicked => { root.blocked-accept(); } }
-                    Button { text: "Cancel"; clicked => { root.blocked-cancel(); } }
-                }
-            }
         }
     }
 }

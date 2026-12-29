@@ -12,7 +12,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::atlauncher::{Choices, Client, IndexedPack, InstallMode, OptionalMods, PackVersion, Sorting, choosable, filter, loader_choice, message, suggested, tooltip};
+use rl_engine::atlauncher::{
+    Choices, Client, IndexedPack, InstallMode, OptionalMods, PackVersion, Sorting, blocked_answer, blocked_list, choosable, filter, loader_choice, message, suggested, tooltip,
+};
+use rl_engine::blocked::HashType;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::accounts::block_on;
@@ -182,6 +185,7 @@ fn refresh_mods() {
 enum Step {
     Message,
     Optional,
+    Blocked,
     Loader,
     Run,
 }
@@ -207,11 +211,35 @@ fn go(window: &AtlWindow, main: &MainWindow, data: &Path, step: Step) {
         }
         Step::Optional => {
             if with(|s| s.pending.as_ref().is_none_or(|p| p.optional.is_empty())) {
-                return go(window, main, data, Step::Loader);
+                return go(window, main, data, Step::Blocked);
             }
             refresh_mods();
             window.set_busy(false);
             window.set_stage(2);
+        }
+        Step::Blocked => {
+            // `downloadMods`: browser downloads go through BlockedModsDialog (md5).
+            let mods = with(|s| s.pending.as_ref().map(|p| blocked_list(&p.manifest, p.choices.optional.as_deref().unwrap_or_default()))).unwrap_or_default();
+            if mods.is_empty() {
+                return go(window, main, data, Step::Loader);
+            }
+            window.set_stage(0);
+            window.set_busy(true);
+            window.set_message("Waiting for the blocked mods…".into());
+            let (weak, main_weak, dir) = (window.as_weak(), main.as_weak(), data.to_owned());
+            let text = "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.";
+            crate::blocked::open(data, "Blocked mods found", text, mods, HashType::Md5, move |answer| {
+                let (Some(w), Some(main)) = (weak.upgrade(), main_weak.upgrade()) else { return };
+                match answer {
+                    Some(mods) => {
+                        with(|s| s.pending.as_mut().map(|p| p.choices.blocked = Some(blocked_answer(&mods))));
+                        report(&w, String::new());
+                        go(&w, &main, &dir, Step::Loader);
+                    }
+                    // `emitFailed(tr("Unknown download type: %1").arg("browser"))`
+                    None => stop(&w, "Unknown download type: browser"),
+                }
+            });
         }
         Step::Loader => {
             let Some((uid, minecraft)) = with(|s| s.pending.as_ref().and_then(|p| loader_choice(&p.manifest).map(|(u, m)| (u.to_owned(), m.map(str::to_owned))))) else {
@@ -316,7 +344,7 @@ fn stage_ok(window: &AtlWindow, main: &MainWindow, data: &Path) {
                     p.choices.optional = Some(p.optional.result());
                 }
             });
-            go(window, main, data, Step::Loader);
+            go(window, main, data, Step::Blocked);
         }
         3 => {
             with(|s| {

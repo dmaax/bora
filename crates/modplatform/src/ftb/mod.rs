@@ -27,6 +27,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::Error;
+use crate::blocked::{BlockedMod, HashType, Session, Settings};
 use crate::mrpack::{Created, safe_path};
 
 /// `BuildConfig.FTB_API_BASE_URL`
@@ -468,54 +469,45 @@ pub fn plan(pack: &Modpack, version: Version) -> Result<Plan, Error> {
     Ok(Plan { pack: pack.clone(), version, blocked })
 }
 
-/// `BlockedModsDialog::checkValidPath`'s lax compare: case and the
-/// separators `-+._` do not matter.
-fn lax(name: &str) -> String {
-    let lower: String = name.to_lowercase().chars().map(|c| if "-+._".contains(c) { ' ' } else { c }).collect();
-    lower.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn files_in(dir: &Path, recursive: bool, out: &mut Vec<PathBuf>, seen: &mut Vec<PathBuf>) {
-    let Ok(real) = dir.canonicalize() else { return };
-    if seen.contains(&real) {
-        return;
-    }
-    seen.push(real);
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
-    let mut entries: Vec<PathBuf> = entries.filter_map(Result::ok).map(|e| e.path()).collect();
-    entries.sort();
-    for path in entries {
-        if path.is_file() {
-            out.push(path);
-        } else if recursive && path.is_dir() {
-            files_in(&path, recursive, out, seen);
+impl Blocked {
+    /// The dialog's entry (sha1, `FTBPackInstallTask::onResolveModsSucceeded`).
+    pub fn to_blocked_mod(&self) -> BlockedMod {
+        BlockedMod {
+            name: self.name.clone(),
+            website_url: self.url.clone(),
+            hash: self.sha1.clone(),
+            target_folder: self.folder.clone(),
+            local: self.local.clone(),
+            ..Default::default()
         }
     }
 }
 
-/// `BlockedModsDialog::scanPath` + `checkMatchHash`: files in `folders`
-/// (with whether to look into subfolders) whose name looks like a blocked
-/// file's and whose sha1 is the expected one.
+impl Plan {
+    /// The blocked files as the dialog lists them.
+    pub fn blocked_mods(&self) -> Vec<BlockedMod> {
+        self.blocked.iter().map(Blocked::to_blocked_mod).collect()
+    }
+
+    /// The dialog's answer: the files it found, in the same order.
+    pub fn set_found(&mut self, mods: &[BlockedMod]) {
+        for (b, m) in self.blocked.iter_mut().zip(mods) {
+            b.local = m.local.clone();
+        }
+    }
+}
+
+/// `BlockedModsDialog::watchPath` + `scanPaths` without a dialog: files in
+/// `folders` (with whether to look into subfolders) whose name looks like a
+/// blocked file's and whose sha1 is the expected one.
 pub fn find_blocked(blocked: &mut [Blocked], folders: &[(PathBuf, bool)]) {
-    let (mut files, mut seen) = (Vec::new(), Vec::new());
+    let mut session = Session::new(blocked.iter().map(Blocked::to_blocked_mod).collect(), HashType::Sha1, Settings::default());
     for (folder, recursive) in folders {
-        files_in(folder, *recursive, &mut files, &mut seen);
+        session.watch_path(folder, *recursive);
     }
-    for path in files {
-        let file_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let named = |b: &Blocked| b.name.to_lowercase() == file_name.to_lowercase() || lax(&b.name) == lax(&file_name);
-        if !blocked.iter().any(|b| b.local.is_none() && named(b)) {
-            continue;
-        }
-        if let Some(b) = blocked.iter_mut().find(|b| b.local.is_none() && b.sha1.is_empty() && b.name.to_lowercase() == file_name.to_lowercase()) {
-            b.local = Some(path);
-            continue;
-        }
-        let Ok(data) = std::fs::read(&path) else { continue };
-        let hash = rl_net::checksum::digest_hex(Algorithm::Sha1, &data);
-        if let Some(b) = blocked.iter_mut().find(|b| b.local.is_none() && b.sha1.eq_ignore_ascii_case(&hash)) {
-            b.local = Some(path);
-        }
+    session.scan_paths();
+    for (b, m) in blocked.iter_mut().zip(session.mods) {
+        b.local = m.local;
     }
 }
 

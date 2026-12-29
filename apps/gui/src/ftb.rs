@@ -1,6 +1,6 @@
 //! The "FTB…" window (PACK-10, PACK-12, `rl_engine::ftb`): Prism's FTB page
 //! (`ui/pages/modplatform/ftb/FtbPage.cpp`, its list and filter models),
-//! `BlockedModsDialog` for files only CurseForge has, and the FTB App import
+//! `BlockedModsDialog` (`crate::blocked`) for files only CurseForge has, and the FTB App import
 //! page (`ui/pages/modplatform/import_ftb/ImportFTBPage.cpp`) and the legacy
 //! FTB page (PACK-11, `ui/pages/modplatform/legacy_ftb/Page.cpp`) as tabs of a
 //! window of their own.
@@ -12,11 +12,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use rl_engine::blocked::HashType;
 use rl_engine::ftb::{AppInstance, AppSorting, Client, LegacyPack, Modpack, PackType, Plan, Sorting};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::accounts::block_on;
-use crate::{FtbBlockedRow, FtbRow, FtbWindow, MainWindow};
+use crate::{FtbRow, FtbWindow, MainWindow};
 
 #[derive(Default)]
 struct State {
@@ -31,8 +32,6 @@ struct State {
     sorting: Sorting,
     /// The picked pack (its id).
     current: Option<i64>,
-    /// A version waiting for the user to bring its blocked files.
-    plan: Option<(Plan, String, String)>,
     /// Increased when the window's list is reloaded: late answers are dropped.
     session: Arc<AtomicU64>,
 
@@ -186,13 +185,6 @@ fn current(window: &FtbWindow) -> Option<(Modpack, String)> {
     Some((pack, version))
 }
 
-fn show_blocked(window: &FtbWindow, plan: &Plan) {
-    let rows: Vec<FtbBlockedRow> = plan.blocked.iter().map(|b| FtbBlockedRow { name: b.name.as_str().into(), url: b.url.as_str().into(), found: b.local.is_some() }).collect();
-    window.set_all_found(plan.blocked.iter().all(|b| b.local.is_some()));
-    window.set_blocked(ModelRc::new(VecModel::from(rows)));
-    window.set_show_blocked(true);
-}
-
 /// `PackInstallTask::executeTask`: the manifest first; blocked files ask the user.
 fn install(window: &FtbWindow, main: &MainWindow, data: &Path) {
     let Some((pack, version)) = current(window) else { return };
@@ -208,10 +200,22 @@ fn install(window: &FtbWindow, main: &MainWindow, data: &Path) {
                     run(&w, &main, &dir, plan, name, group);
                 }
             }
-            Ok(plan) => {
-                show_blocked(&w, &plan);
-                with(|s| s.plan = Some((plan, name, group)));
-                report(&w, String::new());
+            // `onResolveModsSucceeded`: BlockedModsDialog (sha1); accepted
+            // creates the instance, rejected aborts.
+            Ok(mut plan) => {
+                w.set_message("Waiting for the blocked files…".into());
+                let text = "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.";
+                let (weak, main_weak) = (w.as_weak(), main_weak.clone());
+                crate::blocked::open(&dir.clone(), "Blocked files found", text, plan.blocked_mods(), HashType::Sha1, move |answer| {
+                    let (Some(w), Some(main)) = (weak.upgrade(), main_weak.upgrade()) else { return };
+                    match answer {
+                        Some(mods) => {
+                            plan.set_found(&mods);
+                            run(&w, &main, &dir, plan, name, group);
+                        }
+                        None => report(&w, "Cancelled.".into()),
+                    }
+                });
             }
             Err(e) => report(&w, format!("{e:#}")),
         });
@@ -236,24 +240,6 @@ fn run(window: &FtbWindow, main: &MainWindow, data: &Path, plan: Plan, name: Str
             Err(e) => report(&w, format!("{e:#}")),
         });
         let _ = main_weak.upgrade_in_event_loop(|main| main.invoke_refresh());
-    });
-}
-
-/// "Add folder" / rescan of the blocked files dialog; hashing runs off the UI thread.
-fn rescan(window: &FtbWindow, data: &Path, folder: Option<PathBuf>) {
-    let Some((mut plan, name, group)) = with(|s| s.plan.take()) else { return };
-    window.set_busy(true);
-    window.set_message("Looking for the files…".into());
-    let (weak, dir) = (window.as_weak(), data.to_owned());
-    std::thread::spawn(move || {
-        if let Ok(client) = Client::open(Some(&dir)) {
-            client.rescan(&mut plan, folder.as_deref());
-        }
-        let _ = weak.upgrade_in_event_loop(move |w| {
-            show_blocked(&w, &plan);
-            with(|s| s.plan = Some((plan, name, group)));
-            report(&w, String::new());
-        });
     });
 }
 
@@ -542,44 +528,6 @@ fn wire(window: &FtbWindow, main: &MainWindow, data: &Path) {
             install(&w, &main, &dir);
         }
     });
-    let (weak, dir) = (window.as_weak(), data.to_owned());
-    window.on_blocked_folder(move || {
-        let (weak, dir) = (weak.clone(), dir.clone());
-        let _ = slint::spawn_local(async move {
-            let picked = rfd::AsyncFileDialog::new().set_title("Choose a folder with the downloaded files").pick_folder().await;
-            if let (Some(folder), Some(w)) = (picked, weak.upgrade()) {
-                rescan(&w, &dir, Some(folder.path().to_owned()));
-            }
-        });
-    });
-    let (weak, dir) = (window.as_weak(), data.to_owned());
-    window.on_blocked_rescan(move || {
-        if let Some(w) = weak.upgrade() {
-            rescan(&w, &dir, None);
-        }
-    });
-    let (weak, main_weak, dir) = (window.as_weak(), main.as_weak(), data.to_owned());
-    window.on_blocked_accept(move || {
-        let (Some(w), Some(main)) = (weak.upgrade(), main_weak.upgrade()) else { return };
-        let Some((plan, name, group)) = with(|s| s.plan.take()) else { return };
-        w.set_show_blocked(false);
-        run(&w, &main, &dir, plan, name, group);
-    });
-    let weak = window.as_weak();
-    window.on_blocked_cancel(move || {
-        with(|s| s.plan = None);
-        if let Some(w) = weak.upgrade() {
-            w.set_show_blocked(false);
-            report(&w, "Cancelled.".into());
-        }
-    });
-    let weak = window.as_weak();
-    window.on_open_url(move |url| {
-        if let (Err(e), Some(w)) = (crate::mods::open_folder(Path::new(url.as_str())), weak.upgrade()) {
-            w.set_message(format!("{e}").into());
-        }
-    });
-
     let weak = window.as_weak();
     window.on_app_filter(move |term| {
         with(|s| s.app_filter = term.to_string());

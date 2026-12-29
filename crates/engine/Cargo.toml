@@ -24,6 +24,8 @@ rl-nbt.workspace = true
 rl-resources.workspace = true
 rl-serverping.workspace = true
 trash = "5.4"
+# The blocked-mods dialog's folder watcher (`blocked.rs`); CC0-1.0.
+notify = "8"
 flate2 = "1"
 # Instance icons (`icons.rs`); both are already in the tree through slint.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "ico"] }

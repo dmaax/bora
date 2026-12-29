@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 use rl_instance::pack::PackProfileFile;
 use rl_meta::index::VersionList;
 use rl_meta::version_file::VersionFile;
-use rl_modplatform::atlauncher::install::{Choices, InstallMode, Meta, Request};
+use rl_modplatform::atlauncher::install::{Choices, InstallMode, Meta, Request, blocked_answer, blocked_list};
+use rl_modplatform::blocked::{HashType, Session, Settings};
 use rl_modplatform::atlauncher::{Atl, PackVersion, Sorting, filter, parse_version};
 use rl_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -363,7 +364,17 @@ async fn failures_leave_nothing() {
     assert_eq!(std::fs::read_dir(data.path().join("instances")).map(|d| d.count()).unwrap_or(0), 0);
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
 
-    let files = HashMap::from([("https://site.example/blocked".to_owned(), blocked_file.clone())]);
+    // BlockedModsDialog: listed by file name and md5, found in the downloads folder.
+    let mut session = Session::new(
+        blocked_list(&browser, &[]),
+        HashType::Md5,
+        Settings { downloads_dir: local.path().to_owned(), mods_dir: local.path().join("none"), ..Default::default() },
+    );
+    assert_eq!((session.mods[0].name.as_str(), session.mods[0].website_url.as_str()), ("Blocked-1.0.jar", "https://site.example/blocked"));
+    session.start();
+    assert!(session.all_matched());
+    let files = blocked_answer(&session.mods);
+    assert_eq!(files.len(), 1);
     let created = install(browser.clone(), Choices { blocked: Some(files), ..Default::default() }).await.unwrap();
     assert_eq!(std::fs::read(data.path().join("instances").join(&created.id).join("minecraft/mods/Blocked-1.0.jar")).unwrap(), b"by hand");
     // A file the user did not find is left out.
