@@ -10,6 +10,11 @@
 //! Every invocation (checker included) appends a record to the file named by
 //! `FAKEJAVA_OUT` (JSON lines). Reported properties are configurable through
 //! `FAKEJAVA_VERSION`, `FAKEJAVA_VENDOR` and `FAKEJAVA_ARCH`.
+//!
+//! A running game can be imitated: after `launch`, the lines of
+//! `FAKEJAVA_STDOUT` (`\n` separates them; e.g. `Setting user: Player`) are
+//! printed, then it sleeps `FAKEJAVA_SLEEP_MS` milliseconds before exiting.
+//! An `abort` line exits with 1, like NewLaunch's `ExitCode.ABORT`.
 
 use std::io::{BufRead, Write};
 
@@ -19,6 +24,7 @@ fn main() {
     let env_or = |k: &str, d: &str| std::env::var(k).unwrap_or_else(|_| d.to_owned());
 
     let mut stdin_text = String::new();
+    let mut aborted = false;
     if is_checker {
         println!("os.arch={}", env_or("FAKEJAVA_ARCH", "amd64"));
         println!("java.version={}", env_or("FAKEJAVA_VERSION", "21.0.5"));
@@ -30,6 +36,7 @@ fn main() {
             stdin_text.push_str(&line);
             stdin_text.push('\n');
             if line == "launch" || line == "abort" {
+                aborted = line == "abort";
                 break;
             }
         }
@@ -59,6 +66,16 @@ fn main() {
     }
 
     if !is_checker {
+        if aborted {
+            std::process::exit(1);
+        }
+        let stdout = env_or("FAKEJAVA_STDOUT", "");
+        for line in stdout.replace("\\n", "\n").lines().filter(|l| !l.is_empty()) {
+            println!("{line}");
+        }
+        let _ = std::io::stdout().flush();
+        let sleep: u64 = env_or("FAKEJAVA_SLEEP_MS", "0").parse().unwrap_or(0);
+        std::thread::sleep(std::time::Duration::from_millis(sleep));
         let code: i32 = env_or("FAKEJAVA_EXIT_CODE", "0").parse().unwrap_or(0);
         std::process::exit(code);
     }

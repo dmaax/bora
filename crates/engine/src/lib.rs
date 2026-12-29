@@ -688,7 +688,7 @@ async fn launch_steps(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>, 
         process.abort().await;
         let _ = tokio::time::timeout(Duration::from_secs(10), process.child.wait()).await;
         let _ = process.child.kill().await;
-        let _ = printer.await;
+        drain(printer).await;
         finalize();
         bail!(message.unwrap_or_else(|| "the launch was aborted".into()));
     }
@@ -713,7 +713,7 @@ async fn launch_steps(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>, 
             process.child.wait().await?
         }
     };
-    let _ = printer.await;
+    drain(printer).await;
     // LoggedProcess::on_exit: "Process exited with code %1." for a normal exit,
     // "Process crashed." when the process died to a signal (no exit code).
     let code = status.code();
@@ -758,6 +758,16 @@ async fn launch_steps(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>, 
         sink.quit(&opts.instance);
     }
     Ok(code.unwrap_or(0))
+}
+
+/// The last lines of the game's output. A child the game left behind may
+/// keep its pipes open; Prism's `QProcess` reports the exit without waiting
+/// for them, so the output is only waited for a moment.
+async fn drain(printer: tokio::task::JoinHandle<()>) {
+    let abort = printer.abort_handle();
+    if tokio::time::timeout(Duration::from_secs(2), printer).await.is_err() {
+        abort.abort();
+    }
 }
 
 /// `LaunchController::readyForLaunch` with a profiler: its check, its
