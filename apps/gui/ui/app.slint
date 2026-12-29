@@ -430,41 +430,45 @@ export component MainWindow inherits Window {
         }
     }
 
+    // mainToolBar: a row across the whole window, as in Prism
     HorizontalLayout {
         y: 0px;
-        height: root.height - (root.status-shown ? 22px : 0px);
+        height: 40px;
+        padding: 4px;
+        // mainToolBar, hidden when the menu bar replaces it (updateMainToolBar)
+        if !root.menu-bar-setting: Button {
+            text: @tr("MainWindow" => "Add Instanc&e...");
+            clicked => { root.open-create(true); }
+        }
+        Button {
+            text: "Refresh";
+            clicked => { root.refresh(); }
+        }
+        if !root.menu-bar-setting: Button {
+            text: @tr("MainWindow" => "Setti&ngs...");
+            clicked => { root.open-settings(false); }
+        }
+        if !root.menu-bar-setting: FoldersButton { }
+        if !root.menu-bar-setting: Button {
+            text: @tr("MainWindow" => "&About {}", "Rust Launcher");
+            clicked => { AboutState.shown = true; }
+        }
+        Text {
+            text: root.data-dir;
+            color: Theme.faded;
+            font-size: 11px;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+    HorizontalLayout {
+        y: 40px;
+        height: root.height - 40px - (root.status-shown ? 22px : 0px);
         // ---- instance list ----
         VerticalLayout {
             preferred-width: 320px;
-            HorizontalLayout {
-                padding: 4px;
-                Text {
-                    text: root.data-dir;
-                    color: Theme.faded;
-                    font-size: 11px;
-                    vertical-alignment: center;
-                    overflow: elide;
-                    horizontal-stretch: 1;
-                }
-                // mainToolBar, hidden when the menu bar replaces it (updateMainToolBar)
-                if !root.menu-bar-setting: Button {
-                    text: @tr("MainWindow" => "Add Instanc&e...");
-                    clicked => { root.open-create(true); }
-                }
-                Button {
-                    text: "Refresh";
-                    clicked => { root.refresh(); }
-                }
-                if !root.menu-bar-setting: Button {
-                    text: @tr("MainWindow" => "Setti&ngs...");
-                    clicked => { root.open-settings(false); }
-                }
-                if !root.menu-bar-setting: FoldersButton { }
-                if !root.menu-bar-setting: Button {
-                    text: @tr("MainWindow" => "&About {}", "Rust Launcher");
-                    clicked => { AboutState.shown = true; }
-                }
-            }
             HorizontalLayout {
                 padding: 4px;
                 padding-top: 0px;
