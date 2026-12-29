@@ -260,6 +260,8 @@ fn settings(instance: &Path, pack: &AppPack) -> Result<(), Error> {
     let set = |inst: &mut InstanceSettings, global: &mut rl_config::GlobalSettings, key: &str, value: rl_config::Var| {
         inst.set(key, value, global).map_err(|e| Error::Create(e.into()))
     };
+    // `std::make_unique<MinecraftInstance>(…)`: the uuid (and InstanceType).
+    rl_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
     set(&mut inst, &mut global, "InstanceType", "OneSix".into())?;
     set(&mut inst, &mut global, "totalTimePlayed", (pack.total_play_time / 1000).into())?;
     if !pack.jvm_args.is_empty() {
