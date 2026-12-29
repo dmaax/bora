@@ -1,5 +1,5 @@
 [package]
-name = "rl-qsettings"
+name = "bora-qsettings"
 description = "Byte-compatible reimplementation of Qt's QSettings INI format (as used by Prism Launcher / MultiMC)"
 version.workspace = true
 edition.workspace = true

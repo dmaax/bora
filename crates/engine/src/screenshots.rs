@@ -45,7 +45,7 @@ pub fn list(dir: Option<&Path>, instance: &str) -> Result<Vec<Screenshot>> {
 pub fn rename(screenshot: &Screenshot, name: &str) -> Result<()> {
     let name = name.trim();
     ensure!(!name.is_empty(), "the screenshot needs a name");
-    ensure!(rl_instance::create::folder_name(name) == name, "a file cannot have this name");
+    ensure!(bora_instance::create::folder_name(name) == name, "a file cannot have this name");
     let new = screenshot.path.with_file_name(format!("{name}.png"));
     if new == screenshot.path {
         return Ok(());

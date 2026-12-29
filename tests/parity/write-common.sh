@@ -13,7 +13,7 @@ AutomaticJavaSwitch=false
 ConfigVersion=1.3
 IconTheme=flat
 IgnoreJavaWizard=true
-JavaPath=/opt/rl/fakejava
+JavaPath=/opt/bora/fakejava
 Language=en_US
 UserAskedAboutAutomaticJavaDownload=true
 CFG

@@ -1,5 +1,5 @@
 [package]
-name = "rl-resources"
+name = "bora-resources"
 description = "Local resource packs, data packs (Minecraft JSON text components), mods metadata"
 version.workspace = true
 edition.workspace = true
@@ -9,7 +9,7 @@ publish = false
 
 [dependencies]
 base64.workspace = true
-rl-nbt.workspace = true
+bora-nbt.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 toml = "0.9"

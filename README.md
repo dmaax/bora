@@ -22,5 +22,5 @@ cargo test --workspace
 ```
 
 `crates/config/tests/catalog_parity.rs` reads `reference/PrismLauncher` (clone tag
-`12.0.0` there, or set `RL_PRISM_SRC`). It skips if absent unless
-`RL_REQUIRE_REFERENCE=1`.
+`12.0.0` there, or set `BORA_PRISM_SRC`). It skips if absent unless
+`BORA_REQUIRE_REFERENCE=1`.

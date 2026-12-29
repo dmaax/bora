@@ -4,7 +4,7 @@
 //! (FML libs) and `meta/BaseEntity` (meta file loading).
 //!
 //! [`plan`] is pure (what must be fetched and where); [`run`] executes a plan
-//! with `rl-net`.
+//! with `bora-net`.
 
 pub mod assets;
 pub mod fmllibs;

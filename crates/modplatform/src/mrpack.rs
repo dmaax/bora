@@ -3,10 +3,10 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_instance::create::{Staging, VanillaCreate};
-use rl_instance::managed::ManagedPack;
-use rl_net::{Algorithm, Download, JobEvent, NetJob, Sink};
-use rl_resources::modfolder::ResourceFolder;
+use bora_instance::create::{Staging, VanillaCreate};
+use bora_instance::managed::ManagedPack;
+use bora_net::{Algorithm, Download, JobEvent, NetJob, Sink};
+use bora_resources::modfolder::ResourceFolder;
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 

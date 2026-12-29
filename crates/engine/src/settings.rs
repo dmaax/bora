@@ -7,8 +7,8 @@ use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use rl_auth::{AccountStore, Keychain};
-use rl_config::{Flavor, InstanceSettings, SettingsFile, Var, catalog};
+use bora_auth::{AccountStore, Keychain};
+use bora_config::{Flavor, InstanceSettings, SettingsFile, Var, catalog};
 use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -315,7 +315,7 @@ fn variables(text: &str) -> Result<String> {
         let (name, value) = line.split_once('=').map(|(n, v)| (n.trim(), v.trim())).filter(|(n, _)| !n.is_empty()).with_context(|| format!("\"{line}\" is not NAME=value"))?;
         map.insert(name.into(), value.into());
     }
-    Ok(rl_qtjson::to_compact(&Value::Object(map)))
+    Ok(bora_qtjson::to_compact(&Value::Object(map)))
 }
 
 /// What to store, for one row of an active group.

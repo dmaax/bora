@@ -163,7 +163,7 @@ impl PackProfileFile {
         let mut o = Map::new();
         o.insert("formatVersion".into(), FORMAT_VERSION.into());
         o.insert("components".into(), Value::Array(self.components.iter().map(ComponentEntry::to_json).collect()));
-        rl_qtjson::to_indented(&Value::Object(o)).into_bytes()
+        bora_qtjson::to_indented(&Value::Object(o)).into_bytes()
     }
 }
 

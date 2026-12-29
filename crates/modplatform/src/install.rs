@@ -3,8 +3,8 @@
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 
-use rl_net::{Algorithm, Download, NetJob, Sink};
-use rl_resources::modfolder::ResourceFolder;
+use bora_net::{Algorithm, Download, NetJob, Sink};
+use bora_resources::modfolder::ResourceFolder;
 use tokio_util::sync::CancellationToken;
 
 use crate::modrinth::{Dependency, Kind, Modrinth, Project, Version};
@@ -110,7 +110,7 @@ impl Target {
                 let version = match self.find(api, &dep).await {
                     Ok(Some(v)) => v,
                     // Gone from Modrinth, or nothing for this game version.
-                    Ok(None) | Err(Error::Network(rl_net::DownloadError::Status(404))) => {
+                    Ok(None) | Err(Error::Network(bora_net::DownloadError::Status(404))) => {
                         let name = api.project(&name()).await.map(|p| p.name).unwrap_or_else(|_| name());
                         plan.missing.push(name);
                         continue;

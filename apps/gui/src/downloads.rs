@@ -1,12 +1,12 @@
 //! The "Download…" and "Check for updates" dialogs: Modrinth, over
-//! `rl_engine::resources`.
+//! `bora_engine::resources`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rl_engine::packs::Place;
-use rl_engine::import::Request;
-use rl_engine::resources::{Catalog, Created, Imported, Item, Kind, Project, Update, Version};
+use bora_engine::packs::Place;
+use bora_engine::import::Request;
+use bora_engine::resources::{Catalog, Created, Imported, Item, Kind, Project, Update, Version};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;

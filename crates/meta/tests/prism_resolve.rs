@@ -3,8 +3,8 @@
 
 use std::path::PathBuf;
 
-use rl_instance::pack::PackProfileFile;
-use rl_meta::resolve::{DirSource, Resolver};
+use bora_instance::pack::PackProfileFile;
+use bora_meta::resolve::{DirSource, Resolver};
 
 /// Scenarios where we deliberately differ from Prism (docs/DECISIONS.md), compared
 /// against another scenario's Prism output for the same input instead.

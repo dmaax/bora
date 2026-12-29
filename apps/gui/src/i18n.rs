@@ -1,4 +1,4 @@
-//! Translations (D-043) over `rl_engine::translations`: the `@tr` texts of the
+//! Translations (D-043) over `bora_engine::translations`: the `@tr` texts of the
 //! `.slint` files are looked up in Prism's catalogs (`mmc_<lang>.qm` from its
 //! translations server, or a local `<lang>.po`) by Prism's context and source
 //! text, through the external-translator hook of Slint's core. The Language
@@ -12,8 +12,8 @@ use std::borrow::Cow;
 use std::path::Path;
 use std::sync::{Arc, RwLock};
 
-use rl_engine::translations::{self, DEFAULT, FILES_URL, Languages};
-use rl_qm::{Catalog, strip_mnemonics};
+use bora_engine::translations::{self, DEFAULT, FILES_URL, Languages};
+use bora_qm::{Catalog, strip_mnemonics};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::{LanguageRow, LanguageState, MainWindow};
@@ -302,21 +302,21 @@ mod tests {
 
     #[test]
     fn lookups_use_prism_source_texts() {
-        let qm = rl_qm::write(
+        let qm = bora_qm::write(
             &[
-                rl_qm::Message { context: "MainWindow", source: "&Launch", comment: "", translations: vec!["&Starten"] },
-                rl_qm::Message { context: "MainWindow", source: "&About %1", comment: "", translations: vec!["Ü&ber %1"] },
+                bora_qm::Message { context: "MainWindow", source: "&Launch", comment: "", translations: vec!["&Starten"] },
+                bora_qm::Message { context: "MainWindow", source: "&About %1", comment: "", translations: vec!["Ü&ber %1"] },
             ],
             &[],
             "de",
         );
-        let catalog = Catalog::Qm(rl_qm::QmFile::parse(qm).unwrap());
+        let catalog = Catalog::Qm(bora_qm::QmFile::parse(qm).unwrap());
         assert_eq!(lookup(Some(&catalog), "MainWindow", "&Launch", None), "Starten");
         assert_eq!(lookup(Some(&catalog), "MainWindow", "&About {}", None), "Über {0}");
         // Untranslated, or English: the source without its mnemonics.
         assert_eq!(lookup(Some(&catalog), "MainWindow", "Dele&te", None), "Delete");
         assert_eq!(lookup(None, "MainWindow", "Add Instanc&e...", None), "Add Instance...");
-        let po = Catalog::Po(rl_qm::PoFile::parse("msgctxt \"MainWindow\"\nmsgid \"&Kill\"\nmsgstr \"&Beenden\"\n".as_bytes()).unwrap());
+        let po = Catalog::Po(bora_qm::PoFile::parse("msgctxt \"MainWindow\"\nmsgid \"&Kill\"\nmsgstr \"&Beenden\"\n".as_bytes()).unwrap());
         assert_eq!(lookup(Some(&po), "MainWindow", "&Kill", None), "Beenden");
     }
 }

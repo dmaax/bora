@@ -76,7 +76,7 @@ pub struct Staging {
 
 impl Staging {
     pub fn new(data_root: &Path) -> Result<Staging, CreateError> {
-        let key = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+        let key = bora_config::create_instance_uuid().map_err(std::io::Error::other)?;
         let path = data_root.join(".staging").join(key);
         std::fs::create_dir_all(&path)?;
         Ok(Staging { data_root: data_root.to_owned(), path })
@@ -119,7 +119,7 @@ impl Staging {
         if let Some(group) = group {
             let (mut groups, _src) = crate::groups::GroupList::load(&self.data_root, &instances)?;
             groups.groups.entry(group.to_owned()).or_default().instances.insert(id.to_owned());
-            rl_config::fsx::atomic_write(&crate::groups::GroupList::path(&self.data_root), &groups.to_bytes())?;
+            bora_config::fsx::atomic_write(&crate::groups::GroupList::path(&self.data_root), &groups.to_bytes())?;
         }
         Ok(target)
     }
@@ -133,7 +133,7 @@ impl Drop for Staging {
 
 /// The staged build itself: `instance.cfg` + `mmc-pack.json`.
 fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateError> {
-    use rl_config::{Flavor, InstanceSettings, SettingsFile};
+    use bora_config::{Flavor, InstanceSettings, SettingsFile};
 
     // instance.cfg — written through the settings machinery (ConfigVersion,
     // InstanceType, name, iconKey), matching BaseInstance's registrations.
@@ -168,7 +168,7 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
         });
     }
     let pack_path = staging.join("mmc-pack.json");
-    rl_config::fsx::atomic_write(&pack_path, &pack.to_bytes()).map_err(CreateError::Io)?;
+    bora_config::fsx::atomic_write(&pack_path, &pack.to_bytes()).map_err(CreateError::Io)?;
     Ok(())
 }
 
@@ -176,9 +176,9 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
 /// `BaseInstance`'s constructor gives it a `uuid` when it has none
 /// (`BaseInstance.cpp:89-96`), `MinecraftInstance`'s sets `InstanceType` to
 /// `OneSix` (`MinecraftInstance.cpp:250`).
-pub fn construct_minecraft_instance(inst: &mut rl_config::InstanceSettings, global: &mut rl_config::GlobalSettings) -> Result<(), CreateError> {
+pub fn construct_minecraft_instance(inst: &mut bora_config::InstanceSettings, global: &mut bora_config::GlobalSettings) -> Result<(), CreateError> {
     if inst.get("uuid", global)?.to_qstring().is_empty() {
-        let uuid = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+        let uuid = bora_config::create_instance_uuid().map_err(std::io::Error::other)?;
         inst.set("uuid", uuid, global)?;
     }
     if inst.get("InstanceType", global)?.to_qstring() != "OneSix" {
@@ -192,8 +192,8 @@ pub fn construct_minecraft_instance(inst: &mut rl_config::InstanceSettings, glob
 /// application's global settings; the only values written here (name,
 /// iconKey) are local, so a default global suffices — and `instance.cfg`
 /// round-trips through the oracle-verified machinery either way.
-pub fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
-    use rl_config::{DynamicDefaults, Flavor, GlobalSettings, SettingsFile};
+pub fn default_global(missing_dir: &Path) -> Result<bora_config::GlobalSettings, CreateError> {
+    use bora_config::{DynamicDefaults, Flavor, GlobalSettings, SettingsFile};
     // A missing file loads empty (like Qt); the not-yet-there global cfg
     // inside the data dir is exactly that.
     let file = SettingsFile::load(&missing_dir.join("prismlauncher.cfg"), Flavor::native())?;
@@ -219,9 +219,9 @@ pub enum CreateError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Ini(#[from] rl_config::IniError),
+    Ini(#[from] bora_config::IniError),
     #[error(transparent)]
-    Settings(#[from] rl_config::SettingsError),
+    Settings(#[from] bora_config::SettingsError),
 }
 
 #[cfg(test)]

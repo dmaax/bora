@@ -1,13 +1,13 @@
 //! The Folders menu and the instance actions of `ui/MainWindow.cpp` that have
 //! no dialog of their own: open the instance's folder, kill it, change its
-//! group. Over `rl_engine::folders` and `rl_engine::groups`.
+//! group. Over `bora_engine::folders` and `bora_engine::groups`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::CancellationToken;
-use rl_engine::folders::Folder;
+use bora_engine::CancellationToken;
+use bora_engine::folders::Folder;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;
@@ -50,7 +50,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
     menus.on_open_folder(move |i| {
         let Some(ui) = weak.upgrade() else { return };
         let Some(folder) = usize::try_from(i).ok().and_then(|i| Folder::ALL.get(i).copied()) else { return };
-        let result = rl_engine::folders::prepare(Some(&dir), folder).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
+        let result = bora_engine::folders::prepare(Some(&dir), folder).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
         if let Err(e) = result {
             ui.set_status_text(format!("{e:#}").into());
         }
@@ -59,7 +59,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
     let (weak, dir, picked) = (ui.as_weak(), data.to_owned(), selected.clone());
     menus.on_open_instance_folder(move || {
         let (Some(ui), Some(instance)) = (weak.upgrade(), picked()) else { return };
-        let result = rl_engine::folders::instance(Some(&dir), &instance.id).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
+        let result = bora_engine::folders::instance(Some(&dir), &instance.id).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
         if let Err(e) = result {
             ui.set_status_text(format!("{e:#}").into());
         }
@@ -82,8 +82,8 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
     menus.on_open_group(move || {
         let (Some(ui), Some(instance)) = (weak.upgrade(), picked()) else { return };
         let menus = ui.global::<MenusState>();
-        let groups = rl_engine::groups::choices(Some(&dir)).unwrap_or_default();
-        let group = rl_engine::manage::group(Some(&dir), &instance.id).ok().flatten().unwrap_or_default();
+        let groups = bora_engine::groups::choices(Some(&dir)).unwrap_or_default();
+        let group = bora_engine::manage::group(Some(&dir), &instance.id).ok().flatten().unwrap_or_default();
         menus.set_group_title(format!("Group of {}", instance.name).into());
         menus.set_groups(ModelRc::new(VecModel::from(groups.into_iter().filter(|g| !g.is_empty()).map(SharedString::from).collect::<Vec<_>>())));
         menus.set_group(group.into());
@@ -95,8 +95,8 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
     menus.on_accept_group(move || {
         let Some(ui) = weak.upgrade() else { return };
         let menus = ui.global::<MenusState>();
-        let name = rl_engine::groups::simplified(&menus.get_group());
-        match rl_engine::groups::set_group(Some(&dir), &current.borrow(), &name) {
+        let name = bora_engine::groups::simplified(&menus.get_group());
+        match bora_engine::groups::set_group(Some(&dir), &current.borrow(), &name) {
             Ok(()) => {
                 menus.set_show_group(false);
                 refresh();
@@ -114,7 +114,7 @@ mod tests {
     #[test]
     fn folder_texts_are_prisms_with_mnemonics() {
         for f in Folder::ALL {
-            assert_eq!(rl_qm::strip_mnemonics(prism_text(f)), f.label());
+            assert_eq!(bora_qm::strip_mnemonics(prism_text(f)), f.label());
         }
     }
 }

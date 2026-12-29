@@ -1,5 +1,5 @@
 [package]
-name = "rl-modplatform"
+name = "bora-modplatform"
 description = "Modrinth search and installation of mods and resource packs, packwiz metadata"
 version.workspace = true
 edition.workspace = true
@@ -7,12 +7,12 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-rl-config.workspace = true
-rl-instance.workspace = true
-rl-meta.workspace = true
-rl-net.workspace = true
-rl-qtjson.workspace = true
-rl-resources.workspace = true
+bora-config.workspace = true
+bora-instance.workspace = true
+bora-meta.workspace = true
+bora-net.workspace = true
+bora-qtjson.workspace = true
+bora-resources.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio-util.workspace = true

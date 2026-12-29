@@ -117,7 +117,7 @@ impl PackIgnore {
 
     /// `saveBlockedPathsToFile`, which Prism does whenever its dialog closes.
     pub fn save(&self) -> std::io::Result<()> {
-        rl_config::fsx::atomic_write(&self.root.join(IGNORE_FILE), self.blocked.to_list().join("\n").as_bytes())
+        bora_config::fsx::atomic_write(&self.root.join(IGNORE_FILE), self.blocked.to_list().join("\n").as_bytes())
     }
 }
 

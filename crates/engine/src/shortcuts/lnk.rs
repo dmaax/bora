@@ -255,12 +255,12 @@ mod tests {
 
     #[test]
     fn non_ascii_targets_keep_their_unicode_path() {
-        let link = ShellLink { target: r"C:\Jogos\Lançador\rl.exe".into(), ..Default::default() };
+        let link = ShellLink { target: r"C:\Jogos\Lançador\bora.exe".into(), ..Default::default() };
         let b = shell_link(&link);
         // Only HasLinkInfo | IsUnicode: no empty strings are written.
         assert_eq!(u32_at(&b, 20), 0x82);
         let li = 76;
-        assert_eq!(cstr(&b, li + u32_at(&b, li + 16) as usize), r"C:\Jogos\Lan?ador\rl.exe");
+        assert_eq!(cstr(&b, li + u32_at(&b, li + 16) as usize), r"C:\Jogos\Lan?ador\bora.exe");
         assert_eq!(wstr(&b, li + u32_at(&b, li + 28) as usize), link.target);
         assert_eq!(&b[li + u32_at(&b, li) as usize..], &[0, 0, 0, 0]);
     }

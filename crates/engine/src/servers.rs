@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use rl_resources::servers;
-pub use rl_resources::servers::{AcceptsTextures, Server};
-pub use rl_serverping::Status;
+use bora_resources::servers;
+pub use bora_resources::servers::{AcceptsTextures, Server};
+pub use bora_serverping::Status;
 
 fn file(dir: Option<&Path>, instance: &str) -> Result<PathBuf> {
     let data = crate::open_data(dir)?;
@@ -34,13 +34,13 @@ pub fn save(dir: Option<&Path>, instance: &str, old: &[Server], new: &[Server]) 
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    rl_config::fsx::atomic_write(&file, &servers::to_bytes(new)).with_context(|| format!("writing {}", file.display()))
+    bora_config::fsx::atomic_write(&file, &servers::to_bytes(new)).with_context(|| format!("writing {}", file.display()))
 }
 
 /// `ServerPingTask` for an address as the list has it (`MinecraftTarget::parse`).
 pub async fn status(address: &str) -> std::result::Result<Status, String> {
-    let target = rl_launch::MinecraftTarget::parse(address, false);
-    rl_serverping::ping(&target.address, target.port, rl_serverping::DEFAULT_TIMEOUT).await
+    let target = bora_launch::MinecraftTarget::parse(address, false);
+    bora_serverping::ping(&target.address, target.port, bora_serverping::DEFAULT_TIMEOUT).await
 }
 
 /// `ServersModel::queryServersStatus`: pings them all, at most

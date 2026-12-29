@@ -9,8 +9,8 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use rl_net::checksum::{digest_hex, Algorithm};
-use rl_net::{Download, DownloadOutcome, MetaCache, NetJob, Sink};
+use bora_net::checksum::{digest_hex, Algorithm};
+use bora_net::{Download, DownloadOutcome, MetaCache, NetJob, Sink};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -105,13 +105,13 @@ impl MetaFiles {
     }
 
     /// Load `index.json` and `<uid>/index.json`, verified against it.
-    pub async fn load_list(&self, uid: &str, mode: NetMode) -> Result<rl_meta::index::VersionList, MetaError> {
+    pub async fn load_list(&self, uid: &str, mode: NetMode) -> Result<bora_meta::index::VersionList, MetaError> {
         let index = self.load("index.json", "", mode, false).await?;
-        let index = rl_meta::index::MetaIndex::parse(&index).map_err(|_| MetaError::Invalid("index.json".into()))?;
+        let index = bora_meta::index::MetaIndex::parse(&index).map_err(|_| MetaError::Invalid("index.json".into()))?;
         let pkg = index.get(uid).ok_or_else(|| MetaError::NotListed(uid.to_owned()))?;
         let list_rel = format!("{uid}/index.json");
         let list = self.load(&list_rel, &pkg.sha256, mode, false).await?;
-        rl_meta::index::VersionList::parse(&list).map_err(|_| MetaError::Invalid(list_rel))
+        bora_meta::index::VersionList::parse(&list).map_err(|_| MetaError::Invalid(list_rel))
     }
 
     /// `load_list`, then `<uid>/<version>.json`, verified against the list.

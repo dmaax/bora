@@ -1,10 +1,10 @@
-//! The worlds tab, over `rl_engine::worlds`.
+//! The worlds tab, over `bora_engine::worlds`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::worlds::{self, World};
+use bora_engine::worlds::{self, World};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::downloads::Selected;
@@ -186,13 +186,13 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         let Some(ui) = weak.upgrade() else { return };
         let state = shared.borrow();
         let Some(world) = usize::try_from(ui.get_world_selected()).ok().and_then(|w| state.worlds.get(w)) else { return };
-        let Some((name, command)) = rl_engine::tools::world_tool_names(Some(&dir)).ok().and_then(|t| t.into_iter().nth(i as usize)) else { return };
+        let Some((name, command)) = bora_engine::tools::world_tool_names(Some(&dir)).ok().and_then(|t| t.into_iter().nth(i as usize)) else { return };
         // worldSafetyNagQuestion: Prism asks; here a running game refuses (D-043).
         if picked().is_none_or(|p| p.running) {
             ui.set_status_text(format!("{name}: changing a world while Minecraft is running is potentially unsafe. Close the game first.").into());
             return;
         }
-        let text = match rl_engine::tools::launch_world_tool(Some(&dir), &state.instance, &world.folder, &command) {
+        let text = match bora_engine::tools::launch_world_tool(Some(&dir), &state.instance, &world.folder, &command) {
             Ok(()) => format!("Started {name}"),
             Err(e) => format!("Tool failed to start! {e:#}"),
         };

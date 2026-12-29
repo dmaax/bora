@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_instance::pack::PackProfileFile;
+use bora_instance::pack::PackProfileFile;
 
 use crate::profile::LaunchProfile;
 use crate::runtime::RuntimeContext;
@@ -17,7 +17,7 @@ pub enum ProfileError {
     #[error("reading {path}: {source}")]
     Io { path: PathBuf, source: std::io::Error },
     #[error(transparent)]
-    Pack(#[from] rl_instance::pack::PackError),
+    Pack(#[from] bora_instance::pack::PackError),
     #[error(transparent)]
     Json(#[from] crate::json::JsonError),
 }

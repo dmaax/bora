@@ -1,19 +1,19 @@
 //! Instance groups in `instgroups.json`: `InstanceList::setInstanceGroup`
 //! ("Change Group…", `MainWindow::on_actionChangeInstGroup_triggered`),
 //! `getGroups` and `on_GroupStateChanged` (a group header collapsed or
-//! expanded, saved as `hidden`). The file format is `rl_instance::groups`.
+//! expanded, saved as `hidden`). The file format is `bora_instance::groups`.
 
 use std::path::Path;
 
 use anyhow::Result;
-use rl_instance::groups::GroupList;
+use bora_instance::groups::GroupList;
 
 fn load(data: &Path) -> Result<GroupList> {
     Ok(GroupList::load(data, &data.join("instances"))?.0)
 }
 
 fn save(data: &Path, groups: &GroupList) -> Result<()> {
-    rl_config::fsx::atomic_write(&GroupList::path(data), &groups.to_bytes())?;
+    bora_config::fsx::atomic_write(&GroupList::path(data), &groups.to_bytes())?;
     Ok(())
 }
 
@@ -33,7 +33,7 @@ pub fn list(dir: Option<&Path>) -> Result<GroupList> {
 pub fn choices(dir: Option<&Path>) -> Result<Vec<String>> {
     let groups = list(dir)?;
     let mut names: Vec<String> = groups.groups.iter().filter(|(_, g)| !g.instances.is_empty()).map(|(n, _)| n.clone()).collect();
-    names.sort_by(|a, b| rl_instance::sort::locale_cmp(a, b).then_with(|| a.cmp(b)));
+    names.sort_by(|a, b| bora_instance::sort::locale_cmp(a, b).then_with(|| a.cmp(b)));
     names.insert(0, String::new());
     Ok(names)
 }

@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use rl_net::{Download, DownloadOutcome, NetJob, Sink};
+use bora_net::{Download, DownloadOutcome, NetJob, Sink};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 

@@ -1,5 +1,5 @@
 [package]
-name = "rl-serverping"
+name = "bora-serverping"
 description = "Minecraft server status: Server List Ping and the _minecraft._tcp SRV lookup (Prism's McClient/McResolver)"
 version.workspace = true
 edition.workspace = true

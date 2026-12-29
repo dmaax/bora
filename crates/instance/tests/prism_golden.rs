@@ -4,7 +4,7 @@
 
 use std::path::PathBuf;
 
-use rl_instance::pack::PackProfileFile;
+use bora_instance::pack::PackProfileFile;
 
 #[test]
 fn prism_written_mmc_pack_roundtrips() {

@@ -11,9 +11,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail, ensure};
-use rl_instance::pack::{ComponentEntry, PackProfileFile};
-use rl_meta::version_file::VersionFile;
-pub use rl_meta::{Problem, ProblemSeverity};
+use bora_instance::pack::{ComponentEntry, PackProfileFile};
+use bora_meta::version_file::VersionFile;
+pub use bora_meta::{Problem, ProblemSeverity};
 use serde_json::{Map, Value, json};
 
 /// One row of the version page.
@@ -57,13 +57,13 @@ impl Instance {
         let data = crate::open_data(dir)?;
         let root = crate::find_instance(&data.path, &data.global, instance)?;
         let pack = PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
-        let settings = rl_config::InstanceSettings::new(rl_config::SettingsFile::load(&root.join("instance.cfg"), rl_config::Flavor::native())?);
+        let settings = bora_config::InstanceSettings::new(bora_config::SettingsFile::load(&root.join("instance.cfg"), bora_config::Flavor::native())?);
         let auto_update = settings.get("UseLatestMinecraftVersion", &data.global)?.to_bool();
         Ok(Instance { root, meta: data.path.join("meta"), pack, auto_update })
     }
 
     fn save(&self) -> Result<()> {
-        Ok(rl_config::fsx::atomic_write(&self.root.join("mmc-pack.json"), &self.pack.to_bytes())?)
+        Ok(bora_config::fsx::atomic_write(&self.root.join("mmc-pack.json"), &self.pack.to_bytes())?)
     }
 
     fn patches(&self) -> PathBuf {
@@ -85,7 +85,7 @@ impl Instance {
 
     /// `Index::hasUid`: the metadata index knows the component.
     fn meta_knows(&self, uid: &str) -> bool {
-        std::fs::read(self.meta.join("index.json")).ok().and_then(|d| rl_meta::index::MetaIndex::parse(&d).ok()).is_some_and(|i| i.get(uid).is_some())
+        std::fs::read(self.meta.join("index.json")).ok().and_then(|d| bora_meta::index::MetaIndex::parse(&d).ok()).is_some_and(|i| i.get(uid).is_some())
     }
 
     /// `Component::getVersionFile`: the custom file, otherwise the metadata.
@@ -102,7 +102,7 @@ impl Instance {
         ensure!(!self.pack.components.iter().any(|c| c.uid == uid), "{uid} is already a component");
         std::fs::create_dir_all(self.patches())?;
         // `versionFileToJson(f).toJson()`
-        rl_config::fsx::atomic_write(&self.patch(&uid), rl_qtjson::to_indented(file).as_bytes())?;
+        bora_config::fsx::atomic_write(&self.patch(&uid), bora_qtjson::to_indented(file).as_bytes())?;
         // `Component(parent, uid, file)`: no version of its own, the file's cached.
         self.pack.components.push(ComponentEntry { uid, cached_version: text("version"), cached_name: text("name"), ..Default::default() });
         self.save()
@@ -110,8 +110,8 @@ impl Instance {
 }
 
 /// Without a Java: only the system matters to which files a library has.
-pub(crate) fn runtime() -> rl_meta::RuntimeContext {
-    rl_meta::RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: rl_meta::RuntimeContext::current_system().into() }
+pub(crate) fn runtime() -> bora_meta::RuntimeContext {
+    bora_meta::RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: bora_meta::RuntimeContext::current_system().into() }
 }
 
 /// `Component::canBeDisabled`
@@ -242,7 +242,7 @@ pub fn remove(dir: Option<&Path>, instance: &str, uid: &str) -> Result<()> {
     let jarmods = inst.root.join("jarmods");
     let mut kept = Vec::new();
     for jar_mod in file.iter().flat_map(|f| &f.jar_mods).filter(|l| l.is_local()) {
-        let mut files = rl_meta::library::ApplicableFiles::default();
+        let mut files = bora_meta::library::ApplicableFiles::default();
         jar_mod.applicable_files(&ctx, &inst.meta, Some(&jarmods), &mut files);
         if let Some(path) = files.jar.first().filter(|p| p.exists())
             && std::fs::remove_file(path).is_err()
@@ -268,7 +268,7 @@ pub fn customize(dir: Option<&Path>, instance: &str, uid: &str) -> Result<()> {
     ensure!(!custom && file.is_some(), "{uid} cannot be customized");
     let meta: Value = serde_json::from_slice(&std::fs::read(inst.meta_file(c))?)?;
     std::fs::create_dir_all(inst.patches())?;
-    rl_config::fsx::atomic_write(&inst.patch(uid), rl_qtjson::to_indented(&meta).as_bytes())?;
+    bora_config::fsx::atomic_write(&inst.patch(uid), bora_qtjson::to_indented(&meta).as_bytes())?;
     Ok(())
 }
 
@@ -282,7 +282,7 @@ pub fn revert(dir: Option<&Path>, instance: &str, uid: &str) -> Result<()> {
 
 /// `QUuid::createUuid().toString(QUuid::WithoutBraces)`
 fn uuid() -> Result<String> {
-    let hex = rl_config::create_instance_uuid().map_err(|e| anyhow::anyhow!("system RNG unavailable: {e}"))?;
+    let hex = bora_config::create_instance_uuid().map_err(|e| anyhow::anyhow!("system RNG unavailable: {e}"))?;
     Ok(format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]))
 }
 
@@ -367,7 +367,7 @@ pub fn add_empty(dir: Option<&Path>, instance: &str, uid: &str, name: &str) -> R
     let name = name.trim();
     let uid = Some(uid.trim()).filter(|u| !u.is_empty()).map(str::to_owned).unwrap_or_else(|| suggested_uid(name));
     ensure!(!name.is_empty(), "the component needs a name");
-    ensure!(rl_meta::version_file::valid_uid(&uid), "\"{uid}\" is not a valid uid: use letters, digits, '-' and '_', separated by dots");
+    ensure!(bora_meta::version_file::valid_uid(&uid), "\"{uid}\" is not a valid uid: use letters, digits, '-' and '_', separated by dots");
     let mut inst = Instance::open(dir, instance)?;
     inst.append(&json!({ "formatVersion": 1, "name": name, "uid": uid, "version": "1" }))
 }
@@ -395,7 +395,7 @@ pub fn import_components(dir: Option<&Path>, instance: &str, files: &[PathBuf]) 
         };
         let file = VersionFile::parse(&data, &source.display().to_string(), false).ok();
         let uid = file.as_ref().map_or_else(|| base_name(source), |f| f.uid.clone());
-        if !rl_meta::version_file::valid_uid(&uid) {
+        if !bora_meta::version_file::valid_uid(&uid) {
             failed.push(format!("{}: \"{uid}\" is not a valid uid", source.display()));
             continue;
         }
@@ -441,16 +441,16 @@ pub async fn reload(dir: Option<&Path>, instance: &str) -> Result<()> {
     let inst = Instance::open(dir, instance)?;
     let meta = crate::create::meta_files(&data).await?;
     let mut pack = inst.pack.clone();
-    crate::resolve_components(&mut pack, &inst.patches(), &data.path, &meta, rl_gamefiles::meta_files::NetMode::Online).await?;
+    crate::resolve_components(&mut pack, &inst.patches(), &data.path, &meta, bora_gamefiles::meta_files::NetMode::Online).await?;
     if pack != inst.pack {
-        rl_config::fsx::atomic_write(&inst.root.join("mmc-pack.json"), &pack.to_bytes())?;
+        bora_config::fsx::atomic_write(&inst.root.join("mmc-pack.json"), &pack.to_bytes())?;
     }
     Ok(())
 }
 
 /// `AccountList::anyAccountIsValid`: an account that owns Minecraft.
 fn any_account_is_valid(data: &Path) -> Result<bool> {
-    Ok(rl_auth::AccountStore::open(data, rl_auth::Keychain)?.accounts().any(|a| a.owns_minecraft()))
+    Ok(bora_auth::AccountStore::open(data, bora_auth::Keychain)?.accounts().any(|a| a.owns_minecraft()))
 }
 
 /// `VersionPage::on_actionDownload_All_triggered`: `MinecraftInstance::createUpdateTask`
@@ -467,15 +467,15 @@ pub async fn download_all(dir: Option<&Path>, instance: &str, say: &(dyn Fn(Stri
     let inst = Instance::open(dir, instance)?;
     // `FoldersTask`
     std::fs::create_dir_all(crate::game_root(&inst.root))?;
-    let settings = rl_config::InstanceSettings::new(rl_config::SettingsFile::load(&inst.root.join("instance.cfg"), rl_config::Flavor::native())?);
+    let settings = bora_config::InstanceSettings::new(bora_config::SettingsFile::load(&inst.root.join("instance.cfg"), bora_config::Flavor::native())?);
     let stored = |key: &str| settings.get(key, &data.global).map(|v| v.to_qstring()).unwrap_or_default();
     // The libraries of the Java the instance last ran with, as a launch picks them.
-    let ctx = rl_meta::RuntimeContext { java_architecture: stored("JavaArchitecture"), java_real_architecture: stored("JavaRealArchitecture"), ..runtime() };
-    let built = rl_meta::instance_profile::build(&inst.root, &inst.meta, &ctx)?;
-    let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-    let cache = std::sync::Arc::new(tokio::sync::Mutex::new(rl_net::MetaCache::with_prism_bases(&data.path)));
+    let ctx = bora_meta::RuntimeContext { java_architecture: stored("JavaArchitecture"), java_real_architecture: stored("JavaRealArchitecture"), ..runtime() };
+    let built = bora_meta::instance_profile::build(&inst.root, &inst.meta, &ctx)?;
+    let client = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let cache = std::sync::Arc::new(tokio::sync::Mutex::new(bora_net::MetaCache::with_prism_bases(&data.path)));
     cache.lock().await.load();
-    let job = std::sync::Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone())));
+    let job = std::sync::Arc::new(bora_net::NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone())));
     crate::update_game_files(&built, &ctx, &inst.root, &data.path, &data.global, &job, &cache, say).await?;
     say("Downloaded everything".into());
     Ok(())
@@ -601,7 +601,7 @@ mod tests {
 
         // The launch profile sees them.
         let ctx = runtime();
-        let built = rl_meta::instance_profile::build(&root, &dir.path().join("meta"), &ctx).unwrap();
+        let built = bora_meta::instance_profile::build(&root, &dir.path().join("meta"), &ctx).unwrap();
         assert_eq!((built.profile.jar_mods.len(), built.profile.agents.len()), (1, 1));
         assert!(built.profile.main_jar.as_ref().is_some_and(|j| j.is_local()));
 
@@ -682,7 +682,7 @@ mod tests {
         let (dir, root) = instance(r#"{"uid":"net.minecraft","version":"1.21.4","important":true}"#);
         let d = Some(dir.path());
         let (base, log) = serve(JAR).await;
-        let sha1 = rl_net::checksum::digest_hex(rl_net::Algorithm::Sha1, JAR);
+        let sha1 = bora_net::checksum::digest_hex(bora_net::Algorithm::Sha1, JAR);
         fs::create_dir_all(root.join("patches")).unwrap();
         let patch = format!(
             r#"{{"formatVersion":1,"uid":"net.minecraft","name":"Minecraft","version":"1.21.4","mainClass":"Main","libraries":[{{"name":"com.example:lib:1","downloads":{{"artifact":{{"path":"com/example/lib/1/lib-1.jar","url":"{base}/lib.jar","sha1":"{sha1}","size":{}}}}}}}]}}"#,
@@ -697,7 +697,7 @@ mod tests {
         let refused = download_all(d, "a", &say).await.unwrap_err();
         assert!(format!("{refused}").starts_with("Cannot download Minecraft or update instances unless you have at least one account added."));
         let accounts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12/vanilla-1.7.10/after/accounts.json");
-        fs::copy(accounts, dir.path().join(rl_auth::store::FILE_NAME)).unwrap();
+        fs::copy(accounts, dir.path().join(bora_auth::store::FILE_NAME)).unwrap();
 
         download_all(d, "a", &say).await.unwrap();
         assert_eq!(fs::read(dir.path().join("libraries/com/example/lib/1/lib-1.jar")).unwrap(), JAR);

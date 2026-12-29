@@ -1,11 +1,11 @@
 //! The "Create shortcut" dialog (`ui/dialogs/CreateShortcutDialog.cpp`), over
-//! `rl_engine::shortcuts`.
+//! `bora_engine::shortcuts`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::shortcuts::{self, Locations, Platform, Request, Target};
+use bora_engine::shortcuts::{self, Locations, Platform, Request, Target};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;
@@ -58,20 +58,20 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         let dialog = ui.global::<ShortcutState>();
         let locations = Locations::current();
         let targets = targets(&locations, shortcuts::is_flatpak());
-        let key = rl_engine::instances::list(Some(&dir)).ok().and_then(|l| l.into_iter().find(|l| l.id == instance.id)).map(|l| l.icon_key).unwrap_or_default();
+        let key = bora_engine::instances::list(Some(&dir)).ok().and_then(|l| l.into_iter().find(|l| l.id == instance.id)).map(|l| l.icon_key).unwrap_or_default();
         dialog.set_icon(icons.borrow_mut().image(&key));
         dialog.set_instance_name(instance.name.as_str().into());
         dialog.set_places(strings(targets.iter().map(|t| label(*t).to_owned())));
         dialog.set_place(0);
         dialog.set_name("".into());
         // Populate accounts: the default one is selected.
-        let accounts = rl_engine::account::accounts(Some(&dir)).unwrap_or_default();
+        let accounts = bora_engine::account::accounts(Some(&dir)).unwrap_or_default();
         dialog.set_account(accounts.iter().position(|(_, default)| *default).unwrap_or(0) as i32);
         dialog.set_override_account(false);
         let names: Vec<String> = accounts.into_iter().map(|(n, _)| n).collect();
         dialog.set_accounts(strings(names.clone()));
         // Populate worlds: "World Name [Game Mode] - Last Played: DateTime".
-        let worlds = if shortcuts::joins_worlds(Some(&dir), &instance.id) { rl_engine::worlds::list(Some(&dir), &instance.id).unwrap_or_default() } else { Vec::new() };
+        let worlds = if shortcuts::joins_worlds(Some(&dir), &instance.id) { bora_engine::worlds::list(Some(&dir), &instance.id).unwrap_or_default() } else { Vec::new() };
         dialog.set_worlds(strings(worlds.iter().map(|w| format!("{} [{}] - Last Played: {}", w.name, w.game_mode, w.last_played()))));
         dialog.set_world_names(strings(worlds.iter().map(|w| w.name.clone())));
         dialog.set_world(if worlds.is_empty() { -1 } else { 0 });

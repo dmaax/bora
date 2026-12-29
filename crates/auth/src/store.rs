@@ -1,4 +1,4 @@
-//! Our account list: `rl-accounts.json`, in Prism's accounts.json v3 schema. The
+//! Our account list: `bora-accounts.json`, in Prism's accounts.json v3 schema. The
 //! only secret kept is the Microsoft refresh token, in the OS keychain; the file
 //! holds `{"keyring": "<entry id>"}` in its place (D-008, D-016).
 //! Prism's own `accounts.json` is never written.
@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use crate::data::{Account, AccountType, Token};
 
-pub const FILE_NAME: &str = "rl-accounts.json";
-const SERVICE: &str = "rl-launcher"; // working name, D-012
+pub const FILE_NAME: &str = "bora-accounts.json";
+const SERVICE: &str = "bora"; // product name, D-012
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -75,7 +75,7 @@ pub struct AccountStore<S = Keychain> {
 }
 
 fn new_key() -> Result<String, StoreError> {
-    rl_config::create_instance_uuid().map_err(|e| StoreError::Io(std::io::Error::other(e.to_string())))
+    bora_config::create_instance_uuid().map_err(|e| StoreError::Io(std::io::Error::other(e.to_string())))
 }
 
 impl<S: SecretStore> AccountStore<S> {
@@ -211,7 +211,7 @@ impl<S: SecretStore> AccountStore<S> {
                 v
             })
             .collect();
-        let text = rl_qtjson::to_indented(&json!({ "formatVersion": 3, "accounts": accounts }));
-        Ok(rl_config::fsx::atomic_write(&self.path, text.as_bytes())?)
+        let text = bora_qtjson::to_indented(&json!({ "formatVersion": 3, "accounts": accounts }));
+        Ok(bora_config::fsx::atomic_write(&self.path, text.as_bytes())?)
     }
 }

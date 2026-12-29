@@ -14,7 +14,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use rl_nbt::{read_compound, write_compound, Value};
+use bora_nbt::{read_compound, write_compound, Value};
 
 pub const FILE_NAME: &str = "servers.dat";
 
@@ -90,8 +90,8 @@ impl Server {
 }
 
 /// `ServersModel::load` — read `<game_root>/servers.dat`.
-pub fn load(path: &Path) -> Result<Vec<Server>, rl_nbt::NbtError> {
-    let data = std::fs::read(path).map_err(|_| rl_nbt::NbtError::Eof { at: 0 })?;
+pub fn load(path: &Path) -> Result<Vec<Server>, bora_nbt::NbtError> {
+    let data = std::fs::read(path).map_err(|_| bora_nbt::NbtError::Eof { at: 0 })?;
     let (_name, root) = read_compound(&data)?;
     let Some(servers) = root.as_compound().and_then(|c| c.get("servers")) else { return Ok(Vec::new()) };
     let Some(list) = servers.as_list() else { return Ok(Vec::new()) };

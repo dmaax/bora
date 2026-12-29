@@ -12,7 +12,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 | 1 Research | **Done** | `FEATURE_PARITY.md`, `DATA_MODEL.md`; deeper reads per area as work reaches it (tag 12.0.0). |
 | 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
 | 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
-| 4 UI | **Started** | D-004 accepted: Slint. `api` + `engine` crates, `rl-gui` main window (instance list, launch, live console) — M15. |
+| 4 UI | **Started** | D-004 accepted: Slint. `api` + `engine` crates, GUI (`bora`) main window (instance list, launch, live console) — M15. |
 | 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
 | 7 Audit | Not started | |
@@ -39,9 +39,9 @@ Status counts: run `python3 scripts/parity_status.py`.
 | Capture → golden fixtures (launch argv/cwd/stdin/env, Java checker call, auth requests, files Prism wrote) | Working | `tests/parity/capture.py`, `tests/fixtures/prism-12/vanilla-1.21.4/` |
 | Golden: Qt-written `instance.cfg` / `prismlauncher.cfg` re-saved byte-identically | **Pass** | `crates/config/tests/prism_golden.rs` |
 | Golden: Prism-written `mmc-pack.json` re-serialised byte-identically | **Pass** | `crates/instance/tests/prism_golden.rs` |
-| `rl-qtjson` (QJsonDocument Indented/Compact writer) | Implemented | `crates/qtjson` |
-| `rl-paths` (data-dir resolution incl. portable/env/Snap/Flatpak candidates) | Implemented, unit-tested | `crates/paths` |
-| `rl-instance::pack` (`mmc-pack.json` model incl. `cachedVolatile`/`volatile` quirk) | Implemented | `crates/instance` |
+| `bora-qtjson` (QJsonDocument Indented/Compact writer) | Implemented | `crates/qtjson` |
+| `bora-paths` (data-dir resolution incl. portable/env/Snap/Flatpak candidates) | Implemented, unit-tested | `crates/paths` |
+| `bora-instance::pack` (`mmc-pack.json` model incl. `cachedVolatile`/`volatile` quirk) | Implemented | `crates/instance` |
 
 Findings from the first oracle run (all must be reproduced):
 - After a launch Prism writes **every** instance setting into `instance.cfg`, including
@@ -64,9 +64,9 @@ LiteLoader 1.12.2; `tricky-settings`.
 | Test | Result |
 |---|---|
 | 24 Qt-written `.cfg` files re-saved byte-identically (`crates/config/tests/prism_golden.rs`) | Pass |
-| `tricky-settings`: values Prism *used* (launch argv/stdin/env) equal what `rl-config` reads (`prism_read_semantics.rs`) | Pass |
+| `tricky-settings`: values Prism *used* (launch argv/stdin/env) equal what `bora-config` reads (`prism_read_semantics.rs`) | Pass |
 | 12 Prism-written `mmc-pack.json` re-serialised byte-identically | Pass |
-| `rl-instance`: discovery + `instgroups.json` | Unit-tested (no oracle yet: Prism only writes groups on UI changes) |
+| `bora-instance`: discovery + `instgroups.json` | Unit-tested (no oracle yet: Prism only writes groups on UI changes) |
 
 More findings (to reproduce in the launch pipeline):
 - Launch script `traits` lines come from a `QSet`: order varies between runs; compare as a set.
@@ -83,7 +83,7 @@ More findings (to reproduce in the launch pipeline):
   uses the jar-modded `minecraft.jar`.
 - Forge ≥1.13 and NeoForge launch through `io.github.zekerzhayard.forgewrapper.installer.Main`.
 
-### M4 — `rl-meta`: version files and LaunchProfile (2026-12-01)
+### M4 — `bora-meta`: version files and LaunchProfile (2026-12-01)
 
 | Part | Prism source | Tests |
 |---|---|---|
@@ -100,7 +100,7 @@ Fixtures now also contain the exact meta version files each scenario resolved
 (`index.json`, `<uid>/index.json`), `ComponentUpdateTask` dependency resolution,
 native extraction (`ExtractNatives`), jar-mod building (`ModMinecraftJar`).
 
-### M5 — `rl-launch`: launch command construction (2026-12-01)
+### M5 — `bora-launch`: launch command construction (2026-12-01)
 
 Pure functions, no spawning: `java_arguments`, `extra_arguments`,
 `minecraft_arguments` (token replacement), `launch_script`, `game_command`
@@ -135,8 +135,8 @@ server SRV lookup, MangoHud with a real library, switcheroo GPU env.
 
 | Part | Prism source | Tests |
 |---|---|---|
-| `rl_meta::resolve` — `ComponentUpdateTask` resolution (load files, `updateCachedData`, gather/compose requirements, trivial removals of volatile dependency-only components, add missing deps at the first dependee's index in uid order, change dependency-only versions, recurse) | `minecraft/ComponentUpdateTask.cpp`, `Component.cpp`, `PackProfile.cpp` | **oracle**: every scenario's input `mmc-pack.json` resolves to the byte-identical file Prism wrote (21/21; `offline-mode` compared to the online result, D-014). Mutation (append instead of insert) → 21 failures. |
-| `rl_meta::index` — `index.json`, `<uid>/index.json`, format version rules, newest-first ordering, `recommended`, `getRecommendedForParent`, `getLatestForParent`, `getLatest` | `meta/JsonFormat.cpp`, `meta/VersionList.cpp` | real index snapshot (`tests/fixtures/prism-meta-index`, gzip) parses; selections consistent with the oracle scenarios |
+| `bora_meta::resolve` — `ComponentUpdateTask` resolution (load files, `updateCachedData`, gather/compose requirements, trivial removals of volatile dependency-only components, add missing deps at the first dependee's index in uid order, change dependency-only versions, recurse) | `minecraft/ComponentUpdateTask.cpp`, `Component.cpp`, `PackProfile.cpp` | **oracle**: every scenario's input `mmc-pack.json` resolves to the byte-identical file Prism wrote (21/21; `offline-mode` compared to the online result, D-014). Mutation (append instead of insert) → 21 failures. |
+| `bora_meta::index` — `index.json`, `<uid>/index.json`, format version rules, newest-first ordering, `recommended`, `getRecommendedForParent`, `getLatestForParent`, `getLatest` | `meta/JsonFormat.cpp`, `meta/VersionList.cpp` | real index snapshot (`tests/fixtures/prism-meta-index`, gzip) parses; selections consistent with the oracle scenarios |
 
 Prism bug found by the oracle and deliberately not reproduced: offline-mode launches
 fail component resolution and start the game without LWJGL (D-014).
@@ -145,7 +145,7 @@ Not yet: fetching/caching meta over HTTP (with sha256 check against the index), 
 UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedCompatible`,
 `…ImportantChanged`, `…Remove`).
 
-### M7 — `rl-net`: download engine and metacache (2026-12-01)
+### M7 — `bora-net`: download engine and metacache (2026-12-01)
 
 | Part | Prism source | Tests |
 |---|---|---|
@@ -157,7 +157,7 @@ UI-driven update actions (`UpdateActionChangeVersion`, `…LatestRecommendedComp
 Not yet: API header proxies (CurseForge key, Modrinth token), paste upload,
 `ProxyType` settings wiring, downloads for the game itself (next).
 
-### M8 — `rl-gamefiles`: game file update (2026-12-01)
+### M8 — `bora-gamefiles`: game file update (2026-12-01)
 
 | Part | Prism source | Tests |
 |---|---|---|
@@ -166,7 +166,7 @@ Not yet: API header proxies (CurseForge key, Modrinth token), paste upload,
 | `plan::plan_asset_index`, `assets::{parse_index, plan_objects}` | `AssetUpdateTask`, `AssetsUtils` | **oracle** for the index id; unit test for objects (missing/size mismatch, duplicate hashes once) |
 | `run::Updater` (folders, eternal SHA-1-checked library cache entries, FML copy into `<game>/lib`, forced asset-index refresh, object downloads) | the four update tasks | end-to-end against a local server (files, metacache entries, no re-download on second run, local-missing is fatal) |
 | `meta_files::MetaFiles` (BaseEntity: local file if its SHA-256 matches, else download with SHA-256 + JSON validation; offline uses local only) | `meta/BaseEntity.cpp` | local server: chain index → list → version, offline reuse, tampered local file refetched, mismatching server file rejected and not kept |
-| **Live**: vanilla 1.21.4 libraries + asset index downloaded from the real Mojang servers | — | 71 libraries + index 19 **byte-identical** to the files Prism downloaded (`--ignored`, needs `RL_ORACLE_CACHE`) |
+| **Live**: vanilla 1.21.4 libraries + asset index downloaded from the real Mojang servers | — | 71 libraries + index 19 **byte-identical** to the files Prism downloaded (`--ignored`, needs `BORA_ORACLE_CACHE`) |
 
 Deliberate improvement (D-015): legacy FML libraries are SHA-1 verified (Prism has
 the hashes but does not check them).
@@ -180,8 +180,8 @@ launch task, progress reporting to a UI.
 | Part | Prism source | Tests |
 |---|---|---|
 | In-JVM helper `NewLaunch.jar` / `NewLaunchLegacy.jar` and `JavaCheck.jar`, vendored from Prism 12.0.0 (D-005), built as Java 7 bytecode in a JDK 8 container (`java/build.sh`) | `libraries/launcher`, `libraries/javacheck` | class sets identical to the jars shipped in the Prism AppImage |
-| `rl_launch::runtime` — `create_game_folders`, `java_signature`, `check_java`/`parse_java_check`, `extract_natives` (all entries like 12.0.0, `.jnilib`→`.dylib`, **path-traversal and symlink entries rejected**), `remove_natives`, `reconstruct_assets`, `spawn_game` (script + `launch` on stdin, stdout/stderr lines) | `CreateGameFolders`, `CheckJava`, `JavaChecker`, `ExtractNatives`, `ReconstructAssets`, `LauncherPartLaunch` | unit tests incl. a malicious native jar |
-| `apps/cli` — `rl [-d DIR] launch <id> --offline <name>`: data dir, settings, discovery, meta chain + resolution (saves `mmc-pack.json`), Java check writing `Java*` settings, compatibility check, library / FML / asset update, natives, assets, command, launch, play-time and `lastLaunchTime` | `createLaunchTask` | **E2E** (`tests/e2e/run.sh`): real OpenJDK 21 + Xvfb + Mesa launches vanilla 1.21.4 to the title screen (texture atlases created, screenshot captured) |
+| `bora_launch::runtime` — `create_game_folders`, `java_signature`, `check_java`/`parse_java_check`, `extract_natives` (all entries like 12.0.0, `.jnilib`→`.dylib`, **path-traversal and symlink entries rejected**), `remove_natives`, `reconstruct_assets`, `spawn_game` (script + `launch` on stdin, stdout/stderr lines) | `CreateGameFolders`, `CheckJava`, `JavaChecker`, `ExtractNatives`, `ReconstructAssets`, `LauncherPartLaunch` | unit tests incl. a malicious native jar |
+| `apps/cli` — `bora-cli [-d DIR] launch <id> --offline <name>`: data dir, settings, discovery, meta chain + resolution (saves `mmc-pack.json`), Java check writing `Java*` settings, compatibility check, library / FML / asset update, natives, assets, command, launch, play-time and `lastLaunchTime` | `createLaunchTask` | **E2E** (`tests/e2e/run.sh`): real OpenJDK 21 + Xvfb + Mesa launches vanilla 1.21.4 to the title screen (texture atlases created, screenshot captured) |
 
 Known gaps: Microsoft accounts (offline only), auto Java download, no log
 level parsing, no crash detection, legacy/loader E2E runs not done. (Jar mods
@@ -218,9 +218,9 @@ Java location override is off, exactly like Prism.
 
 | Part | Prism source | Tests |
 |---|---|---|
-| `rl_launch::jarmods::create_modded_jar` — reverse component order, `addedFiles` dedup, `.disabled` skipped, zip/single-file/folder mods, source jar merged last with the `META-INF` filter, target deleted on failure; `mod_minecraft_jar` (bin folder, stale jar removal) and `remove_modded_jar` (`finalize`) | `minecraft/launch/ModMinecraftJar.cpp`, `MMCZip.cpp::createModdedJar/mergeZipFiles`, `minecraft/mod/Resource.cpp` (type detection), Prism's error strings | unit (merge precedence, META-INF filter, disabled, folder/single-file, unknown type incl. missing files, stale rebuild, finalize removal, no-op without mods) |
-| **Oracle**: fakejava now records the entry list (name, size, crc32) of the `bin/minecraft.jar` Prism built while the "game" runs (Prism deletes the jar again at finalize); re-ran `forge-1.5.2` → fixture `launch.json` gained `main_jar` (3088 entries, META-INF from the mod itself survives) | — | `crates/launch/tests/modded_jar_vs_oracle.rs` (`--ignored`, needs `RL_ORACLE_CACHE`): our build from the same inputs (fixture meta + oracle-cache universal/client jars) is **identical in name, size, crc32 and order** |
-| `rl_launch::runtime::run_launch_command` — `substituteVariables`, program+args split, game-root cwd, output lines returned, Prism's success/failure messages | `launch/steps/LaunchCommand.cpp`, `LoggedProcess.cpp` | tokio unit test (variable substitution, env passing, cwd, success + both failure modes with Prism's exact strings) |
+| `bora_launch::jarmods::create_modded_jar` — reverse component order, `addedFiles` dedup, `.disabled` skipped, zip/single-file/folder mods, source jar merged last with the `META-INF` filter, target deleted on failure; `mod_minecraft_jar` (bin folder, stale jar removal) and `remove_modded_jar` (`finalize`) | `minecraft/launch/ModMinecraftJar.cpp`, `MMCZip.cpp::createModdedJar/mergeZipFiles`, `minecraft/mod/Resource.cpp` (type detection), Prism's error strings | unit (merge precedence, META-INF filter, disabled, folder/single-file, unknown type incl. missing files, stale rebuild, finalize removal, no-op without mods) |
+| **Oracle**: fakejava now records the entry list (name, size, crc32) of the `bin/minecraft.jar` Prism built while the "game" runs (Prism deletes the jar again at finalize); re-ran `forge-1.5.2` → fixture `launch.json` gained `main_jar` (3088 entries, META-INF from the mod itself survives) | — | `crates/launch/tests/modded_jar_vs_oracle.rs` (`--ignored`, needs `BORA_ORACLE_CACHE`): our build from the same inputs (fixture meta + oracle-cache universal/client jars) is **identical in name, size, crc32 and order** |
+| `bora_launch::runtime::run_launch_command` — `substituteVariables`, program+args split, game-root cwd, output lines returned, Prism's success/failure messages | `launch/steps/LaunchCommand.cpp`, `LoggedProcess.cpp` | tokio unit test (variable substitution, env passing, cwd, success + both failure modes with Prism's exact strings) |
 | CLI: Pre-Load before meta load, Pre-Launch after the Java checks, Post-Launch after the game exits; all three share the environment captured at task-assembly time (stored settings, empty profile — matching `LaunchCommand`'s ctor); jar mods built after the update tasks and removed after game exit / spawn failure (`finalizeSteps` runs on failure too); play-time writes before the Post-Launch command, natives/jar removal after it (`finalizeSteps` order) | `MinecraftInstance::createLaunchTask` step order, `LaunchTask::finalizeSteps` | offline smoke: `tricky-settings` through fakejava with the commands redirected into the instance dir — captured prelaunch/postexit envs match the fixture byte-for-byte (all 10 keys incl. `INST_NAME` with quotes/commas/unicode, `INST_JAVA_ARGS` without meta `+jvmArgs`); `forge-1.5.2` smoke: FML jar-mod flags in the JVM args, jar built and cleaned up |
 
 The commands' env semantics (computed before components/Java are known) were
@@ -230,7 +230,7 @@ LDR-02 pending its E2E run).
 
 ## M12 — Loader and legacy E2E matrix (2026-12-01)
 
-Real Minecraft launched by `rl` to the main menu, one run per family
+Real Minecraft launched by `bora-cli` to the main menu, one run per family
 (`tests/e2e/run.sh <out> <mc> [uid@version…]`, Xvfb + Mesa llvmpipe; the
 screenshot and game log land in `<out>`):
 
@@ -267,10 +267,10 @@ versions, legacy Forge 1.12- (coremod-heavy packs).
 
 | Part | Prism source | Tests |
 |---|---|---|
-| `rl_launch::logparse` — `MessageLevel` (names, `fromName`, `takeFromLine` for the in-JVM helper's `!![LEVEL]!` prefix, `takeFromLauncherLine`), `guess_level` (log4j `[thread/LEVEL]` regexp, old Forge markers, Exception/Caused by, `overwriting existing`, indentation continues the previous level) | `MessageLevel.h/.cpp`, `logs/LogParser.cpp` | unit, ported from Prism's `XmlLogs_test` cases |
+| `bora_launch::logparse` — `MessageLevel` (names, `fromName`, `takeFromLine` for the in-JVM helper's `!![LEVEL]!` prefix, `takeFromLauncherLine`), `guess_level` (log4j `[thread/LEVEL]` regexp, old Forge markers, Exception/Caused by, `overwriting existing`, indentation continues the previous level) | `MessageLevel.h/.cpp`, `logs/LogParser.cpp` | unit, ported from Prism's `XmlLogs_test` cases |
 | `LogParser` — line-at-a-time state machine: complete log4j `Event` extraction (attributes, milliseconds timestamp, CDATA **content** without markers, entity decoding in character data), partial-event buffering across lines, the `<log4j:eventually`/`>`w<` anti-regression scan path, missing-`logger`/`timestamp`/`message` errors with Prism's exact strings | `logs/LogParser.cpp` | unit ports of `parseEventTimestamp`/`parseAngleBrackets` + fixture test `crates/launch/tests/xml_logs.rs` against Prism's own `tests/testdata/TestLogs`: vanilla 1.21.5 (25 entries) and TerraFirmaGreg (945/869) — **level sequences identical to Prism's expected-levels files, all 4 cases** |
 | CLI console output: one `LogParser` per stdout/stderr (`LaunchTask::parseXmlLogs`), entries rendered as `[HH:mm:ss] [thread/LEVEL] [logger]: msg` (local time), plain lines through `takeFromLine`/`guess_level` with the shared previous-level state, `[Log4j Parse Error]` on parse failure | `LaunchTask::onLogLine/parseXmlLogs` | e2e: real vanilla 1.21.4 game output parsed in `game.log` |
-| Crash detection: signal or non-zero exit → `Process crashed.`/`Process exited with code N.` then `Game crashed.` fails the launch (Post-Launch step skipped, finalizeSteps still run) | `LoggedProcess::on_exit`, `LauncherPartLaunch::onState`, `LaunchTask::emitFailed` | smoke: fakejava exiting 255 → exact Prism messages, `rl` exit 1 |
+| Crash detection: signal or non-zero exit → `Process crashed.`/`Process exited with code N.` then `Game crashed.` fails the launch (Post-Launch step skipped, finalizeSteps still run) | `LoggedProcess::on_exit`, `LauncherPartLaunch::onState`, `LaunchTask::emitFailed` | smoke: fakejava exiting 255 → exact Prism messages, `bora-cli` exit 1 |
 
 Notes:
 - Prism's 12.0.0 copy of `XmlLogs_test::parseEventTimestamp` omits the second
@@ -325,15 +325,15 @@ D-004 accepted (M14) → the UI layer starts, shaped by `ARCHITECTURE.md` §5
   `main.rs` wholesale (all oracle-verified behaviour unchanged): the pipeline
   is now `launch(LaunchOptions, Arc<dyn EventSink>)` reporting through
   `EventSink` (launcher lines, parsed game lines, crashed). The CLI is a
-  thin front-end again (`rl_engine::run_launch`).
-- **`apps/gui`** (`rl-gui`, Slint per D-004): main window with the instance
+  thin front-end again (`bora_engine::run_launch`).
+- **`apps/gui`** (binary `bora`, Slint per D-004): main window with the instance
   list (discovery + names via the real settings stack), selection, launch
   button, live console with level colours fed by the engine's parsed
   `LogLine`s (channel → event-loop pump), status bar, busy/crashed state.
   Verified headless in the metrics container: window renders with content
   (screenshot vs empty-root baseline), runs a full offline lifecycle without
   crash. The GUI itself carries no business logic: every decision goes
-  through `rl-engine`/`rl-api`.
+  through `bora-engine`/`bora-api`.
 
 Status of the affected feature rows: this milestone makes the UI layer
 *exist* (INST-18 partial: flat list, no groups yet; console streaming works,
@@ -344,10 +344,10 @@ the extraction (CLI output identical on the smoke run).
 
 ## M16 — GUI v2: groups, console search, instance details (2026-12-02)
 
-Grows `rl-gui` (M15) toward the real main window:
+Grows the GUI (M15) toward the real main window:
 
 - **Grouped instance list** (`INST-04` UI half): rows interleaved with group
-  headers read from the real `instgroups.json` (`rl_instance::groups`, the
+  headers read from the real `instgroups.json` (`bora_instance::groups`, the
   oracle-verified parser from M2); ungrouped instances stay on top. Headers
   carry the group name; collapse is pending (row model keeps one flat list).
 - **Console search** (`LOG-03` partial): the search field filters the
@@ -358,26 +358,26 @@ Grows `rl-gui` (M15) toward the real main window:
   settings — read through the real settings stack on selection.
 - GUI carries no business logic (rule §5): discovery, groups, settings and
   parsing all come from the core crates; the launch pipeline runs in
-  `rl-engine` on a background thread, reporting through the channel pump.
+  `bora-engine` on a background thread, reporting through the channel pump.
 
 Verified headless in the metrics container with a 4-instance/2-group data
 dir: window renders with content (12.3 KB screenshot, group-header pixels
 present at the expected ~27k count for 3 headers × 30 px), full offline
 launch lifecycle without crash.
 
-## M17 — `rl-resources`: JSON text components + `pack.mcmeta` (2026-12-02)
+## M17 — `bora-resources`: JSON text components + `pack.mcmeta` (2026-12-02)
 
 First piece of the local-resources block (RES), ported with Prism's own test
 data as the evidence:
 
-- `rl_resources::process_component` — port of
+- `bora_resources::process_component` — port of
   `DataPackUtils::processComponent` (`LocalDataPackParseTask.cpp`):
   Minecraft JSON text components → the HTML-ish descriptions Prism shows.
   Parity semantics mirrored exactly: `underlined`/`strikethrough` inheritance
   with override, wrap order `<u>` inner → `<s>` → `<span style>`, explicit
   `font-weight: normal` resets when `bold: false`, `extra` must be an array,
   `QString::number` double formatting, `open_url`-only click events.
-- `rl_resources::process_mcmeta` (`PackMcmeta`) — port of `processMCMeta`:
+- `bora_resources::process_mcmeta` (`PackMcmeta`) — port of `processMCMeta`:
   `pack_format`, `min_format`/`max_format` (scalar → `(n, 0)`, array → first
   two), description rendered through `process_component`; invalid JSON or
   missing `pack` object → `None` (Prism marks the pack invalid).
@@ -390,13 +390,13 @@ mcmeta format parsing.
 
 This lands RES-02's description-rendering core (a quarter of the feature;
 the mod metadata formats themselves are still NI). The crate joins the
-workspace (`rl-resources` in `[workspace.dependencies]`).
+workspace (`bora-resources` in `[workspace.dependencies]`).
 
 ## M18 — Mod metadata parsing (2026-12-02)
 
-RES-02's core, ported from `LocalModParseTask.cpp` (`rl_resources::modmeta`):
+RES-02's core, ported from `LocalModParseTask.cpp` (`bora_resources::modmeta`):
 
-- `ModDetails` (+ `LoaderType`, `ModLicense` in `rl_resources::licenses`) —
+- `ModDetails` (+ `LoaderType`, `ModLicense` in `bora_resources::licenses`) —
   everything Prism shows about a mod.
 - `read_fabric_mod_info` — `fabric.mod.json`: authors as strings or
   `{name}` objects (schemaVersion ≥ 1), contact homepage/issues, license
@@ -436,7 +436,7 @@ nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
 - **Group collapse** (`INST-18` partial): headers clickable, collapsed
   groups keep only their header; state survives refreshes; list logic
   extracted to `apps/gui/src/list.rs` with unit tests.
-- **Instance creation** (`INST-05` core): `rl-instance::create` — port of
+- **Instance creation** (`INST-05` core): `bora-instance::create` — port of
   `VanillaCreationTask` + `InstanceList` staging/commit: staging dir under
   the data root, `instance.cfg` written through the settings machinery,
   `mmc-pack.json` with `net.minecraft` important=true + optional loader,
@@ -447,7 +447,7 @@ nilloader, litemod, `META-INF/MANIFEST.MF` version fallback.
 - **Console cap** (`LOG-04` partial): Prism's `ConsoleMaxLines` semantics —
   trim from the front past 100k lines.
 
-## M20 — `rl-resources::modfolder` — the resource folder model (2026-12-02)
+## M20 — `bora-resources::modfolder` — the resource folder model (2026-12-02)
 
 RES-01's core, ported from `ResourceFolderModel.cpp` (the base of the mods
 folder model) with Prism's own test as evidence:
@@ -492,7 +492,7 @@ are UI pieces on top).
 
 ## M22 — GUI v5: resource packs; pack parsing core (2026-12-02)
 
-- **`rl_resources::resourcepack`** — port of `DataPackUtils::process/
+- **`bora_resources::resourcepack`** — port of `DataPackUtils::process/
   processFolder/processZIP` (BasicInfoOnly) + the pack kinds:
   * resource pack — `pack.mcmeta` (M17's `process_mcmeta`, incl. JSON text
     component descriptions, pack_format/min/max);
@@ -511,7 +511,7 @@ are UI pieces on top).
   — name/description/format columns through the new parser, refresh,
   count in the title, empty state.
 
-## M23 — `rl-nbt` + `servers.dat` (2026-12-02)
+## M23 — `bora-nbt` + `servers.dat` (2026-12-02)
 
 - **`crates/nbt`** — Java Edition NBT (big-endian) read/write, the subset
   Prism's servers.dat handling uses: all 12 tag types, modified-UTF8 names,
@@ -519,7 +519,7 @@ are UI pieces on top).
   no-trailing-bytes check, plus the gzipped variant (`level.dat`).
   Wire format pinned by byte-level tests (root layout, servers list shape,
   End markers) and roundtrips of every scalar/array type.
-- **`rl_resources::servers`** — port of `ServersPage.cpp`'s `Server`
+- **`bora_resources::servers`** — port of `ServersPage.cpp`'s `Server`
   struct + `ServersModel::load`/`saveInternal`: `servers.dat` in the
   instance root — `name`/`ip` (trimmed on save, like the C++), `icon`
   (base64 PNG, written only when non-empty), `acceptTextures`
@@ -536,13 +536,13 @@ are UI pieces on top).
 - **`crates/auth`** — port of `minecraft/auth`: device-code login, silent refresh,
   Xbox Live → XSTS → Minecraft Services → entitlements → profile → skin, `accounts.json`
   v3 codec, account list with the refresh token in the OS keychain (D-016).
-- **Engine/CLI** — `rl login`, `rl accounts`, `rl logout <name>`, `rl launch <id>
+- **Engine/CLI** — `bora-cli login`, `bora-cli accounts`, `bora-cli logout <name>`, `bora-cli launch <id>
   [--profile NAME]`; the default or per-instance account is used otherwise. When the auth
   servers are unreachable the game starts offline. Tokens are censored in the console.
 - **Evidence**: against `mock-mcauth`, our refresh sends the same requests and yields the
   same account as the recorded Prism run (`dot-minecraft` scenario), and the session line
   of the launch script matches; Prism's `accounts.json` roundtrips byte for byte. The
-  keychain test (`cargo test -p rl-auth -- --ignored`) passed with gnome-keyring in a
+  keychain test (`cargo test -p bora-auth -- --ignored`) passed with gnome-keyring in a
   container. E2E vanilla 1.21.4 (offline player) still reaches the menu.
 - Not verified: a login against the real Microsoft services (needs D-007).
 - Not yet: browser login (AUTH-01), importing Prism's offline
@@ -553,7 +553,7 @@ are UI pieces on top).
 
 - **Player selector** (accounts or an offline name, remembered between starts; the chosen
   account becomes the default one) and **accounts dialog** (device-code login with cancel,
-  log out), over `rl_engine::account`.
+  log out), over `bora_engine::account`.
 - Launches now download missing files unless "Work offline" is checked (they never did),
   and launch errors are shown in the console and status bar (they were dropped).
 - Fixed: the status bar sat in the middle of the window; the palette is always dark, as
@@ -576,7 +576,7 @@ are UI pieces on top).
 - **`crates/modplatform`**: Modrinth v2 client (search, versions, projects), required
   dependencies (with Prism's Quilt/Fabric substitutions), verified downloads that replace
   the project's previous file, and packwiz metadata in `.index`.
-- **GUI**: "Download…" in the Mods and Resource Packs tabs, over `rl_engine::resources`.
+- **GUI**: "Download…" in the Mods and Resource Packs tabs, over `bora_engine::resources`.
   Both tabs now follow `.minecraft` instances, and the mod list ignores hidden entries.
 - Evidence: 8 tests over recorded API responses and Prism's packwiz test data. Manual run
   in a container against the real API: Mod Menu, Sodium Extra and their dependencies
@@ -691,7 +691,7 @@ are UI pieces on top).
 ## M37 — Worlds (2026-12-03)
 
 - **Worlds** tab (`engine::worlds`): list, copy, rename, back up, delete, import a zip, copy the seed.
-- `rl-nbt`: Java's modified UTF-8, a depth limit, and replacing one string of a gzipped file.
+- `bora-nbt`: Java's modified UTF-8, a depth limit, and replacing one string of a gzipped file.
 - Evidence: tests; manual run in a container with a world made by Minecraft 1.21.4: renamed, copied,
   backed up, deleted, and the imported backup was played. The file picker of Import was not exercised.
 - Missing: icons, data packs, world tools, joining a world from the list, world downloads.
@@ -743,7 +743,7 @@ are UI pieces on top).
 
 ## M43 — Server status (2026-12-28)
 
-- New crate `rl-serverping`: Server List Ping and `_minecraft._tcp` SRV resolution, ported from
+- New crate `bora-serverping`: Server List Ping and `_minecraft._tcp` SRV resolution, ported from
   `McClient.cpp`, `McResolver.cpp` and `ServerPingTask.cpp` (D-031). The servers tab pings in the
   background when shown, at most `NumberOfConcurrentTasks` at once, and shows players, version or
   the error, and the icon from `servers.dat`.
@@ -753,7 +753,7 @@ are UI pieces on top).
 
 ## M44 — Exporting instances (2026-12-28)
 
-- **Export…** (`engine::export`, `rl_instance::export`, `rl_modplatform::packexport`): the selected
+- **Export…** (`engine::export`, `bora_instance::export`, `bora_modplatform::packexport`): the selected
   instance as a Prism zip or a Modrinth pack (name, version, summary, disabled files as optional).
   `.packignore` and Prism's default exclusions apply. In packs, mods with metadata from an allowed
   host and files Modrinth knows by their sha512 are downloaded by the pack, the rest go into
@@ -765,7 +765,7 @@ are UI pieces on top).
 
 ## M45 — Instance list: icons, notes, sorting (2026-12-28)
 
-- **Icons** (`rl_instance::icons`, `engine::icons`): the built-in icons of Prism's `multimc.qrc`
+- **Icons** (`bora_instance::icons`, `engine::icons`): the built-in icons of Prism's `multimc.qrc`
   (licenses in `crates/instance/icons/NOTICE`), custom icons in `IconsDir`, a picker with categories,
   search, add, remove and open folder; launching saves `icon.png` into an existing game folder, as
   `createLaunchTask` does (oracle `dot-minecraft`).
@@ -779,10 +779,10 @@ are UI pieces on top).
 
 ## M46 — Importing instances and migration (2026-12-28)
 
-- **Import** (`rl_instance::import`, `engine::import`): Prism and MultiMC instances from a zip, a
+- **Import** (`bora_instance::import`, `engine::import`): Prism and MultiMC instances from a zip, a
   folder or a URL, root found as in `InstanceImportTask`, extracted safely; Modrinth packs go to
   the `.mrpack` importer; CurseForge (D-007) and Technic packs are refused with a message.
-- **Migration** (new crate `rl-migration`): finds Prism, PolyMC and MultiMC data, previews it
+- **Migration** (new crate `bora-migration`): finds Prism, PolyMC and MultiMC data, previews it
   without writing, copies it with `handleDataMigration`'s filter or opens it in place after a
   backup. D-034.
 - Evidence: tests (export then import from a file, a folder and a mock URL; each launcher's layout
@@ -807,11 +807,11 @@ are UI pieces on top).
 
 ## M48 — Technic modpacks (2026-12-29)
 
-- **Import** (`rl_modplatform::technic::processor`, `TechnicPackProcessor.cpp`): Technic zips and
+- **Import** (`bora_modplatform::technic::processor`, `TechnicPackProcessor.cpp`): Technic zips and
   folders are imported instead of refused: `bin/modpack.jar` (its `version.json`, or the jar as a
   jar mod with Forge from `forgeversion.properties`), `bin/version.json` (Forge, NeoForge, Fabric,
   Quilt), the pack in `minecraft/`, `iconKey` only when not `default`.
-- **Platform** (`rl_modplatform::technic`, `engine::technic`): trending, search, `#slug` and API URLs
+- **Platform** (`bora_modplatform::technic`, `engine::technic`): trending, search, `#slug` and API URLs
   with `build=multimc` and `cid` from `TechnicClientID` when set (empty by default); pack metadata;
   Solder builds (recommended selected); single-zip and Solder installs (md5 checked); the logo as
   the `technic_<slug>` icon. D-037.
@@ -846,7 +846,7 @@ are UI pieces on top).
   `FS::createShortcut`): Linux `.desktop` files as Prism writes them, the 64 px `icon.png`, desktop /
   applications menu (XDG) / other targets, macOS `.app` bundles, the `shortcuts` setting as compact
   JSON; deleting or trashing the instance takes its shortcuts along, undo brings them back.
-  `rl-gui` takes Prism's `-l/--launch <id|uuid>`, `-s`, `-w`, `-a`, `-o`. D-036.
+  `bora` takes Prism's `-l/--launch <id|uuid>`, `-s`, `-w`, `-a`, `-o`. D-036.
 - **Instance actions and Folders menu** (`MainWindow.cpp`): change group, instance folder, kill;
   the Folders menu entries in Prism's order, created as `openPath(…, true)` creates them.
 - **Collapsed groups** are saved as `hidden` / `ungrouped.hidden` in `instgroups.json`; an
@@ -860,7 +860,7 @@ are UI pieces on top).
 
 ## M51 — ATLauncher modpacks (2026-12-29)
 
-- **Platform** (`rl_modplatform::atlauncher`, `ATLPackIndex/Manifest/ShareCode.cpp`,
+- **Platform** (`bora_modplatform::atlauncher`, `ATLPackIndex/Manifest/ShareCode.cpp`,
   `AtlListModel/AtlFilterModel.cpp`): `packsnew.json` (public, non-system packs with a version),
   search (`#id`, name), the three sortings (`StringUtils::naturalCompare` for names), every
   `Configs.json` field Prism reads, share codes, logos in `cache/ATLauncherPacks/logos` (icon
@@ -884,7 +884,7 @@ are UI pieces on top).
 
 ## M52 — FTB modpacks (2026-12-29)
 
-- **FTB** (`rl_modplatform::ftb`, `engine::ftb`, `FTBPackManifest.cpp`, `FTBPackInstallTask.cpp`,
+- **FTB** (`bora_modplatform::ftb`, `engine::ftb`, `FTBPackManifest.cpp`, `FTBPackInstallTask.cpp`,
   `FtbListModel.cpp`, `FtbFilterModel.cpp`): the list from `modpack/all`, each pack one by one,
   versions newest first, sorting by plays/installs/name and the filter; install into `.minecraft`
   with sha1 checks, server-only files skipped; `net.minecraft` + the loader; `ManagedPack*=ftb`; the
@@ -909,7 +909,7 @@ are UI pieces on top).
 
 ## M53 — Themes, menu bar, drag and drop (2026-12-29)
 
-- **Themes** (`rl_engine::themes`, `ui/themes/*`): System, Dark and Bright with Prism's palettes,
+- **Themes** (`bora_engine::themes`, `ui/themes/*`): System, Dark and Bright with Prism's palettes,
   custom `themes/<name>/theme.json` (colours, log colours), QSS-only themes listed. Every window
   paints from a `Theme` global; Slint's widget style follows the window colour; the System theme
   follows the system's light or dark setting. Icon themes are listed and saved. D-041.
@@ -934,7 +934,7 @@ are UI pieces on top).
 
 ## M54 — Blocked mods dialog, Windows shortcuts (2026-12-29)
 
-- **Blocked mods dialog** (`rl_modplatform::blocked`, `rl_engine::blocked`, `apps/gui/src/blocked.rs`,
+- **Blocked mods dialog** (`bora_modplatform::blocked`, `bora_engine::blocked`, `apps/gui/src/blocked.rs`,
   `BlockedModsDialog.cpp`): one dialog for ATLauncher (md5, after the optional mods; cancelling fails
   with "Unknown download type: browser") and FTB (sha1; replaces its own dialog). Watched:
   `DownloadsDir` (subfolders per `DownloadsDirWatchRecursive`) and `CentralModsDir`, live through
@@ -952,9 +952,9 @@ are UI pieces on top).
 
 ## M55 — Translations, external tools (2026-12-29)
 
-- New crate `rl-qm`: Qt `.qm` reader (port of `QTranslator::do_load/do_translate`: hashes, contexts,
+- New crate `bora-qm`: Qt `.qm` reader (port of `QTranslator::do_load/do_translate`: hashes, contexts,
   numerus rules) and Prism's `.po` reader (`POTranslator`). Checked against a `.qm` written by Qt's
-  lrelease (ignored test, `RL_QT_QM`).
+  lrelease (ignored test, `BORA_QT_QM`).
 - `engine::translations` (`TranslationsModel.cpp`): `index_v2.json` and local `mmc_*.qm` / `*.po`
   files, Prism's names and order, `Language` / `UseSystemLocale`, cached downloads from
   `i18n.prismlauncher.org` with the SHA-1 check. Fixture: Prism's index
@@ -994,8 +994,8 @@ are UI pieces on top).
   "About Bora", the About text (not Prism Launcher; Mojang's "not an official Minecraft product"
   notice), the data dir (`Bora`), the default user agent and launcher brand (`Bora/<version>`),
   the macOS `Bora Instances` shortcut folder.
-- Binaries renamed: `bora` (GUI, was `rl-gui`) and `bora-cli` (was `rl`); crates keep `rl-`.
-- The old `RustLauncher` data dir is not migrated (no release used it).
+- Binaries `bora` (GUI) and `bora-cli`; every crate, file, env var and script uses `bora` (`bora-*` crates, `bora_*` paths, `BORA_*` variables).
+- Nothing from the working name (data dir, account list, keychain entries) is migrated: no release used it.
 
 ## Next steps (in order)
 

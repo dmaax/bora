@@ -1,5 +1,5 @@
 [package]
-name = "rl-nbt"
+name = "bora-nbt"
 description = "Named Binary Tag (Java Edition, big-endian) read/write — the subset Prism's servers.dat handling uses"
 version.workspace = true
 edition.workspace = true

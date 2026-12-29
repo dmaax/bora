@@ -1,4 +1,4 @@
-//! The "ATLauncher…" window (PACK-09, `rl_engine::atlauncher`): Prism's
+//! The "ATLauncher…" window (PACK-09, `bora_engine::atlauncher`): Prism's
 //! ATLauncher page of the new-instance dialog (`AtlPage.cpp`) as a window of
 //! its own — the pack list, search and sorting, versions, install — and the
 //! questions the install asks (`AtlUserInteractionSupportImpl.cpp`): the
@@ -12,10 +12,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::atlauncher::{
+use bora_engine::atlauncher::{
     Choices, Client, IndexedPack, InstallMode, OptionalMods, PackVersion, Sorting, blocked_answer, blocked_list, choosable, filter, loader_choice, message, suggested, tooltip,
 };
-use rl_engine::blocked::HashType;
+use bora_engine::blocked::HashType;
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::accounts::block_on;

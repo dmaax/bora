@@ -6,10 +6,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
-use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
-use rl_launch::{AuthSession, Branding, HelperJars, HostFacts, HostFs, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform};
-use rl_meta::{instance_profile, LaunchProfile, RuntimeContext};
+use bora_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use bora_launch::env::{create_environment, create_launch_environment, PerformanceHost};
+use bora_launch::{AuthSession, Branding, HelperJars, HostFacts, HostFs, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform};
+use bora_meta::{instance_profile, LaunchProfile, RuntimeContext};
 
 const DATA: &str = "/work/data";
 
@@ -42,7 +42,7 @@ impl HostFs for ScenarioFs {
 }
 
 fn norm(s: &str) -> String {
-    s.replace("/opt/rl/fakejava", "<JAVA>")
+    s.replace("/opt/bora/fakejava", "<JAVA>")
 }
 
 fn split_traits(script: &str) -> (Vec<&str>, BTreeSet<&str>) {
@@ -135,7 +135,7 @@ fn launches_match_prism() {
 
         // argv (the wrapper has already exec'd java when fakejava records it)
         let jars = HelperJars { new_launch: "<PRISM_SHARE>/NewLaunch.jar".into(), new_launch_legacy: "<PRISM_SHARE>/NewLaunchLegacy.jar".into() };
-        let (java, args) = rl_launch::game_command(&c, &jars);
+        let (java, args) = bora_launch::game_command(&c, &jars);
         let ours: Vec<String> = std::iter::once(java).chain(args).map(|a| norm(&a)).collect();
         if ours != cap_argv {
             let first = ours.iter().zip(&cap_argv).position(|(a, b)| a != b).unwrap_or(ours.len().min(cap_argv.len()));
@@ -143,7 +143,7 @@ fn launches_match_prism() {
         }
 
         // launch script (+ the `launch` line LauncherPartLaunch::proceed writes)
-        let ours_script = rl_launch::launch_script(&c, Some(&session), target.as_ref()) + "launch\n";
+        let ours_script = bora_launch::launch_script(&c, Some(&session), target.as_ref()) + "launch\n";
         let cap_script = cap["stdin"].as_str().unwrap();
         let (a_rest, a_traits) = split_traits(&ours_script);
         let (b_rest, b_traits) = split_traits(cap_script);
@@ -160,7 +160,7 @@ fn launches_match_prism() {
         let mut ours_env: BTreeMap<String, String> = create_launch_environment(&c, &raw, &PerformanceHost::default()).into_iter().map(|(k, v)| (k, norm(&v))).collect();
         ours_env.remove("LD_LIBRARY_PATH");
         let mut cap_env = env_json(&cap["env"]);
-        cap_env.remove("RL_WRAPPED"); // set by the scenario's wrapper command, not by Prism
+        cap_env.remove("BORA_WRAPPED"); // set by the scenario's wrapper command, not by Prism
         if ours_env != cap_env {
             failures.push(format!("{name}: game env\n  ours : {ours_env:?}\n  prism: {cap_env:?}"));
         }

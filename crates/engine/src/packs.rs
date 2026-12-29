@@ -5,9 +5,9 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_modplatform::{Kind, packwiz};
-use rl_resources::modfolder::{EnableAction, Resource, ResourceFolder, ResourceKind};
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_modplatform::{Kind, packwiz};
+use bora_resources::modfolder::{EnableAction, Resource, ResourceFolder, ResourceKind};
 
 /// Where resources of a kind are.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -36,7 +36,7 @@ impl Place {
         }
     }
 
-    pub(crate) fn folder(&self, root: &Path, global: &rl_config::GlobalSettings) -> Result<PathBuf> {
+    pub(crate) fn folder(&self, root: &Path, global: &bora_config::GlobalSettings) -> Result<PathBuf> {
         let game = crate::game_root(root);
         Ok(match (self.kind, &self.world) {
             (Kind::DataPack, Some(world)) => crate::worlds::find(&game.join("saves"), world)?.join("datapacks"),
@@ -95,7 +95,7 @@ pub fn places(dir: Option<&Path>, instance: &str) -> Result<Vec<Place>> {
 /// `MinecraftInstance::traits`: those of the launch profile. Without the
 /// metadata (never launched, or an unreadable file) there are none.
 fn has_trait(root: &Path, data: &Path, name: &str) -> bool {
-    rl_meta::instance_profile::build(root, &data.join("meta"), &crate::components::runtime()).is_ok_and(|b| b.profile.has_trait(name))
+    bora_meta::instance_profile::build(root, &data.join("meta"), &crate::components::runtime()).is_ok_and(|b| b.profile.has_trait(name))
 }
 
 fn folder(dir: Option<&Path>, instance: &str, place: &Place) -> Result<ResourceFolder> {
@@ -112,7 +112,7 @@ fn is_pack(r: &Resource) -> bool {
 pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pack>> {
     let folder = folder(dir, instance, place)?;
     let pack = |r: &Resource| {
-        let pack = rl_resources::resourcepack::process(&folder.dir().join(&r.file_name));
+        let pack = bora_resources::resourcepack::process(&folder.dir().join(&r.file_name));
         let name = r.effective_name();
         Pack {
             file_name: r.file_name.clone(),
@@ -120,7 +120,7 @@ pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pac
             description: match place.kind {
                 Kind::ShaderPack if pack.has_shaders => String::new(),
                 Kind::ShaderPack => "Not a shader pack: it has no shaders folder".into(),
-                Kind::TexturePack => rl_resources::resourcepack::texture_pack(&folder.dir().join(&r.file_name)).unwrap_or_else(|| "Not a texture pack: it has no pack.txt".into()),
+                Kind::TexturePack => bora_resources::resourcepack::texture_pack(&folder.dir().join(&r.file_name)).unwrap_or_else(|| "Not a texture pack: it has no pack.txt".into()),
                 _ => pack.description,
             },
             enabled: r.enabled,
@@ -129,7 +129,7 @@ pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pac
             // `DataPackFolderModel::data` (`Qt::DecorationRole`).
             icon: match place.kind {
                 Kind::ShaderPack => Vec::new(),
-                _ => rl_resources::resourcepack::pack_png(&folder.dir().join(&r.file_name)).unwrap_or_default(),
+                _ => bora_resources::resourcepack::pack_png(&folder.dir().join(&r.file_name)).unwrap_or_default(),
             },
         }
     };

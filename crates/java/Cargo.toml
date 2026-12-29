@@ -1,5 +1,5 @@
 [package]
-name = "rl-java"
+name = "bora-java"
 description = "Find installed Java versions and install the ones Minecraft needs"
 version.workspace = true
 edition.workspace = true
@@ -7,7 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-rl-net.workspace = true
+bora-net.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio-util.workspace = true

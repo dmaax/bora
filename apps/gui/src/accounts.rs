@@ -1,10 +1,10 @@
-//! Player selector and accounts dialog, over `rl_engine::account`.
+//! Player selector and accounts dialog, over `bora_engine::account`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::{Player, account};
+use bora_engine::{Player, account};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use tokio::sync::oneshot;
 

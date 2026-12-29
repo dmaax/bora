@@ -5,7 +5,7 @@
 use std::io::Read;
 use std::path::PathBuf;
 
-use rl_meta::index::{MetaIndex, VersionList};
+use bora_meta::index::{MetaIndex, VersionList};
 
 fn read_gz(rel: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-meta-index").join(rel);

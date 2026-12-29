@@ -1,6 +1,6 @@
 //! The "From another launcher…" window: Prism, PolyMC and MultiMC data on
 //! this computer, what it holds, and migrating it or opening it in place
-//! (MIG-01 … MIG-04, `rl_engine::migration`).
+//! (MIG-01 … MIG-04, `bora_engine::migration`).
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::migration::{self, Install, Location, Preview};
+use bora_engine::migration::{self, Install, Location, Preview};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{MainWindow, MigrateRow, MigrateWindow};

@@ -74,7 +74,7 @@ pub fn parse(args: &[String]) -> Result<Option<Launch>, String> {
 /// name asked for. Prism shows no main window then; here it is the window
 /// with the console (D-036).
 pub fn launch(ui: &MainWindow, data: &Path, launch: &Launch, select: &dyn Fn(Option<&str>)) {
-    let id = match rl_engine::shortcuts::resolve_id(Some(data), &launch.instance) {
+    let id = match bora_engine::shortcuts::resolve_id(Some(data), &launch.instance) {
         Ok(Some(id)) => id,
         Ok(None) => return ui.set_status_text(format!("There is no instance '{}'", launch.instance).into()),
         Err(e) => return ui.set_status_text(format!("{e:#}").into()),
@@ -108,15 +108,15 @@ mod tests {
 
     #[test]
     fn launch_options_like_prism() {
-        assert_eq!(parse(&args(&["rl-gui"])), Ok(None));
-        assert_eq!(parse(&args(&["rl-gui", "-d", "/data"])), Ok(None));
+        assert_eq!(parse(&args(&["bora"])), Ok(None));
+        assert_eq!(parse(&args(&["bora", "-d", "/data"])), Ok(None));
         // what a shortcut runs
-        let got = parse(&args(&["rl-gui", "--launch", "0123abcd", "--server", "mc.example.org", "--profile", "Steve"])).unwrap().unwrap();
+        let got = parse(&args(&["bora", "--launch", "0123abcd", "--server", "mc.example.org", "--profile", "Steve"])).unwrap().unwrap();
         assert_eq!(got, Launch { instance: "0123abcd".into(), server: Some("mc.example.org".into()), profile: Some("Steve".into()), ..Default::default() });
-        let got = parse(&args(&["rl-gui", "-l", "pack", "-w", "My World", "-o", "Alex"])).unwrap().unwrap();
+        let got = parse(&args(&["bora", "-l", "pack", "-w", "My World", "-o", "Alex"])).unwrap().unwrap();
         assert_eq!(got, Launch { instance: "pack".into(), world: Some("My World".into()), offline: Some("Alex".into()), ..Default::default() });
-        assert_eq!(parse(&args(&["rl-gui", "--launch=pack"])).unwrap().unwrap().instance, "pack");
-        assert!(parse(&args(&["rl-gui", "--server", "x"])).is_err());
-        assert!(parse(&args(&["rl-gui", "--launch"])).is_err());
+        assert_eq!(parse(&args(&["bora", "--launch=pack"])).unwrap().unwrap().instance, "pack");
+        assert!(parse(&args(&["bora", "--server", "x"])).is_err());
+        assert!(parse(&args(&["bora", "--launch"])).is_err());
     }
 }

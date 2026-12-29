@@ -1,10 +1,10 @@
-//! The servers tab, over `rl_engine::servers`.
+//! The servers tab, over `bora_engine::servers`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::servers::{self, AcceptsTextures, Server, Status};
+use bora_engine::servers::{self, AcceptsTextures, Server, Status};
 use slint::{ComponentHandle, Image, Model, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::accounts::block_on;

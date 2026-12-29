@@ -111,13 +111,14 @@ Applied:
 - `NAME` = `Bora` (data dir: `~/.local/share/Bora`, `%APPDATA%\Bora`, the default
   user agent `Bora/<version>`, the game's launcher brand); `DISPLAY_NAME` = `Bora`
   (window title, "About Bora", the `Bora Instances` shortcut folder on macOS).
-- Binaries: `bora` (GUI, was `rl-gui`) and `bora-cli` (was `rl`).
+- Binaries: `bora` (GUI) and `bora-cli`.
 - The About dialog states that this is not Prism Launcher and carries Mojang's
   "NOT AN OFFICIAL MINECRAFT PRODUCT…" notice.
-- Crate names keep the internal `rl-` prefix (not user-visible; renaming 20 crates
-  buys nothing).
-- The old working-name data dir (`RustLauncher`) is not migrated: there was no
-  release under that name.
+- Everything else carries the name too: crates `bora-*`, our files (`bora-accounts.json`,
+  `.bora-part`, `.bora-tmp`), the keychain service `bora`, environment variables
+  `BORA_*`, Docker images and container paths (`/opt/bora`).
+- Nothing from the working name is migrated (data dir, account list, keychain
+  entries): there was no release under it.
 
 Candidates proposed earlier (2026-12-01, not chosen): Caustic, Parallax, Dichroic, Facet.
 
@@ -153,11 +154,11 @@ Prism's `VersionFilterData` lists a SHA-1 for every legacy FML library but
 files and locations, so this cannot break compatibility; a corrupted or tampered
 download is rejected instead of being copied into the instance.
 
-## D-016 · 2026-12-03 · Accepted — Our accounts live in `rl-accounts.json`
+## D-016 · 2026-12-03 · Accepted — Our accounts live in `bora-accounts.json`
 
 Refines D-008. A data dir can be shared with Prism, so writing keychain references to
 `accounts.json` would log Prism out. We never write that file; ours is
-`rl-accounts.json` (same v3 schema). Only the Microsoft refresh token is kept, in the OS
+`bora-accounts.json` (same v3 schema). Only the Microsoft refresh token is kept, in the OS
 keychain: every launch refreshes first, so the other tokens are never stored. Without a
 keychain (e.g. Linux without a Secret Service) login is refused; there is no plaintext
 fallback. Prism's device-code step also keeps the whole token response, secrets
@@ -296,7 +297,7 @@ Tests: `apps/gui/src/console.rs`, `crates/engine/src/settings.rs` (`console_sett
 
 ## D-033 · 2026-12-28 · Accepted — The instance list without Qt
 
-Prism sorts names with `QCollator` (ICU, system locale); we do not ship ICU, so `rl_instance::sort`
+Prism sorts names with `QCollator` (ICU, system locale); we do not ship ICU, so `bora_instance::sort`
 uses the root order for ASCII, Latin-1 accents as a secondary and case as a tertiary difference: the
 same order for English, code points for other scripts. Prism 12.0.0 has no search box; ours only
 filters what is shown. With `EditInstanceOnDoubleClick`, Prism opens the instance window; we show the
@@ -408,7 +409,7 @@ when the system is dark. Default log colours on a dark base are mixed half-way w
 slider is released); Prism saves some on Apply. Animated cats show their first frame; the icon
 theme is only stored. Drops come from winit's `DroppedFile`: only local files and folders, not web
 links, and nothing on Wayland; dropped files are not identified as resources (mods are refused,
-everything else goes to the import dialog). `unstable-winit-030` ties `rl-gui` to Slint 1.16.x.
+everything else goes to the import dialog). `unstable-winit-030` ties `bora-gui` to Slint 1.16.x.
 Tests: `crates/engine/src/themes.rs`, `apps/gui/src/appearance.rs`, `apps/gui/src/drop.rs`.
 
 ## D-042 · 2026-12-29 · Accepted — Blocked mods dialog and .lnk details

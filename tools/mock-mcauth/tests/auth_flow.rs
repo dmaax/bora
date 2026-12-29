@@ -1,4 +1,4 @@
-//! `rl-auth` against the mock services. Expectations come from the real Prism
+//! `bora-auth` against the mock services. Expectations come from the real Prism
 //! 12.0.0 run recorded in `tests/fixtures/prism-12/dot-minecraft`.
 
 use std::io::{BufRead, BufReader};
@@ -8,9 +8,9 @@ use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
 use base64::prelude::{BASE64_STANDARD, Engine as _};
-use rl_auth::{Account, AccountStore, AuthFlow, Failure, SecretStore, StoreError};
-use rl_engine::account::account_session;
-use rl_launch::LaunchMode;
+use bora_auth::{Account, AccountStore, AuthFlow, Failure, SecretStore, StoreError};
+use bora_engine::account::account_session;
+use bora_launch::LaunchMode;
 use serde_json::{Value, json};
 
 const HOSTS: [&str; 5] =

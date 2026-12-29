@@ -13,7 +13,7 @@ scenario="$(cd "$1" && pwd)"; out="$2"
 oracle="${ORACLE_DIR:-$root/oracle}"
 prism="$oracle/prism-12.0.0"
 [ -x "$prism/AppRun" ] || { echo "missing $prism (see docs/TESTING.md)"; exit 2; }
-image=rl-prism-oracle-gui:12.0.0
+image=bora-prism-oracle-gui:12.0.0
 docker build -q -t "$image" -f "$root/tests/parity/oracle-gui.Dockerfile" "$root/tests/parity" >/dev/null
 
 if [ -e "$out" ] && ! rm -rf "$out" 2>/dev/null; then
@@ -27,7 +27,7 @@ printf 'MetaURLOverride=http://127.0.0.1:8765/\n' >> "$out/data/prismlauncher.cf
 [ -f "$out/data/prismlauncher_update.cfg" ] || printf '[General]\nauto_check=false\n' > "$out/data/prismlauncher_update.cfg"
 [ -f "$scenario/prepare.py" ] && python3 -I "$scenario/prepare.py" "$out"
 
-docker run --rm --network none --name "${ORACLE_CONTAINER:-rl-oracle-gui-$$}" \
+docker run --rm --network none --name "${ORACLE_CONTAINER:-bora-oracle-gui-$$}" \
   -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e HOME=/work/home \
   -v "$prism:/opt/prism:ro" -v "$oracle/cache/meta:/meta:ro" \
   -v "$root/tests/parity/gui-lib.sh:/opt/gui-lib.sh:ro" -v "${DRIVE:-$scenario/drive.sh}:/opt/drive.sh:ro" \

@@ -1,7 +1,7 @@
 //! Compact JSON output matching `QJsonDocument::toJson(QJsonDocument::Compact)`:
 //! object keys sorted by UTF-16 code units, no whitespace, Qt's string escaping.
 
-use rl_qsettings::datastream::QVariant;
+use bora_qsettings::datastream::QVariant;
 
 fn escape_into(s: &str, out: &mut String) {
     const HEX: &[u8; 16] = b"0123456789abcdef";

@@ -700,6 +700,318 @@ dependencies = [
 ]
 
 [[package]]
+name = "bora-api"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bora-auth"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bora-config",
+ "bora-qtjson",
+ "keyring",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "time",
+ "tokio",
+]
+
+[[package]]
+name = "bora-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bora-engine",
+ "tokio",
+]
+
+[[package]]
+name = "bora-config"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bora-qsettings",
+ "getrandom 0.4.3",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "bora-engine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bora-api",
+ "bora-auth",
+ "bora-config",
+ "bora-gamefiles",
+ "bora-instance",
+ "bora-java",
+ "bora-launch",
+ "bora-meta",
+ "bora-migration",
+ "bora-modplatform",
+ "bora-nbt",
+ "bora-net",
+ "bora-paths",
+ "bora-qm",
+ "bora-qtjson",
+ "bora-resources",
+ "bora-serverping",
+ "flate2",
+ "image",
+ "jiff",
+ "known-folders",
+ "notify",
+ "resvg",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "trash",
+ "url",
+ "zip",
+]
+
+[[package]]
+name = "bora-fakejava"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "bora-gamefiles"
+version = "0.1.0"
+dependencies = [
+ "bora-instance",
+ "bora-meta",
+ "bora-net",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "bora-gui"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "bora-api",
+ "bora-config",
+ "bora-engine",
+ "bora-instance",
+ "bora-paths",
+ "bora-qm",
+ "bora-resources",
+ "copypasta",
+ "i-slint-core",
+ "image",
+ "jiff",
+ "rfd",
+ "serde_json",
+ "slint",
+ "slint-build",
+ "tempfile",
+ "tokio",
+ "tr",
+]
+
+[[package]]
+name = "bora-instance"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-qtjson",
+ "jiff",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "bora-java"
+version = "0.1.0"
+dependencies = [
+ "bora-net",
+ "flate2",
+ "reqwest",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "zip",
+]
+
+[[package]]
+name = "bora-launch"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-instance",
+ "bora-meta",
+ "chrono",
+ "crc32fast",
+ "hex",
+ "md-5",
+ "regex",
+ "serde_json",
+ "sha1",
+ "tempfile",
+ "tokio",
+ "zip",
+]
+
+[[package]]
+name = "bora-meta"
+version = "0.1.0"
+dependencies = [
+ "bora-instance",
+ "flate2",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bora-migration"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-instance",
+ "bora-paths",
+ "jiff",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bora-mock-mcauth"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bora-auth",
+ "bora-engine",
+ "bora-launch",
+ "rcgen",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-rustls",
+]
+
+[[package]]
+name = "bora-modplatform"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-instance",
+ "bora-meta",
+ "bora-net",
+ "bora-qtjson",
+ "bora-resources",
+ "reqwest",
+ "roxmltree",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "zip",
+]
+
+[[package]]
+name = "bora-nbt"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bora-net"
+version = "0.1.0"
+dependencies = [
+ "bora-qtjson",
+ "futures-util",
+ "hex",
+ "httpdate",
+ "md-5",
+ "reqwest",
+ "serde_json",
+ "sha1",
+ "sha2 0.10.9",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
+name = "bora-paths"
+version = "0.1.0"
+
+[[package]]
+name = "bora-qm"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bora-qsettings"
+version = "0.1.0"
+
+[[package]]
+name = "bora-qtjson"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
+name = "bora-resources"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bora-nbt",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "zip",
+]
+
+[[package]]
+name = "bora-serverping"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "hickory-resolver",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "borsh"
 version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4896,318 +5208,6 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
-]
-
-[[package]]
-name = "rl-api"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "rl-auth"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "keyring",
- "reqwest",
- "rl-config",
- "rl-qtjson",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "time",
- "tokio",
-]
-
-[[package]]
-name = "rl-cli"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "rl-engine",
- "tokio",
-]
-
-[[package]]
-name = "rl-config"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "getrandom 0.4.3",
- "rl-qsettings",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "rl-engine"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "flate2",
- "image",
- "jiff",
- "known-folders",
- "notify",
- "resvg",
- "rl-api",
- "rl-auth",
- "rl-config",
- "rl-gamefiles",
- "rl-instance",
- "rl-java",
- "rl-launch",
- "rl-meta",
- "rl-migration",
- "rl-modplatform",
- "rl-nbt",
- "rl-net",
- "rl-paths",
- "rl-qm",
- "rl-qtjson",
- "rl-resources",
- "rl-serverping",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "trash",
- "url",
- "zip",
-]
-
-[[package]]
-name = "rl-fakejava"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "zip",
-]
-
-[[package]]
-name = "rl-gamefiles"
-version = "0.1.0"
-dependencies = [
- "rl-instance",
- "rl-meta",
- "rl-net",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "rl-gui"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "copypasta",
- "i-slint-core",
- "image",
- "jiff",
- "rfd",
- "rl-api",
- "rl-config",
- "rl-engine",
- "rl-instance",
- "rl-paths",
- "rl-qm",
- "rl-resources",
- "serde_json",
- "slint",
- "slint-build",
- "tempfile",
- "tokio",
- "tr",
-]
-
-[[package]]
-name = "rl-instance"
-version = "0.1.0"
-dependencies = [
- "jiff",
- "rl-config",
- "rl-qtjson",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "zip",
-]
-
-[[package]]
-name = "rl-java"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "reqwest",
- "rl-net",
- "serde_json",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "zip",
-]
-
-[[package]]
-name = "rl-launch"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "crc32fast",
- "hex",
- "md-5",
- "regex",
- "rl-config",
- "rl-instance",
- "rl-meta",
- "serde_json",
- "sha1",
- "tempfile",
- "tokio",
- "zip",
-]
-
-[[package]]
-name = "rl-meta"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "rl-instance",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-migration"
-version = "0.1.0"
-dependencies = [
- "jiff",
- "rl-config",
- "rl-instance",
- "rl-paths",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-mock-mcauth"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "rcgen",
- "reqwest",
- "rl-auth",
- "rl-engine",
- "rl-launch",
- "serde_json",
- "tempfile",
- "time",
- "tokio",
- "tokio-rustls",
-]
-
-[[package]]
-name = "rl-modplatform"
-version = "0.1.0"
-dependencies = [
- "reqwest",
- "rl-config",
- "rl-instance",
- "rl-meta",
- "rl-net",
- "rl-qtjson",
- "rl-resources",
- "roxmltree",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "toml",
- "zip",
-]
-
-[[package]]
-name = "rl-nbt"
-version = "0.1.0"
-dependencies = [
- "flate2",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-net"
-version = "0.1.0"
-dependencies = [
- "futures-util",
- "hex",
- "httpdate",
- "md-5",
- "reqwest",
- "rl-qtjson",
- "serde_json",
- "sha1",
- "sha2 0.10.9",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "rl-paths"
-version = "0.1.0"
-
-[[package]]
-name = "rl-qm"
-version = "0.1.0"
-dependencies = [
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-qsettings"
-version = "0.1.0"
-
-[[package]]
-name = "rl-qtjson"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
-name = "rl-resources"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "rl-nbt",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "zip",
-]
-
-[[package]]
-name = "rl-serverping"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "hickory-resolver",
- "serde_json",
- "tokio",
 ]
 
 [[package]]

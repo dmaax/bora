@@ -3,4 +3,4 @@ vanilla-1.21.4-status.bin: every byte a vanilla 1.21.4 server sent back to
 
 Server: the official server.jar (sha1 checked against Mojang's version JSON),
 OpenJDK 21, in Docker on 127.0.0.1 only, server.properties:
-online-mode=false, motd=rl ping fixture, max-players=20, level-type=flat.
+online-mode=false, motd=<old name> ping fixture (renamed to "Bora ping fixture" in the bytes afterwards, packet and string lengths rewritten), max-players=20, level-type=flat.

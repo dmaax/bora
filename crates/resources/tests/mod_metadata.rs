@@ -10,7 +10,7 @@
 
 use std::path::PathBuf;
 
-use rl_resources::modmeta::{read_fabric_mod_info, read_mcmod_info, read_mods_toml, read_quilt_mod_info, LoaderType};
+use bora_resources::modmeta::{read_fabric_mod_info, read_mcmod_info, read_mods_toml, read_quilt_mod_info, LoaderType};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/mod-metadata")
@@ -34,7 +34,7 @@ fn fabric_api_mod_json() {
     // depends: only fabricloader/minecraft/fabric-* are filtered —
     // "java" is NOT in the C++ ignore list, so it stays (matching Prism).
     assert_eq!(d.dependencies, vec!["java"]);
-    assert_eq!(d.licenses, vec![rl_resources::licenses::ModLicense::new("Apache-2.0")]);
+    assert_eq!(d.licenses, vec![bora_resources::licenses::ModLicense::new("Apache-2.0")]);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn cloth_config_mods_toml() {
     assert_eq!(d.icon_file, "icon.png");
     // the only dependency is forge (mandatory) → ignored → none left
     assert!(d.dependencies.is_empty());
-    assert_eq!(d.licenses, vec![rl_resources::licenses::ModLicense::new("GNU LGPLv3")]);
+    assert_eq!(d.licenses, vec![bora_resources::licenses::ModLicense::new("GNU LGPLv3")]);
 }
 
 #[test]
@@ -130,17 +130,17 @@ fn zip_scan_real_mods() {
         return;
     };
     // Fabric API: fabric.mod.json
-    let scan = rl_resources::modmeta::process_zip(&dir.join("fabric-api.jar")).unwrap();
+    let scan = bora_resources::modmeta::process_zip(&dir.join("fabric-api.jar")).unwrap();
     assert!(!scan.nil_mod);
     assert_eq!(scan.details.mod_id, "fabric-api");
     assert_eq!(scan.details.name, "Fabric API");
     assert_eq!(scan.details.version, "0.166.2+26.3");
     // Quilted Fabric API: quilt.mod.json
-    let scan = rl_resources::modmeta::process_zip(&dir.join("qfapi.jar")).unwrap();
+    let scan = bora_resources::modmeta::process_zip(&dir.join("qfapi.jar")).unwrap();
     assert_eq!(scan.details.mod_id, "quilted_fabric_api");
     assert_eq!(scan.details.name, "Quilted Fabric API");
     // Cloth Config: META-INF/mods.toml (+ MANIFEST.MF, but the toml wins)
-    let scan = rl_resources::modmeta::process_zip(&dir.join("cloth-forge.jar")).unwrap();
+    let scan = bora_resources::modmeta::process_zip(&dir.join("cloth-forge.jar")).unwrap();
     assert_eq!(scan.details.mod_id, "cloth_config");
     assert_eq!(scan.details.version, "11.1.136");
 }
@@ -168,5 +168,5 @@ fn zip_scan_manifest_version_fallback() {
         "empty_manifest.jar",
         &[("META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n\n")],
     );
-    assert!(rl_resources::modmeta::process_zip(&p).is_none(), "no metadata file → invalid mod (Prism returns false)");
+    assert!(bora_resources::modmeta::process_zip(&p).is_none(), "no metadata file → invalid mod (Prism returns false)");
 }

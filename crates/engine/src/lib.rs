@@ -1,6 +1,6 @@
 //! Composition root: the launch pipeline over the core crates (the same
 //! order as Prism 12.0.0's `MinecraftInstance::createLaunchTask`), driven by
-//! `rl-api` commands and reporting through `rl-api` events.
+//! `bora-api` commands and reporting through `bora-api` events.
 //!
 //! `launch` is the full pipeline as one async function: settings → instance
 //! discovery → meta load + resolution → Java check → game file update →
@@ -13,19 +13,19 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
-use rl_gamefiles::meta_files::{MetaFiles, NetMode, DEFAULT_META_URL};
-use rl_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
-use rl_gamefiles::run::Updater;
-use rl_instance::pack::PackProfileFile;
-use rl_launch::env::{create_environment, create_launch_environment, PerformanceHost};
-use rl_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
-use rl_launch::runtime::{self, GameOutput};
-use rl_launch::{Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
-use rl_meta::resolve::{DirSource, ResolveError, Resolver};
-use rl_meta::{instance_profile, RuntimeContext};
-use rl_net::job::{build_client, Proxy};
-use rl_net::{JobConfig, MetaCache, NetJob};
+use bora_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use bora_gamefiles::meta_files::{MetaFiles, NetMode, DEFAULT_META_URL};
+use bora_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
+use bora_gamefiles::run::Updater;
+use bora_instance::pack::PackProfileFile;
+use bora_launch::env::{create_environment, create_launch_environment, PerformanceHost};
+use bora_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
+use bora_launch::runtime::{self, GameOutput};
+use bora_launch::{Branding, HelperJars, HostFacts, InstanceInfo, LaunchContext, LaunchMode, LaunchSettings, MinecraftTarget, Platform, RealFs};
+use bora_meta::resolve::{DirSource, ResolveError, Resolver};
+use bora_meta::{instance_profile, RuntimeContext};
+use bora_net::job::{build_client, Proxy};
+use bora_net::{JobConfig, MetaCache, NetJob};
 use tokio::sync::Mutex;
 
 pub mod account;
@@ -83,16 +83,16 @@ pub struct LaunchOptions {
 pub use tokio_util::sync::CancellationToken;
 
 /// Where the pipeline reports progress and console lines (CLI: stdout/stderr
-/// with `[launcher]` prefixes; GUI: `rl-api` events).
+/// with `[launcher]` prefixes; GUI: `bora-api` events).
 pub trait EventSink: Send + Sync {
     fn launcher_line(&self, text: String);
-    fn game_line(&self, instance: &str, line: rl_api::LogLine);
+    fn game_line(&self, instance: &str, line: bora_api::LogLine);
     fn crashed(&self, instance: &str);
 }
 
 impl EventSink for std::sync::Arc<dyn EventSink> {
     fn launcher_line(&self, text: String) { (**self).launcher_line(text) }
-    fn game_line(&self, instance: &str, line: rl_api::LogLine) { (**self).game_line(instance, line) }
+    fn game_line(&self, instance: &str, line: bora_api::LogLine) { (**self).game_line(instance, line) }
     fn crashed(&self, instance: &str) { (**self).crashed(instance) }
 }
 
@@ -116,7 +116,7 @@ fn helper_jars(arg: Option<&Path>) -> Result<HelperJars> {
     let exe_dir = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_owned)).unwrap_or_default();
     let candidates: Vec<PathBuf> = arg
         .map(|p| vec![p.to_owned()])
-        .unwrap_or_else(|| vec![exe_dir.join("jars"), exe_dir.join("../java"), exe_dir.join("../share/rl"), exe_dir.join("../../target/java")]);
+        .unwrap_or_else(|| vec![exe_dir.join("jars"), exe_dir.join("../java"), exe_dir.join("../share/bora"), exe_dir.join("../../target/java")]);
     for c in candidates {
         if c.join("NewLaunch.jar").is_file() {
             return Ok(HelperJars { new_launch: c.join("NewLaunch.jar"), new_launch_legacy: c.join("NewLaunchLegacy.jar") });
@@ -142,7 +142,7 @@ fn proxy_from(global: &GlobalSettings) -> Proxy {
 
 struct Data {
     path: PathBuf,
-    adjusted_by: rl_paths::AdjustedBy,
+    adjusted_by: bora_paths::AdjustedBy,
     global: GlobalSettings,
 }
 
@@ -153,9 +153,9 @@ fn open_data(dir: Option<&Path>) -> Result<Data> {
     let exe_dir = std::env::current_exe()?.parent().map(Path::to_owned).unwrap_or_default();
     let home = PathBuf::from(env("HOME").unwrap_or_default());
     let read = |p: &Path| std::fs::read_to_string(p).ok();
-    let data_dir = rl_paths::follow_location(
-        rl_paths::resolve(&rl_paths::Inputs {
-            os: rl_paths::Os::current(),
+    let data_dir = bora_paths::follow_location(
+        bora_paths::resolve(&bora_paths::Inputs {
+            os: bora_paths::Os::current(),
             app_name: NAME,
             dir_arg: dir,
             root_path: &exe_dir,
@@ -205,8 +205,8 @@ fn job_config(global: &GlobalSettings) -> Result<JobConfig> {
 
 /// The instance's root directory.
 fn find_instance(data: &Path, global: &GlobalSettings, id: &str) -> Result<PathBuf> {
-    let roots = rl_instance::discovery::roots(data, &global.get("InstanceDir")?.to_qstring(), &global.get("AdditionalInstanceDirs")?.to_qstring());
-    let found = rl_instance::discovery::discover(&roots).into_iter().find(|d| d.id == id).ok_or_else(|| anyhow!("instance '{id}' not found in {roots:?}"))?;
+    let roots = bora_instance::discovery::roots(data, &global.get("InstanceDir")?.to_qstring(), &global.get("AdditionalInstanceDirs")?.to_qstring());
+    let found = bora_instance::discovery::discover(&roots).into_iter().find(|d| d.id == id).ok_or_else(|| anyhow!("instance '{id}' not found in {roots:?}"))?;
     Ok(found.path.canonicalize()?)
 }
 
@@ -262,11 +262,11 @@ async fn update_game_files(
     let mc = built.components.iter().find(|c| c.uid == "net.minecraft").map(|c| c.version.clone()).unwrap_or_default();
     let has_forge = built.components.iter().any(|c| c.uid == "net.minecraftforge");
     let fml = plan_fml_libs(profile, &mc, has_forge, &game_root, |p| p.exists());
-    let fml_base = Some(global.get("LegacyFMLLibsURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::fmllibs::DEFAULT_BASE_URL.into());
+    let fml_base = Some(global.get("LegacyFMLLibsURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| bora_gamefiles::fmllibs::DEFAULT_BASE_URL.into());
     updater.fml_libs(&fml, &fml_base, &game_root).await?;
     if let Some(idx) = plan_asset_index(profile, data) {
         say(format!("Updating assets index {}...", idx.id));
-        let res_base = Some(global.get("ResourceURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| rl_gamefiles::assets::DEFAULT_RESOURCE_BASE.into());
+        let res_base = Some(global.get("ResourceURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| bora_gamefiles::assets::DEFAULT_RESOURCE_BASE.into());
         updater.assets(&idx, data, &res_base).await?;
     }
     cache.lock().await.save()?;
@@ -287,10 +287,10 @@ struct Censored {
 
 impl EventSink for Censored {
     fn launcher_line(&self, text: String) {
-        self.inner.launcher_line(rl_launch::session::censor(&self.filter, text));
+        self.inner.launcher_line(bora_launch::session::censor(&self.filter, text));
     }
-    fn game_line(&self, instance: &str, mut line: rl_api::LogLine) {
-        line.text = rl_launch::session::censor(&self.filter, line.text);
+    fn game_line(&self, instance: &str, mut line: bora_api::LogLine) {
+        line.text = bora_launch::session::censor(&self.filter, line.text);
         self.inner.game_line(instance, line);
     }
     fn crashed(&self, instance: &str) {
@@ -310,7 +310,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         inst.reset("totalTimePlayed", &mut global)?;
     }
     if inst.get("uuid", &global)?.to_qstring().is_empty() {
-        let uuid = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
+        let uuid = bora_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
         inst.set("uuid", uuid, &mut global)?;
     }
     // LaunchController::login
@@ -360,7 +360,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let instance_early = InstanceInfo { id: opts.instance.clone(), name: name.clone(), root: inst_root.clone(), data_root: data.clone(), has_lwjgl2: pack.components.iter().any(|c| c.uid == "org.lwjgl") };
     let early_settings = LaunchSettings::from_settings(&inst, &global)?;
     let early_runtime = RuntimeContext { java_architecture: String::new(), java_real_architecture: String::new(), system: RuntimeContext::current_system().into() };
-    let early_profile = rl_meta::LaunchProfile::default();
+    let early_profile = bora_meta::LaunchProfile::default();
     let fs = RealFs;
     let host = HostFacts {
         platform: Platform::current(),
@@ -385,7 +385,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     resolve_components(&mut pack, &inst_root.join("patches"), &data, &meta, mode).await?;
     let resolved = pack.to_bytes();
     if resolved != original {
-        rl_config::fsx::atomic_write(&pack_path, &resolved)?;
+        bora_config::fsx::atomic_write(&pack_path, &resolved)?;
     }
 
     // Java (AutoInstallJava); what it needs does not depend on the architecture
@@ -411,7 +411,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         sink.launcher_line("Checking Java version...".into());
         let jars = helper_jars(opts.jars.as_deref())?;
         let checker = jars.new_launch.with_file_name("JavaCheck.jar");
-        let clean = rl_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
+        let clean = bora_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
         let info = runtime::check_java(&java, &checker, &clean).await.map_err(|e| anyhow!(e))?;
         for (k, v) in [("JavaVersion", info.version), ("JavaArchitecture", info.architecture), ("JavaRealArchitecture", info.real_architecture), ("JavaVendor", info.vendor), ("JavaSignature", signature)] {
             inst.set(k, v, &mut global)?;
@@ -426,7 +426,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // The game context runs after resolution: org.lwjgl (LWJGL 2) has been
     // added as a component by then, and `-DLWJGL_DISABLE_XRANDR` depends on it.
     let instance = InstanceInfo { has_lwjgl2: built.components.iter().any(|c| c.uid == "org.lwjgl"), ..instance_early.clone() };
-    if let Some(java_major) = Some(rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major)
+    if let Some(java_major) = Some(bora_launch::JavaVersion::parse(&stored!("JavaVersion")).major)
         && !profile.compatible_java_majors.is_empty()
         && !profile.compatible_java_majors.contains(&(java_major as i64))
         && !inst.get("IgnoreJavaCompatibility", &global)?.to_bool()
@@ -446,7 +446,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
 
     // Natives + assets
     let (_, natives) = profile.library_files(&ctx, &data, &instance.local_library_path(), &game_root.join("bin"), true);
-    let java_major = rl_launch::JavaVersion::parse(&stored!("JavaVersion")).major;
+    let java_major = bora_launch::JavaVersion::parse(&stored!("JavaVersion")).major;
     runtime::extract_natives(&natives, &instance.native_path(), java_major >= 8).map_err(|e| anyhow!(e))?;
     if !runtime::reconstruct_assets(&data, &profile.minecraft_assets().id, &game_root.join("resources")) {
         sink.launcher_line("Failed to reconstruct Minecraft assets.".into());
@@ -459,7 +459,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     if !profile.jar_mods.is_empty() {
         let jarmods = profile.jar_mod_files(&ctx, &data, &inst_root.join("jarmods"));
         let source = profile.main_jar_file(&ctx, &data, &instance.local_library_path()).ok_or_else(|| anyhow!("no main jar to mod"))?;
-        rl_launch::jarmods::mod_minecraft_jar(&source, &game_root.join("bin"), &jarmods).map_err(|e| anyhow!("{e}"))?;
+        bora_launch::jarmods::mod_minecraft_jar(&source, &game_root.join("bin"), &jarmods).map_err(|e| anyhow!("{e}"))?;
         bin_jar_built = true;
     }
 
@@ -477,10 +477,10 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     }));
     let game_env = create_launch_environment(&c, &raw, &PerformanceHost::default());
     let jars = helper_jars(opts.jars.as_deref())?;
-    let mut argv = rl_launch::process_invocation(&c, &jars, &game_env);
-    argv[if settings.wrapper_command.trim().is_empty() { 0 } else { rl_launch::cmdline::split_args(settings.wrapper_command.trim()).len() }] = java.display().to_string();
-    let script = rl_launch::launch_script(&c, Some(&session), target.as_ref());
-    sink.launcher_line(format!("Java arguments:\n  {}", rl_launch::java_arguments(&c).join(" ")));
+    let mut argv = bora_launch::process_invocation(&c, &jars, &game_env);
+    argv[if settings.wrapper_command.trim().is_empty() { 0 } else { bora_launch::cmdline::split_args(settings.wrapper_command.trim()).len() }] = java.display().to_string();
+    let script = bora_launch::launch_script(&c, Some(&session), target.as_ref());
+    sink.launcher_line(format!("Java arguments:\n  {}", bora_launch::java_arguments(&c).join(" ")));
 
     // BaseInstance::setMinecraftRunning(true) — gated on RecordGameTime — runs
     // when the launch script is handed to the game process (LauncherPartLaunch
@@ -493,7 +493,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let kill = opts.kill.clone().unwrap_or_default();
     if kill.is_cancelled() {
         if bin_jar_built {
-            rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+            bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
         }
         bail!("the launch was aborted");
     }
@@ -502,7 +502,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         Err(e) => {
             // finalizeSteps also runs when a step fails.
             if bin_jar_built {
-                rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+                bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
             }
             return Err(anyhow!("{e}"));
         }
@@ -536,14 +536,14 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
                         match item {
                             ParsedItem::Entry(e) => {
                                 last = e.level;
-                                sink.game_line(&instance_id, rl_api::LogLine { text: e.format(), level: api_level(e.level) });
+                                sink.game_line(&instance_id, bora_api::LogLine { text: e.format(), level: api_level(e.level) });
                             }
                             ParsedItem::Plain(mut msg) => {
                                 let mut level = MessageLevel::take_from_line(&mut msg);
                                 if level == MessageLevel::Unknown {
                                     level = guess_level(&msg, last);
                                 }
-                                sink.game_line(&instance_id, rl_api::LogLine { text: msg, level: api_level(level) });
+                                sink.game_line(&instance_id, bora_api::LogLine { text: msg, level: api_level(level) });
                                 last = level;
                             }
                         }
@@ -596,7 +596,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // finalizeSteps: ExtractNatives::finalize, then ModMinecraftJar::finalize.
     runtime::remove_natives(&instance.native_path());
     if bin_jar_built {
-        rl_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
+        bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
     }
     if let Some(e) = command_error {
         bail!("{e}");
@@ -610,21 +610,21 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
 }
 
 
-/// Map `rl-launch`'s parser level onto the `rl-api` wire level.
-fn api_level(l: rl_launch::logparse::MessageLevel) -> rl_api::MessageLevel {
-    use rl_launch::logparse::MessageLevel as L;
+/// Map `bora-launch`'s parser level onto the `bora-api` wire level.
+fn api_level(l: bora_launch::logparse::MessageLevel) -> bora_api::MessageLevel {
+    use bora_launch::logparse::MessageLevel as L;
     match l {
-        L::Unknown => rl_api::MessageLevel::Unknown,
-        L::StdOut => rl_api::MessageLevel::StdOut,
-        L::StdErr => rl_api::MessageLevel::StdErr,
-        L::Launcher => rl_api::MessageLevel::Launcher,
-        L::Trace => rl_api::MessageLevel::Trace,
-        L::Debug => rl_api::MessageLevel::Debug,
-        L::Info => rl_api::MessageLevel::Info,
-        L::Message => rl_api::MessageLevel::Message,
-        L::Warning => rl_api::MessageLevel::Warning,
-        L::Error => rl_api::MessageLevel::Error,
-        L::Fatal => rl_api::MessageLevel::Fatal,
+        L::Unknown => bora_api::MessageLevel::Unknown,
+        L::StdOut => bora_api::MessageLevel::StdOut,
+        L::StdErr => bora_api::MessageLevel::StdErr,
+        L::Launcher => bora_api::MessageLevel::Launcher,
+        L::Trace => bora_api::MessageLevel::Trace,
+        L::Debug => bora_api::MessageLevel::Debug,
+        L::Info => bora_api::MessageLevel::Info,
+        L::Message => bora_api::MessageLevel::Message,
+        L::Warning => bora_api::MessageLevel::Warning,
+        L::Error => bora_api::MessageLevel::Error,
+        L::Fatal => bora_api::MessageLevel::Fatal,
     }
 }
 
@@ -642,10 +642,10 @@ impl EventSink for CliSink {
     fn launcher_line(&self, text: String) {
         println!("[launcher] {text}");
     }
-    fn game_line(&self, _instance: &str, line: rl_api::LogLine) {
+    fn game_line(&self, _instance: &str, line: bora_api::LogLine) {
         let text = line.text;
         match line.level {
-            rl_api::MessageLevel::Error | rl_api::MessageLevel::Fatal => eprintln!("{text}"),
+            bora_api::MessageLevel::Error | bora_api::MessageLevel::Fatal => eprintln!("{text}"),
             _ => println!("{text}"),
         }
     }

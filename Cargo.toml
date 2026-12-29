@@ -9,25 +9,25 @@ license = "GPL-3.0-only"
 rust-version = "1.90"
 
 [workspace.dependencies]
-rl-qsettings = { path = "crates/qsettings" }
-rl-qtjson = { path = "crates/qtjson" }
-rl-instance = { path = "crates/instance" }
-rl-meta = { path = "crates/meta" }
-rl-config = { path = "crates/config" }
-rl-nbt = { path = "crates/nbt" }
-rl-java = { path = "crates/java" }
-rl-net = { path = "crates/net" }
-rl-paths = { path = "crates/paths" }
-rl-launch = { path = "crates/launch" }
-rl-gamefiles = { path = "crates/gamefiles" }
-rl-auth = { path = "crates/auth" }
-rl-modplatform = { path = "crates/modplatform" }
-rl-api = { path = "crates/api" }
-rl-engine = { path = "crates/engine" }
-rl-resources = { path = "crates/resources" }
-rl-serverping = { path = "crates/serverping" }
-rl-migration = { path = "crates/migration" }
-rl-qm = { path = "crates/qm" }
+bora-qsettings = { path = "crates/qsettings" }
+bora-qtjson = { path = "crates/qtjson" }
+bora-instance = { path = "crates/instance" }
+bora-meta = { path = "crates/meta" }
+bora-config = { path = "crates/config" }
+bora-nbt = { path = "crates/nbt" }
+bora-java = { path = "crates/java" }
+bora-net = { path = "crates/net" }
+bora-paths = { path = "crates/paths" }
+bora-launch = { path = "crates/launch" }
+bora-gamefiles = { path = "crates/gamefiles" }
+bora-auth = { path = "crates/auth" }
+bora-modplatform = { path = "crates/modplatform" }
+bora-api = { path = "crates/api" }
+bora-engine = { path = "crates/engine" }
+bora-resources = { path = "crates/resources" }
+bora-serverping = { path = "crates/serverping" }
+bora-migration = { path = "crates/migration" }
+bora-qm = { path = "crates/qm" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"

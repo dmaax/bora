@@ -4,12 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, bail};
-use rl_config::{Flavor, GlobalSettings, InstanceSettings, SettingsFile};
-use rl_gamefiles::meta_files::{MetaFiles, NetMode};
-use rl_java::{find, install};
-use rl_launch::{JavaVersion, Platform, runtime};
-use rl_meta::LaunchProfile;
-use rl_net::NetJob;
+use bora_config::{Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use bora_gamefiles::meta_files::{MetaFiles, NetMode};
+use bora_java::{find, install};
+use bora_launch::{JavaVersion, Platform, runtime};
+use bora_meta::LaunchProfile;
+use bora_net::NetJob;
 
 use crate::EventSink;
 
@@ -29,7 +29,7 @@ fn java_dir(data: &Path, global: &GlobalSettings) -> Result<PathBuf> {
 /// Every Java that works, in Prism's order: by architecture, then oldest first.
 async fn installations(data: &Path, global: &GlobalSettings, jars: Option<&Path>) -> Result<Vec<Installation>> {
     let checker = crate::helper_jars(jars)?.new_launch.with_file_name("JavaCheck.jar");
-    let env = rl_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
+    let env = bora_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
     let mut checks = tokio::task::JoinSet::new();
     for path in find::candidates(Path::new("/"), &|name| std::env::var(name).ok(), &java_dir(data, global)?) {
         let (checker, env) = (checker.clone(), env.clone());
@@ -46,7 +46,7 @@ async fn installations(data: &Path, global: &GlobalSettings, jars: Option<&Path>
 /// Downloads the Java the profile asks for, unless it is already there.
 async fn download(profile: &LaunchProfile, java_dir: &Path, meta: &MetaFiles, job: &NetJob, mode: NetMode, sink: &dyn EventSink) -> Result<PathBuf> {
     let name = &profile.compatible_java_name;
-    let java = rl_java::managed(java_dir, name).context("the version's metadata does not say which Java it needs")?;
+    let java = bora_java::managed(java_dir, name).context("the version's metadata does not say which Java it needs")?;
     if java.exists() {
         return Ok(java);
     }

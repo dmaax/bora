@@ -1,4 +1,4 @@
-//! The "FTB…" window (PACK-10, PACK-12, `rl_engine::ftb`): Prism's FTB page
+//! The "FTB…" window (PACK-10, PACK-12, `bora_engine::ftb`): Prism's FTB page
 //! (`ui/pages/modplatform/ftb/FtbPage.cpp`, its list and filter models),
 //! `BlockedModsDialog` (`crate::blocked`) for files only CurseForge has, and the FTB App import
 //! page (`ui/pages/modplatform/import_ftb/ImportFTBPage.cpp`) and the legacy
@@ -12,8 +12,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::blocked::HashType;
-use rl_engine::ftb::{AppInstance, AppSorting, Client, LegacyPack, Modpack, PackType, Plan, Sorting};
+use bora_engine::blocked::HashType;
+use bora_engine::ftb::{AppInstance, AppSorting, Client, LegacyPack, Modpack, PackType, Plan, Sorting};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::accounts::block_on;
@@ -90,8 +90,8 @@ fn describe(pack: &Modpack) -> String {
 /// `FilterModel`: the rows for the filter and the sorting; the pick follows.
 fn show(window: &FtbWindow) {
     let selected = with(|s| {
-        let mut order: Vec<Modpack> = s.all.iter().filter(|p| rl_engine::ftb::matches(&p.name, &s.filter)).cloned().collect();
-        rl_engine::ftb::sort(&mut order, s.sorting);
+        let mut order: Vec<Modpack> = s.all.iter().filter(|p| bora_engine::ftb::matches(&p.name, &s.filter)).cloned().collect();
+        bora_engine::ftb::sort(&mut order, s.sorting);
         s.shown = order.iter().filter_map(|p| s.all.iter().position(|a| a.id == p.id)).collect();
         let rows: Vec<FtbRow> = order
             .iter()
@@ -247,8 +247,8 @@ fn run(window: &FtbWindow, main: &MainWindow, data: &Path, plan: Plan, name: Str
 
 fn show_apps(window: &FtbWindow) {
     let selected = with(|s| {
-        let mut order: Vec<AppInstance> = s.apps.iter().map(|(p, _)| p.clone()).filter(|p| rl_engine::ftb::matches(&p.name, &s.app_filter)).collect();
-        rl_engine::ftb::sort_app(&mut order, s.app_sorting);
+        let mut order: Vec<AppInstance> = s.apps.iter().map(|(p, _)| p.clone()).filter(|p| bora_engine::ftb::matches(&p.name, &s.app_filter)).collect();
+        bora_engine::ftb::sort_app(&mut order, s.app_sorting);
         s.app_shown = order.iter().filter_map(|p| s.apps.iter().position(|(a, _)| a.path == p.path)).collect();
         let rows: Vec<FtbRow> = s
             .app_shown
@@ -321,8 +321,8 @@ fn legacy_show(window: &FtbWindow) {
     let list = window.get_legacy_list().clamp(0, 2) as usize;
     let sorting = AppSorting::ALL.get(window.get_legacy_sorting() as usize).copied().unwrap_or_default();
     let selected = with(|s| {
-        let mut order: Vec<LegacyPack> = s.legacy[list].iter().filter(|p| rl_engine::ftb::matches_legacy(p, &s.legacy_filter)).cloned().collect();
-        rl_engine::ftb::sort_legacy(&mut order, sorting);
+        let mut order: Vec<LegacyPack> = s.legacy[list].iter().filter(|p| bora_engine::ftb::matches_legacy(p, &s.legacy_filter)).cloned().collect();
+        bora_engine::ftb::sort_legacy(&mut order, sorting);
         s.legacy_shown = order.iter().filter_map(|p| s.legacy[list].iter().position(|a| a == p)).collect();
         let rows: Vec<FtbRow> = order
             .iter()
@@ -406,7 +406,7 @@ fn legacy_pick(window: &FtbWindow, index: i32) {
     window.set_legacy_selected(index);
     let mods: String = pack.mods.split(';').map(|m| format!("\n• {}", m.trim())).collect();
     window.set_legacy_details(format!("{}\nPack by {}\nMinecraft {}\n\n{}\n{mods}", pack.name, pack.author, pack.mc_version, pack.description).into());
-    let versions: Vec<SharedString> = if pack.broken { Vec::new() } else { rl_engine::ftb::legacy_versions(&pack).iter().map(|v| v.as_str().into()).collect() };
+    let versions: Vec<SharedString> = if pack.broken { Vec::new() } else { bora_engine::ftb::legacy_versions(&pack).iter().map(|v| v.as_str().into()).collect() };
     window.set_legacy_versions(ModelRc::new(VecModel::from(versions)));
     window.set_legacy_version(0);
     window.set_legacy_name(pack.name.as_str().into());
@@ -451,7 +451,7 @@ fn legacy_remove_code(window: &FtbWindow, data: &Path) {
 
 fn legacy_install(window: &FtbWindow, main: &MainWindow, data: &Path) {
     let Some(pack) = with(|s| s.legacy_current.clone()) else { return };
-    let versions = rl_engine::ftb::legacy_versions(&pack);
+    let versions = bora_engine::ftb::legacy_versions(&pack);
     let Some(version) = usize::try_from(window.get_legacy_version()).ok().and_then(|i| versions.get(i).cloned()) else { return };
     let (name, group) = (window.get_legacy_name().to_string(), window.get_legacy_group().to_string());
     window.set_busy(true);

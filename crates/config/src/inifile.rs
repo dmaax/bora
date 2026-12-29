@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use base64::Engine as _;
-use rl_qsettings::datastream::{self, QVariant};
-use rl_qsettings::{Document, Flavor, Value};
+use bora_qsettings::datastream::{self, QVariant};
+use bora_qsettings::{Document, Flavor, Value};
 
 use crate::fsx;
 use crate::qjson;
@@ -369,7 +369,7 @@ mod tests {
             ("withSpecialCharacters2", "1;2;3;4"),
             ("withAll", "val=\"$INST_JAVA\" -jar; ls "),
         ];
-        let mut doc = rl_qsettings::Document::new(Flavor::Unix);
+        let mut doc = bora_qsettings::Document::new(Flavor::Unix);
         for (k, v) in originals {
             doc.set(k, Value::string(v));
         }

@@ -1,10 +1,10 @@
 //! The Tools page of the launcher settings (`ui/pages/global/ExternalToolsPage.cpp`)
-//! over `rl_engine::tools`: the text editor, the two profilers' paths with
+//! over `bora_engine::tools`: the text editor, the two profilers' paths with
 //! their checks, and the world tools.
 
 use std::path::{Path, PathBuf};
 
-use rl_engine::tools::{self, Tools};
+use bora_engine::tools::{self, Tools};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::i18n::tr;

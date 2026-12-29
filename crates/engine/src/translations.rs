@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
-use rl_net::{Algorithm, Download, DownloadOutcome, MetaCache, NetJob, Sink};
-use rl_qm::{Catalog, PoFile, QmFile};
+use bora_net::{Algorithm, Download, DownloadOutcome, MetaCache, NetJob, Sink};
+use bora_qm::{Catalog, PoFile, QmFile};
 use serde_json::Value;
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
@@ -334,7 +334,7 @@ struct Net {
 }
 
 fn net(data: &crate::Data) -> Result<Net> {
-    let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
+    let client = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
     let cache = Arc::new(Mutex::new(MetaCache::with_prism_bases(&data.path)));
     let job = NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone()));
     Ok(Net { job, cache, folder: data.path.join("translations") })
@@ -499,7 +499,7 @@ mod tests {
         assert_eq!(languages(Some(dir.path())).unwrap().selected, "de");
         // No file yet: nothing to translate with.
         assert!(catalog(Some(dir.path()), "de").unwrap().is_none());
-        let qm = rl_qm::write(&[rl_qm::Message { context: "MainWindow", source: "&Launch", comment: "", translations: vec!["&Starten"] }], &[], "de");
+        let qm = bora_qm::write(&[bora_qm::Message { context: "MainWindow", source: "&Launch", comment: "", translations: vec!["&Starten"] }], &[], "de");
         fs::write(folder.join("mmc_de.qm"), qm).unwrap();
         let found = catalog(Some(dir.path()), "de").unwrap().unwrap();
         assert_eq!(found.translate("MainWindow", "&Launch", "").as_deref(), Some("&Starten"));
@@ -540,8 +540,8 @@ mod tests {
 
     #[tokio::test]
     async fn downloads_the_index_and_the_chosen_language() {
-        let qm = rl_qm::write(&[rl_qm::Message { context: "MainWindow", source: "&Kill", comment: "", translations: vec!["&Beenden"] }], &[], "de");
-        let sha1 = rl_net::checksum::digest_hex(Algorithm::Sha1, &qm);
+        let qm = bora_qm::write(&[bora_qm::Message { context: "MainWindow", source: "&Kill", comment: "", translations: vec!["&Beenden"] }], &[], "de");
+        let sha1 = bora_net::checksum::digest_hex(Algorithm::Sha1, &qm);
         let index = format!(
             r#"{{"file_type":"MMC-TRANSLATION-INDEX","version":2,"languages":{{
                 "de":{{"file":"de.class","sha1":"{sha1}","size":{}}},

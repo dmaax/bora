@@ -1,5 +1,5 @@
 [package]
-name = "rl-launch"
+name = "bora-launch"
 description = "Launch command construction compatible with Prism Launcher: JVM args, MC args, launch script, environment"
 version.workspace = true
 edition.workspace = true
@@ -7,8 +7,8 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-rl-meta.workspace = true
-rl-config.workspace = true
+bora-meta.workspace = true
+bora-config.workspace = true
 regex = "1"
 serde_json.workspace = true
 md-5 = "0.10"
@@ -19,7 +19,7 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 tokio = { version = "1", features = ["process", "io-util", "sync", "time", "rt", "macros"] }
 
 [dev-dependencies]
-rl-instance.workspace = true
+bora-instance.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 crc32fast = "1"

@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use rl_instance::pack::PackProfileFile;
-use rl_modplatform::ftb::{Ftb, Request, app};
-use rl_net::{Algorithm, JobConfig, NetJob};
+use bora_instance::pack::PackProfileFile;
+use bora_modplatform::ftb::{Ftb, Request, app};
+use bora_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 /// Serves `routes` (path → body; `{base}` is replaced); returns the base URL
@@ -51,7 +51,7 @@ fn components(instance: &Path) -> Vec<(String, String, bool)> {
 }
 
 fn sha1(data: &[u8]) -> String {
-    rl_net::checksum::digest_hex(Algorithm::Sha1, data)
+    bora_net::checksum::digest_hex(Algorithm::Sha1, data)
 }
 
 const PACK: &str = r#"{"id":79,"name":"Skies","synopsis":"Sky","description":"d","type":"modpack","featured":false,"installs":5,"plays":9,"updated":1,
@@ -109,7 +109,7 @@ async fn lists_and_installs_a_pack() {
     let downloads = tempfile::tempdir().unwrap();
     std::fs::write(downloads.path().join("cf.jar"), cf_data).unwrap();
     plan.blocked[0].sha1 = sha1(cf_data);
-    rl_modplatform::ftb::find_blocked(&mut plan.blocked, &[(downloads.path().to_owned(), false)]);
+    bora_modplatform::ftb::find_blocked(&mut plan.blocked, &[(downloads.path().to_owned(), false)]);
     assert!(plan.blocked[0].local.is_some());
 
     let data = tempfile::tempdir().unwrap();
@@ -126,7 +126,7 @@ async fn lists_and_installs_a_pack() {
     for line in ["ManagedPack=true\n", "ManagedPackType=ftb\n", "ManagedPackID=79\n", "ManagedPackName=Skies\n", "ManagedPackVersionID=100\n", "ManagedPackVersionName=1.0.0\n", "iconKey=ftb_skies\n", "name=Skies\n"] {
         assert!(cfg.contains(line), "{line} in {cfg}");
     }
-    let (groups, _) = rl_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
+    let (groups, _) = bora_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
     assert!(groups.groups["FTB"].instances.contains(&created.id));
     assert!(!log.lock().unwrap().iter().any(|p| p.contains("server.jar")));
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
@@ -144,7 +144,7 @@ async fn bad_files_fail_the_install() {
     .collect();
     let (base, _) = server(routes).await;
     let ftb = client(&base);
-    let pack = rl_modplatform::ftb::parse_modpack(PACK.as_bytes()).unwrap();
+    let pack = bora_modplatform::ftb::parse_modpack(PACK.as_bytes()).unwrap();
     let data = tempfile::tempdir().unwrap();
     let request = Request { name: "Skies".into(), icon: String::new(), group: None };
     let plan = ftb.prepare(&pack, "1.0.0").await.unwrap();
@@ -244,7 +244,7 @@ async fn raw_server(routes: HashMap<String, Vec<u8>>) -> String {
 
 #[tokio::test]
 async fn legacy_ftb_packs() {
-    use rl_modplatform::ftb::legacy::{LegacyFtb, PackType, Request};
+    use bora_modplatform::ftb::legacy::{LegacyFtb, PackType, Request};
     let public = br#"<modpacks><modpack name="Infinity" author="FTB" version="3.1.0" logo="FTBInfinityLogo.png" url="FTBInfinity.zip" dir="FTBInfinity" mcVersion="1.7.10" oldVersions="3.1.0;3.0.2" description="d" mods="a;b"/></modpacks>"#;
     let forge = zip(&[
         ("minecraft/pack.json", br#"{"libraries":[{"name":"net.minecraft:launchwrapper:1.12"},{"name":"net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10"}]}"#),
@@ -298,7 +298,7 @@ async fn legacy_ftb_packs() {
     assert!(std::fs::read_to_string(root.join("instance.cfg")).unwrap().contains("iconKey=ftb_logo\n"));
 
     // Neither Forge nor jar mods: Prism's error, nothing created.
-    let empty = rl_modplatform::ftb::legacy::LegacyPack { name: "E".into(), dir: "empty".into(), file: "e.zip".into(), mc_version: "1.6.4".into(), ..Default::default() };
+    let empty = bora_modplatform::ftb::legacy::LegacyPack { name: "E".into(), dir: "empty".into(), file: "e.zip".into(), mc_version: "1.6.4".into(), ..Default::default() };
     let err = ftb.install(data.path(), &empty, "1", &Request { name: "E".into(), ..Default::default() }).await.unwrap_err();
     assert!(err.to_string().contains("No installation method found!"), "{err}");
     assert_eq!(std::fs::read_dir(data.path().join("instances")).unwrap().count(), 2);

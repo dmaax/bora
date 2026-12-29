@@ -13,12 +13,12 @@ strip -s "$adir/target/release/$bin" 2>/dev/null || true
 size=$(stat -c%s "$adir/target/release/$bin")
 echo "binary: $bin ($(( size / 1024 / 1024 )) MB)"
 
-docker build -q -t rl-ui-metrics:latest -f "$root/spikes/Dockerfile.metrics" "$root/spikes" >/dev/null
+docker build -q -t bora-ui-metrics:latest -f "$root/spikes/Dockerfile.metrics" "$root/spikes" >/dev/null
 mkdir -p "$root/spikes/out"
 docker run --rm \
   -e SPIKE_FIXTURES=/common \
   -v "$adir/target/release/$bin:/opt/app:ro" \
   -v "$root/spikes/common:/common:ro" \
-  rl-ui-metrics:latest bash -c "Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 0.5; DISPLAY=:99 /opt/app" \
+  bora-ui-metrics:latest bash -c "Xvfb :99 -screen 0 1280x720x24 >/dev/null 2>&1 & sleep 0.5; DISPLAY=:99 /opt/app" \
   >"$root/spikes/out/$app.log" 2>&1 || true
 cat "$root/spikes/out/$app.log"

@@ -12,8 +12,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rl_instance::create::Staging;
-use rl_net::{Download, DownloadOutcome, NetJob, Sink};
+use bora_instance::create::Staging;
+use bora_net::{Download, DownloadOutcome, NetJob, Sink};
 use tokio_util::sync::CancellationToken;
 
 use super::bad;
@@ -113,7 +113,7 @@ pub fn matches(pack: &LegacyPack, term: &str) -> bool {
 
 /// Sorted like the FTB App's instances: the newest Minecraft first, or by name.
 pub fn sort(packs: &mut [LegacyPack], sorting: super::app::Sorting) {
-    use rl_meta::version::Version;
+    use bora_meta::version::Version;
     match sorting {
         super::app::Sorting::ByGameVersion => packs.sort_by(|a, b| Version::new(&b.mc_version).cmp(&Version::new(&a.mc_version))),
         super::app::Sorting::ByName => packs.sort_by(|a, b| super::natural_compare(&a.name, &b.name, true)),
@@ -252,7 +252,7 @@ impl LegacyFtb {
         self.job.run(vec![d], None, CancellationToken::new()).await.remove(0)?;
         let staging = Staging::new(data)?;
         let unzip = staging.path().join("unzip");
-        rl_instance::import::extract(&archive, "", &unzip, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
+        bora_instance::import::extract(&archive, "", &unzip, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
         drop(downloads);
         if unzip.join("minecraft").is_dir() {
             std::fs::rename(unzip.join("minecraft"), staging.path().join("minecraft")).map_err(|_| bad("Failed to move unpacked Minecraft!"))?;
@@ -286,7 +286,7 @@ impl LegacyFtb {
         if fallback {
             return Err(bad("No installation method found!"));
         }
-        rl_config::fsx::atomic_write(&staging.path().join("mmc-pack.json"), &components.0.to_bytes())?;
+        bora_config::fsx::atomic_write(&staging.path().join("mmc-pack.json"), &components.0.to_bytes())?;
         let icon = match request.icon.as_str() {
             "" | "default" => "ftb_logo",
             icon => icon,
@@ -299,10 +299,10 @@ impl LegacyFtb {
 }
 
 fn write_settings(staging: &Path, name: &str, icon: &str) -> Result<(), Error> {
-    use rl_config::{Flavor, InstanceSettings, SettingsFile};
-    let file = SettingsFile::load(&staging.join("instance.cfg"), Flavor::native()).map_err(rl_instance::create::CreateError::from)?;
+    use bora_config::{Flavor, InstanceSettings, SettingsFile};
+    let file = SettingsFile::load(&staging.join("instance.cfg"), Flavor::native()).map_err(bora_instance::create::CreateError::from)?;
     let mut inst = InstanceSettings::new(file);
-    let mut global = rl_instance::create::default_global(staging)?;
+    let mut global = bora_instance::create::default_global(staging)?;
     for (key, value) in [("name", name), ("iconKey", icon)] {
         inst.set(key, value, &mut global).map_err(|e| Error::Create(e.into()))?;
     }

@@ -1,5 +1,5 @@
 //! The live side of `ui/dialogs/BlockedModsDialog.cpp` over
-//! `rl_modplatform::blocked`: the settings it reads (`DownloadsDir`,
+//! `bora_modplatform::blocked`: the settings it reads (`DownloadsDir`,
 //! `DownloadsDirWatchRecursive`, `CentralModsDir`, `MoveModsFromDownloadsDir`)
 //! and its `QFileSystemWatcher` — a `notify` watcher on every watched folder
 //! (not their subfolders, as Qt's) driving a [`Session`] on a thread of its
@@ -13,7 +13,7 @@ use std::time::Duration;
 use anyhow::Result;
 use notify::{EventKind, RecursiveMode, Watcher};
 
-pub use rl_modplatform::blocked::{BlockedMod, HashType, Session, Settings};
+pub use bora_modplatform::blocked::{BlockedMod, HashType, Session, Settings};
 
 /// The dialog's settings, folders made absolute against the data folder
 /// (Prism's working directory).
@@ -144,7 +144,7 @@ mod tests {
     use std::time::Instant;
 
     fn sha1(data: &[u8]) -> String {
-        rl_net::checksum::digest_hex(rl_net::Algorithm::Sha1, data)
+        bora_net::checksum::digest_hex(bora_net::Algorithm::Sha1, data)
     }
 
     fn wait_for(state: &Arc<Mutex<Option<Session>>>, what: impl Fn(&Session) -> bool) -> bool {

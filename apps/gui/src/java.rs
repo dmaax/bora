@@ -1,10 +1,10 @@
-//! The "Java…" dialog of an instance, over `rl_engine::java`.
+//! The "Java…" dialog of an instance, over `bora_engine::java`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::java::{Installation, JavaSettings};
+use bora_engine::java::{Installation, JavaSettings};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::accounts::block_on;

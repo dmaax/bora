@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, bail};
-use rl_net::{Download, DownloadOutcome, NetJob, Sink};
+use bora_net::{Download, DownloadOutcome, NetJob, Sink};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
@@ -185,7 +185,7 @@ pub struct Request {
 
 /// `QHttpMultiPart`'s boundary: "boundary_.oOo._" and random base64.
 fn boundary() -> String {
-    let random = rl_config::create_instance_uuid().unwrap_or_default();
+    let random = bora_config::create_instance_uuid().unwrap_or_default();
     format!("boundary_.oOo._{random}")
 }
 
@@ -225,7 +225,7 @@ pub fn request(service: &Service, log: &str, now: jiff::Timestamp) -> Request {
                 "expires": expires,
                 "files": [{ "name": "log.txt", "content": { "format": "text", "value": log } }],
             });
-            ("application/json".to_owned(), rl_qtjson::to_indented(&doc).into_bytes())
+            ("application/json".to_owned(), bora_qtjson::to_indented(&doc).into_bytes())
         }
     };
     Request { url, content_type, body }
@@ -269,7 +269,7 @@ pub async fn upload(dir: Option<&Path>, log: &str, truncate: bool) -> Result<Str
     service.host()?;
     let log = if truncate { truncate_for_mclogs(log) } else { log.to_owned() };
     let request = request(&service, &log, jiff::Timestamp::now());
-    let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
+    let client = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
     let job = Arc::new(NetJob::new(client, crate::job_config(&data.global)?, None));
     let mut d = Download::new(request.url.clone(), Sink::Memory);
     d.body = Some(request.body);

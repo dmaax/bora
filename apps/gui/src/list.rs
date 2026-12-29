@@ -1,7 +1,7 @@
 //! List construction for the instance view: group headers interleaved
 //! with instance rows, collapse support (the `hidden` flags of
 //! `instgroups.json`), the search box. Pure logic, unit-tested.
-//! The instances come sorted (`rl_engine::instances::list`, InstanceProxyModel's
+//! The instances come sorted (`bora_engine::instances::list`, InstanceProxyModel's
 //! `subSortLessThan`); groups are ordered like `InstanceView::updateGeometries`.
 
 use slint::{Model, SharedString, VecModel};
@@ -71,7 +71,7 @@ fn rows_of(rows: &[Row], icons: &mut crate::icons::Icons) -> Vec<crate::Instance
 /// first (the group "", drawn as "Ungrouped"). A collapsed group (`hidden`)
 /// keeps only its header. With a search text only matching instances (name
 /// contains it, ignoring case) and their groups are shown.
-pub fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList, filter: &str) -> Vec<Row> {
+pub fn build_rows(entries: &[Entry], groups: &bora_instance::groups::GroupList, filter: &str) -> Vec<Row> {
     let mut grouped: Vec<(String, Vec<Entry>)> = Vec::new();
     let filter = filter.trim().to_lowercase();
     for e in entries.iter().filter(|e| e.label.to_lowercase().contains(&filter)) {
@@ -82,7 +82,7 @@ pub fn build_rows(entries: &[Entry], groups: &rl_instance::groups::GroupList, fi
             grouped.push((g.to_owned(), vec![e.clone()]));
         }
     }
-    grouped.sort_by(|a, b| rl_instance::sort::locale_cmp(&a.0, &b.0).then_with(|| a.0.cmp(&b.0)));
+    grouped.sort_by(|a, b| bora_instance::sort::locale_cmp(&a.0, &b.0).then_with(|| a.0.cmp(&b.0)));
     let mut out = Vec::new();
     for (name, members) in grouped {
         let collapsed = if name.is_empty() { groups.ungrouped_hidden } else { groups.groups.get(&name).is_some_and(|g| g.hidden) };
@@ -116,8 +116,8 @@ mod tests {
         Entry { id: id.into(), selected: false, label: format!("L{id}"), icon_key: "default".into(), status: Status::Idle }
     }
 
-    fn groups(pairs: &[(&str, &[&str])]) -> rl_instance::groups::GroupList {
-        let mut g = rl_instance::groups::GroupList::default();
+    fn groups(pairs: &[(&str, &[&str])]) -> bora_instance::groups::GroupList {
+        let mut g = bora_instance::groups::GroupList::default();
         for (name, ids) in pairs {
             g.groups
                 .entry((*name).to_owned())

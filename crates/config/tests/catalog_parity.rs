@@ -1,21 +1,21 @@
 //! Fixture test: the setting catalog must match what Prism 12.0.0 registers.
 //! Reads the pinned reference source (`reference/PrismLauncher`, see D-001).
-//! Set `RL_PRISM_SRC` to point elsewhere; set `RL_REQUIRE_REFERENCE=1` (CI) to
+//! Set `BORA_PRISM_SRC` to point elsewhere; set `BORA_REQUIRE_REFERENCE=1` (CI) to
 //! fail instead of skipping when the source is absent.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use rl_config::catalog::{self, InstanceSettingKind};
+use bora_config::catalog::{self, InstanceSettingKind};
 
 fn prism_src() -> Option<PathBuf> {
-    let p = std::env::var_os("RL_PRISM_SRC")
+    let p = std::env::var_os("BORA_PRISM_SRC")
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../reference/PrismLauncher"));
     if p.join("launcher/Application.cpp").exists() {
         Some(p)
     } else {
-        assert!(std::env::var_os("RL_REQUIRE_REFERENCE").is_none(), "Prism reference source not found at {}", p.display());
+        assert!(std::env::var_os("BORA_REQUIRE_REFERENCE").is_none(), "Prism reference source not found at {}", p.display());
         eprintln!("SKIP: Prism reference source not found at {}", p.display());
         None
     }

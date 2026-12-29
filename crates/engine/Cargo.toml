@@ -1,6 +1,6 @@
 [package]
-name = "rl-engine"
-description = "Composition root: launch pipeline over the core crates, driven by rl-api commands/events"
+name = "bora-engine"
+description = "Composition root: launch pipeline over the core crates, driven by bora-api commands/events"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,22 +8,22 @@ rust-version.workspace = true
 publish = false
 
 [dependencies]
-rl-api.workspace = true
-rl-auth.workspace = true
-rl-config.workspace = true
-rl-instance.workspace = true
-rl-java.workspace = true
-rl-launch.workspace = true
-rl-meta.workspace = true
-rl-migration.workspace = true
-rl-net.workspace = true
-rl-modplatform.workspace = true
-rl-qtjson.workspace = true
-rl-qm.workspace = true
+bora-api.workspace = true
+bora-auth.workspace = true
+bora-config.workspace = true
+bora-instance.workspace = true
+bora-java.workspace = true
+bora-launch.workspace = true
+bora-meta.workspace = true
+bora-migration.workspace = true
+bora-net.workspace = true
+bora-modplatform.workspace = true
+bora-qtjson.workspace = true
+bora-qm.workspace = true
 jiff = "1"
-rl-nbt.workspace = true
-rl-resources.workspace = true
-rl-serverping.workspace = true
+bora-nbt.workspace = true
+bora-resources.workspace = true
+bora-serverping.workspace = true
 trash = "5.4"
 # The blocked-mods dialog's folder watcher (`blocked.rs`); CC0-1.0.
 notify = "8"
@@ -34,8 +34,8 @@ resvg = { version = "0.47", default-features = false }
 url = "2"
 zip = { version = "2", default-features = false, features = ["deflate"] }
 serde_json.workspace = true
-rl-gamefiles.workspace = true
-rl-paths.workspace = true
+bora-gamefiles.workspace = true
+bora-paths.workspace = true
 anyhow.workspace = true
 tokio = { version = "1", features = ["rt", "process", "io-util", "sync", "time", "macros", "signal"] }
 tokio-util.workspace = true

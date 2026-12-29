@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use anyhow::{Context, Result, ensure};
-use rl_launch::logparse::{MessageLevel, guess_level};
+use bora_launch::logparse::{MessageLevel, guess_level};
 
 /// `OtherLogsPage::reload`: bigger files are not shown.
 pub const MAX_SIZE: u64 = 1024 * 1024 * 12;
@@ -68,7 +68,7 @@ fn file(dir: Option<&Path>, instance: &str, name: &str) -> Result<PathBuf> {
 /// `OtherLogsPage::reload`: each non-empty line with the level
 /// `LogParser::guessLevel` gives it; `line` returns true to stop (the log
 /// model overflowed).
-pub fn read(dir: Option<&Path>, instance: &str, name: &str, mut line: impl FnMut(rl_api::MessageLevel, String) -> bool) -> Result<Outcome> {
+pub fn read(dir: Option<&Path>, instance: &str, name: &str, mut line: impl FnMut(bora_api::MessageLevel, String) -> bool) -> Result<Outcome> {
     let path = file(dir, instance, name)?;
     let shown = path.display();
     let f = fs::File::open(&path).with_context(|| format!("Unable to open {name} for reading"))?;
@@ -211,7 +211,7 @@ mod tests {
         let plain = lines("logs/latest.log");
         let expected: Vec<_> = String::from_utf8_lossy(&log).lines().map(|l| l.trim_end_matches('\r').to_owned()).filter(|l| !l.is_empty()).collect();
         assert_eq!(plain.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>(), expected);
-        assert!(plain.iter().any(|(l, _)| *l == rl_api::MessageLevel::Warning));
+        assert!(plain.iter().any(|(l, _)| *l == bora_api::MessageLevel::Warning));
         assert_eq!(lines("logs/old.log.gz"), plain);
 
         // The handler stops the reading (LogModel::isOverFlow).

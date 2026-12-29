@@ -1,10 +1,10 @@
-//! The mods tab, over `rl_engine::mods`.
+//! The mods tab, over `bora_engine::mods`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::mods::{self, Folder, Mod};
+use bora_engine::mods::{self, Folder, Mod};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;

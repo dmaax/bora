@@ -5,10 +5,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use anyhow::{Context, Result, anyhow, bail};
-pub use rl_auth::DeviceCode;
-use rl_auth::{AccountStore, AccountType, AuthFlow, Failure, SecretStore};
-use rl_config::GlobalSettings;
-use rl_launch::{AuthSession, LaunchMode};
+pub use bora_auth::DeviceCode;
+use bora_auth::{AccountStore, AccountType, AuthFlow, Failure, SecretStore};
+use bora_config::GlobalSettings;
+use bora_launch::{AuthSession, LaunchMode};
 
 /// Every change rewrites the whole account file, so a login must not overlap with
 /// the refresh of a starting game.
@@ -24,10 +24,10 @@ pub enum Player {
 }
 
 fn auth_flow(global: &GlobalSettings) -> Result<AuthFlow> {
-    let client_id = rl_auth::msa_client_id(&global.get("MSAClientIDOverride")?.to_qstring())
+    let client_id = bora_auth::msa_client_id(&global.get("MSAClientIDOverride")?.to_qstring())
         .ok_or_else(|| anyhow!("Microsoft login is not configured: set MSAClientIDOverride in prismlauncher.cfg to your own client ID"))?;
     Ok(AuthFlow {
-        client: rl_net::job::build_client(&crate::proxy_from(global)).map_err(|e| anyhow!("{e}"))?,
+        client: bora_net::job::build_client(&crate::proxy_from(global)).map_err(|e| anyhow!("{e}"))?,
         client_id,
         user_agent: crate::user_agent(global)?,
         timeout: Duration::from_secs(global.get("RequestTimeout")?.to_int().max(1) as u64),
@@ -38,7 +38,7 @@ fn auth_flow(global: &GlobalSettings) -> Result<AuthFlow> {
 pub async fn login(dir: Option<&Path>, show: impl FnMut(DeviceCode)) -> Result<String> {
     let data = crate::open_data(dir)?;
     let flow = auth_flow(&data.global)?;
-    AccountStore::open(&data.path, rl_auth::Keychain)?.check_keychain()?;
+    AccountStore::open(&data.path, bora_auth::Keychain)?.check_keychain()?;
     let account = flow.login(show).await?;
     // Without a profile there is nothing to identify the account by later.
     if !account.has_profile() {
@@ -47,13 +47,13 @@ pub async fn login(dir: Option<&Path>, show: impl FnMut(DeviceCode)) -> Result<S
     let name = account.profile.name.clone();
     // The list may have changed while the user was logging in.
     let _guard = CHANGES.lock().await;
-    AccountStore::open(&data.path, rl_auth::Keychain)?.add(account)?;
+    AccountStore::open(&data.path, bora_auth::Keychain)?.add(account)?;
     Ok(name)
 }
 
 /// Profile names, and whether each is the default account.
 pub fn accounts(dir: Option<&Path>) -> Result<Vec<(String, bool)>> {
-    let store = AccountStore::open(&crate::open_data(dir)?.path, rl_auth::Keychain)?;
+    let store = AccountStore::open(&crate::open_data(dir)?.path, bora_auth::Keychain)?;
     Ok(store.accounts().enumerate().map(|(i, a)| (a.profile.name.clone(), store.default_index() == Some(i))).collect())
 }
 
@@ -62,7 +62,7 @@ pub fn accounts(dir: Option<&Path>) -> Result<Vec<(String, bool)>> {
 pub async fn remember(dir: Option<&Path>, player: &Player) -> Result<()> {
     let mut data = crate::open_data(dir)?;
     let _guard = CHANGES.lock().await;
-    let mut store = AccountStore::open(&data.path, rl_auth::Keychain)?;
+    let mut store = AccountStore::open(&data.path, bora_auth::Keychain)?;
     match player {
         Player::Account(None) => Ok(()),
         Player::Account(Some(name)) => Ok(store.set_default(store.find(name))?),
@@ -79,7 +79,7 @@ pub fn offline_name(dir: Option<&Path>) -> Result<String> {
 
 pub async fn logout(dir: Option<&Path>, name: &str) -> Result<()> {
     let _guard = CHANGES.lock().await;
-    let mut store = AccountStore::open(&crate::open_data(dir)?.path, rl_auth::Keychain)?;
+    let mut store = AccountStore::open(&crate::open_data(dir)?.path, bora_auth::Keychain)?;
     let index = store.find(name).ok_or_else(|| anyhow!("no account named '{name}'"))?;
     Ok(store.remove(index)?)
 }
@@ -87,13 +87,13 @@ pub async fn logout(dir: Option<&Path>, name: &str) -> Result<()> {
 pub(crate) async fn session(player: &Player, instance_account: &str, net_offline: bool, data: &Path, global: &GlobalSettings) -> Result<AuthSession> {
     let name = match player {
         Player::Offline(name) => {
-            let uuid = rl_launch::session::offline_uuid(name);
+            let uuid = bora_launch::session::offline_uuid(name);
             return Ok(AuthSession::for_account("offline", "0", &uuid, name, LaunchMode::Normal));
         }
         Player::Account(name) => name,
     };
     let _guard = CHANGES.lock().await;
-    let mut store = AccountStore::open(data, rl_auth::Keychain)?;
+    let mut store = AccountStore::open(data, bora_auth::Keychain)?;
     let index = match name {
         Some(n) => store.find(n).ok_or_else(|| anyhow!("no account named '{n}'"))?,
         None => store.find(instance_account).or(store.default_index()).ok_or_else(|| anyhow!("no default account: log in, or choose an account or offline name"))?,

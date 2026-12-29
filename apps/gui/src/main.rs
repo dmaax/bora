@@ -1,8 +1,8 @@
 //! Desktop app (Slint, D-004): instances list, launch, live console.
 //!
-//! Thin front-end over `rl-engine`: the UI never duplicates business logic
-//! (`ARCHITECTURE.md` §5) — it renders `rl-api` types and forwards commands.
-//! Console lines arrive as parsed `rl-api::LogLine`s (the engine runs the
+//! Thin front-end over `bora-engine`: the UI never duplicates business logic
+//! (`ARCHITECTURE.md` §5) — it renders `bora-api` types and forwards commands.
+//! Console lines arrive as parsed `bora-api::LogLine`s (the engine runs the
 //! log4j/guess-level parsing; the GUI only colours them).
 
 #![allow(missing_docs)]
@@ -63,9 +63,9 @@ fn data_dir_from_args() -> anyhow::Result<PathBuf> {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let env = |k: &str| std::env::var(k).ok();
     let read = |p: &Path| std::fs::read_to_string(p).ok();
-    let resolved = rl_paths::follow_location(
-        rl_paths::resolve(&rl_paths::Inputs {
-            os: rl_paths::Os::current(),
+    let resolved = bora_paths::follow_location(
+        bora_paths::resolve(&bora_paths::Inputs {
+            os: bora_paths::Os::current(),
             app_name: "Bora",
             dir_arg: dir_arg.as_deref().map(Path::new),
             root_path: &exe_dir,
@@ -118,7 +118,7 @@ fn main() -> anyhow::Result<()> {
 
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::new(RefCell::new(Vec::new()));
     let rows: Rc<RefCell<Vec<Row>>> = Rc::new(RefCell::new(Vec::new()));
-    let groups_cache: Rc<RefCell<rl_instance::groups::GroupList>> = Rc::new(RefCell::new(Default::default()));
+    let groups_cache: Rc<RefCell<bora_instance::groups::GroupList>> = Rc::new(RefCell::new(Default::default()));
 
     // ---- console pump: drains lines pushed from the launch thread ----
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
@@ -187,7 +187,7 @@ fn main() -> anyhow::Result<()> {
                 }
             }
             *entries.borrow_mut() = list;
-            let groups = rl_instance::groups::GroupList::load(&data, &data.join("instances"))
+            let groups = bora_instance::groups::GroupList::load(&data, &data.join("instances"))
                 .map(|(g, _)| g)
                 .unwrap_or_default();
             *groups_cache.borrow_mut() = groups;
@@ -260,7 +260,7 @@ fn main() -> anyhow::Result<()> {
             let Some(ui) = weak.upgrade() else { return };
             list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
             // MainWindow::instanceChanged: remembered for the next start ("" = none).
-            if let Err(e) = rl_engine::instances::set_selected(Some(&data), picked.unwrap_or_default()) {
+            if let Err(e) = bora_engine::instances::set_selected(Some(&data), picked.unwrap_or_default()) {
                 ui.set_status_text(format!("{e:#}").into());
             }
             notes.show(&ui, picked);
@@ -308,7 +308,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     // ---- the selection of the last run (MainWindow: setSelectedInstanceById) ----
-    if let Ok(view) = rl_engine::instances::view(Some(&data))
+    if let Ok(view) = bora_engine::instances::view(Some(&data))
         && !view.selected.is_empty()
         && entries.borrow().iter().any(|e| e.id == view.selected)
     {
@@ -351,7 +351,7 @@ fn main() -> anyhow::Result<()> {
                 return;
             }
             // EditInstanceOnDoubleClick: the instance window; here, its tab (D-033).
-            if rl_engine::instances::view(Some(&data)).is_ok_and(|v| v.edit_on_double_click) {
+            if bora_engine::instances::view(Some(&data)).is_ok_and(|v| v.edit_on_double_click) {
                 ui.set_current_tab(INSTANCE_TAB);
             } else if ui.get_player_index() >= ui.get_accounts().row_count() as i32 && ui.get_offline_name().trim().is_empty() {
                 ui.set_status_text("Enter a player name to play offline".into());
@@ -398,7 +398,7 @@ fn main() -> anyhow::Result<()> {
             };
             refresh_view();
             let Some(ui) = weak.upgrade() else { return };
-            if let Err(e) = rl_engine::groups::set_collapsed(Some(&data), &group, collapsed) {
+            if let Err(e) = bora_engine::groups::set_collapsed(Some(&data), &group, collapsed) {
                 return ui.set_status_text(format!("{e:#}").into());
             }
             let name = if group.is_empty() { "Ungrouped" } else { &group };
@@ -435,7 +435,7 @@ fn main() -> anyhow::Result<()> {
             list::show(&ui_handle, &rows.borrow(), &mut icons.borrow_mut());
 
             let player = accounts::player(&ui_handle);
-            let mut opts = rl_engine::LaunchOptions {
+            let mut opts = bora_engine::LaunchOptions {
                 dir: Some(data.clone()),
                 instance: id.clone(),
                 player,
@@ -443,25 +443,25 @@ fn main() -> anyhow::Result<()> {
                 jars: None,
                 join_server: (!join.is_empty()).then(|| join.into()),
                 join_world: (!world.is_empty()).then(|| world.into()),
-                kill: Some(rl_engine::CancellationToken::new()),
+                kill: Some(bora_engine::CancellationToken::new()),
             };
             *kill.borrow_mut() = opts.kill.clone();
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();
             std::thread::spawn(move || {
-                let sink: std::sync::Arc<dyn rl_engine::EventSink> = std::sync::Arc::new(ChannelSink { tx: line_tx });
+                let sink: std::sync::Arc<dyn bora_engine::EventSink> = std::sync::Arc::new(ChannelSink { tx: line_tx });
                 let errors = sink.clone();
                 let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
-                    rl_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
+                    bora_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
                     // The chosen account is the default now; an instance may override it.
-                    if matches!(opts.player, rl_engine::Player::Account(_)) || rl_engine::settings::account(opts.dir.as_deref(), &opts.instance)?.is_some() {
-                        opts.player = rl_engine::Player::Account(None);
+                    if matches!(opts.player, bora_engine::Player::Account(_)) || bora_engine::settings::account(opts.dir.as_deref(), &opts.instance)?.is_some() {
+                        opts.player = bora_engine::Player::Account(None);
                     }
-                    rl_engine::launch(opts, sink).await
+                    bora_engine::launch(opts, sink).await
                 });
                 let result = result.map_err(|e| format!("{e:#}"));
                 if let Err(e) = &result {
-                    errors.game_line(&id, rl_api::LogLine { text: format!("[launcher] error: {e}"), level: rl_api::MessageLevel::Error });
+                    errors.game_line(&id, bora_api::LogLine { text: format!("[launcher] error: {e}"), level: bora_api::MessageLevel::Error });
                 }
                 // The pump timer (event loop) applies the state on Done.
                 let _ = done_tx.send(PumpMsg::Done { id, result });
@@ -479,12 +479,12 @@ fn main() -> anyhow::Result<()> {
 }
 
 fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path, id: &str) {
-    use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+    use bora_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
     details.set_vec(Vec::new());
     ui.set_is_modpack(false);
     let Some(inst_dir) = data.join("instances").join(id).canonicalize().ok() else { return };
 
-    ui.set_is_modpack(matches!(rl_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth"));
+    ui.set_is_modpack(matches!(bora_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth"));
 
     let rows: Vec<DetailRow> = (|| -> Option<Vec<DetailRow>> {
         let global = GlobalSettings::new(
@@ -538,18 +538,18 @@ impl ChannelSink {
     }
 }
 
-impl rl_engine::EventSink for ChannelSink {
+impl bora_engine::EventSink for ChannelSink {
     fn launcher_line(&self, text: String) {
         self.rows(&format!("[launcher] {text}"), 0);
     }
-    fn game_line(&self, _instance: &str, line: rl_api::LogLine) {
+    fn game_line(&self, _instance: &str, line: bora_api::LogLine) {
         self.rows(&line.text, api_level_index(line.level));
     }
     fn crashed(&self, _instance: &str) {}
 }
 
-pub(crate) fn api_level_index(l: rl_api::MessageLevel) -> i32 {
-    use rl_api::MessageLevel::*;
+pub(crate) fn api_level_index(l: bora_api::MessageLevel) -> i32 {
+    use bora_api::MessageLevel::*;
     match l {
         Unknown | StdOut | StdErr | Launcher => 0,
         Trace | Debug => 1,
@@ -561,9 +561,9 @@ pub(crate) fn api_level_index(l: rl_api::MessageLevel) -> i32 {
     }
 }
 
-/// Every instance, sorted by `InstSortMode` (`rl_engine::instances::list`).
+/// Every instance, sorted by `InstSortMode` (`bora_engine::instances::list`).
 fn discover(data: &Path) -> Vec<Entry> {
-    rl_engine::instances::list(Some(data))
+    bora_engine::instances::list(Some(data))
         .unwrap_or_default()
         .into_iter()
         .map(|l| Entry { id: l.id, selected: false, label: l.name, icon_key: l.icon_key, status: Status::Idle })

@@ -112,7 +112,7 @@ struct Line {
 }
 
 fn level_of(text: &str, previous: u8) -> u8 {
-    use rl_launch::logparse::{guess_level, MessageLevel};
+    use bora_launch::logparse::{guess_level, MessageLevel};
     let prev = level_from_u8(previous);
     match guess_level(text, prev) {
         MessageLevel::Launcher => 0,
@@ -126,8 +126,8 @@ fn level_of(text: &str, previous: u8) -> u8 {
     }
 }
 
-fn level_from_u8(l: u8) -> rl_launch::logparse::MessageLevel {
-    use rl_launch::logparse::MessageLevel;
+fn level_from_u8(l: u8) -> bora_launch::logparse::MessageLevel {
+    use bora_launch::logparse::MessageLevel;
     match l {
         0 => MessageLevel::Launcher,
         1 => MessageLevel::Debug,

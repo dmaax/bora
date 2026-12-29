@@ -5,13 +5,13 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use rl_instance::pack::PackProfileFile;
-use rl_meta::index::VersionList;
-use rl_meta::version_file::VersionFile;
-use rl_modplatform::atlauncher::install::{Choices, InstallMode, Meta, Request, blocked_answer, blocked_list};
-use rl_modplatform::blocked::{HashType, Session, Settings};
-use rl_modplatform::atlauncher::{Atl, PackVersion, Sorting, filter, parse_version};
-use rl_net::{Algorithm, JobConfig, NetJob};
+use bora_instance::pack::PackProfileFile;
+use bora_meta::index::VersionList;
+use bora_meta::version_file::VersionFile;
+use bora_modplatform::atlauncher::install::{Choices, InstallMode, Meta, Request, blocked_answer, blocked_list};
+use bora_modplatform::blocked::{HashType, Session, Settings};
+use bora_modplatform::atlauncher::{Atl, PackVersion, Sorting, filter, parse_version};
+use bora_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 /// Serves `routes` (path → body); returns the base URL and the requested paths.
@@ -99,7 +99,7 @@ fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
 }
 
 fn md5(b: &[u8]) -> String {
-    rl_net::checksum::digest_hex(Algorithm::Md5, b)
+    bora_net::checksum::digest_hex(Algorithm::Md5, b)
 }
 
 /// The metadata index: lists and version files by uid (and version).
@@ -183,7 +183,7 @@ async fn full_pack() {
             {{"name":"Plugin","version":"1","url":"mcpc.jar","file":"mcpc.jar","download":"server","type":"mcpc","client":true}}
         ]
     }}"#,
-        sha1 = rl_net::checksum::digest_hex(Algorithm::Sha1, &configs),
+        sha1 = bora_net::checksum::digest_hex(Algorithm::Sha1, &configs),
         dup = md5(b"dup")
     );
     let (base, log) = server(routes(&[
@@ -272,7 +272,7 @@ async fn full_pack() {
     for line in ["name=Sky Factory 4", "iconKey=atl_skyfactory4", "ManagedPack=true", "ManagedPackType=atlauncher", "ManagedPackID=SkyFactory4", "ManagedPackName=Sky Factory 4", "ManagedPackVersionID=4.2.4", "ManagedPackVersionName=4.2.4"] {
         assert!(cfg.lines().any(|l| l == line), "{line} in {cfg}");
     }
-    let (groups, _) = rl_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
+    let (groups, _) = bora_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
     assert!(groups.groups["ATLauncher"].instances.contains("Sky Factory 4"));
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
 }
@@ -295,7 +295,7 @@ async fn loaders() {
         let (atl, data, meta) = (&atl, data.path().to_owned(), &meta);
         async move {
             let created = atl.install(&data, "P", "1", &v, &choices, meta, &request(name), InstallMode::Install, &|_, _| {}).await?;
-            Ok::<_, rl_modplatform::Error>(components(&data.join("instances").join(created.id)).into_iter().map(|c| (c.0, c.1)).collect::<Vec<_>>())
+            Ok::<_, bora_modplatform::Error>(components(&data.join("instances").join(created.id)).into_iter().map(|c| (c.0, c.1)).collect::<Vec<_>>())
         }
     };
     let pair = |u: &str, v: &str| (u.to_owned(), v.to_owned());
@@ -337,7 +337,7 @@ async fn failures_leave_nothing() {
         let (atl, data, meta) = (&atl, data.path().to_owned(), &meta);
         async move { atl.install(&data, "P", "1", &v, &choices, meta, &request("P"), InstallMode::Install, &|_, _| {}).await }
     };
-    let error = |r: Result<rl_modplatform::mrpack::Created, rl_modplatform::Error>| r.unwrap_err().to_string();
+    let error = |r: Result<bora_modplatform::mrpack::Created, bora_modplatform::Error>| r.unwrap_err().to_string();
 
     let bad_md5 = small(r#"{"name":"M","version":"1","url":"m.jar","file":"m.jar","md5":"0123456789abcdef0123456789abcdef","download":"server","type":"mods","client":true}"#, NO_LOADER);
     assert!(error(install(bad_md5, Choices::default()).await).contains("checksum"));

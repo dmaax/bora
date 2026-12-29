@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_net::MetaCache;
+use bora_net::MetaCache;
 
 #[test]
 fn prism_metacache_roundtrips() {

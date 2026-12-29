@@ -20,7 +20,7 @@ def env_delta(env: dict, baseline: dict) -> dict:
             if k not in IGNORED_ENV and (k in LAUNCHER_ENV or baseline.get(k) != v)}
 
 def norm(s: str) -> str:
-    return s.replace("/opt/prism/share/PrismLauncher/", "<PRISM_SHARE>/").replace("/opt/rl/fakejava", "<JAVA>")
+    return s.replace("/opt/prism/share/PrismLauncher/", "<PRISM_SHARE>/").replace("/opt/bora/fakejava", "<JAVA>")
 
 def main(out: Path, dest: Path, scenario: Path):
     dest.mkdir(parents=True, exist_ok=True)

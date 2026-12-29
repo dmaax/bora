@@ -6,7 +6,7 @@
 
 use std::path::Path;
 
-use rl_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
+use bora_launch::logparse::{guess_level, LogParser, MessageLevel, ParsedItem};
 
 fn fixtures() -> &'static Path {
     static FIXTURES: std::sync::LazyLock<std::path::PathBuf> =

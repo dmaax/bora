@@ -394,7 +394,7 @@ export component MainWindow inherits Window {
         // foldersMenu: the entries of the Folders button, separators after Logs and Java.
         Menu {
             title: @tr("MainWindow" => "F&olders");
-            // the eleven entries of rl_engine::folders::Folder::ALL
+            // the eleven entries of bora_engine::folders::Folder::ALL
             MenuItem { title: MenusState.folders[0].label; activated => { MenusState.open-folder(0); } }
             MenuItem { title: MenusState.folders[1].label; activated => { MenusState.open-folder(1); } }
             MenuSeparator { }

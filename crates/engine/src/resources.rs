@@ -4,12 +4,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, bail};
-use rl_modplatform::modrinth;
+use bora_modplatform::modrinth;
 
 use crate::packs::Place;
-pub use rl_modplatform::mrpack::{Created, Import, Imported};
-pub use rl_modplatform::{Check, Item, Kind, Project, Update, Version};
-use rl_modplatform::{Modrinth, Plan, Target};
+pub use bora_modplatform::mrpack::{Created, Import, Imported};
+pub use bora_modplatform::{Check, Item, Kind, Project, Update, Version};
+use bora_modplatform::{Modrinth, Plan, Target};
 
 pub struct Catalog {
     data: PathBuf,
@@ -28,8 +28,8 @@ pub struct Catalog {
 /// which "falls back to showing all entries").
 async fn texture_pack_versions(data: &Path) -> Vec<String> {
     let Ok(list) = crate::create::versions(Some(data), crate::create::MINECRAFT).await else { return Vec::new() };
-    let newest = rl_meta::version::Version::new("1.6");
-    list.versions.iter().filter(|v| rl_meta::version::Version::new(&v.version) <= newest).map(|v| v.version.clone()).collect()
+    let newest = bora_meta::version::Version::new("1.6");
+    list.versions.iter().filter(|v| bora_meta::version::Version::new(&v.version) <= newest).map(|v| v.version.clone()).collect()
 }
 
 impl Catalog {
@@ -42,8 +42,8 @@ impl Catalog {
         } else {
             Self::target(&data, instance, place)?
         };
-        let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-        let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, None));
+        let client = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let job = Arc::new(bora_net::NetJob::new(client, crate::job_config(&data.global)?, None));
         let flag = |id: &str| data.global.get(id).map(|v| v.to_bool());
         let release_types: Vec<String> = serde_json::from_str(&data.global.get("ModUpdateReleaseTypes")?.to_qstring()).unwrap_or_default();
         Ok(Catalog {
@@ -59,10 +59,10 @@ impl Catalog {
 
     fn target(data: &crate::Data, instance: &str, place: &Place) -> Result<Target> {
         let root = crate::find_instance(&data.path, &data.global, instance)?;
-        let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
+        let pack = bora_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
         let enabled = || pack.components.iter().filter(|c| !c.disabled);
         let minecraft = enabled().find(|c| c.uid == "net.minecraft").context("the instance has no Minecraft version")?.version.clone();
-        let loaders = rl_modplatform::supported_loaders(enabled().map(|c| c.uid.as_str()), &minecraft);
+        let loaders = bora_modplatform::supported_loaders(enabled().map(|c| c.uid.as_str()), &minecraft);
         if place.kind == Kind::Mod && loaders.is_empty() {
             bail!("Please install a mod loader first!");
         }
@@ -91,12 +91,12 @@ impl Catalog {
 
     /// Creates an instance from a modpack. `progress` gets finished and total files.
     pub async fn install_pack(&self, project: &Project, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<Created> {
-        Ok(rl_modplatform::mrpack::install(&self.api, &self.data, project, version, self.metadata, progress).await?)
+        Ok(bora_modplatform::mrpack::install(&self.api, &self.data, project, version, self.metadata, progress).await?)
     }
 
     /// Creates an instance from an `.mrpack` file.
     pub async fn import_pack(&self, request: &Import, progress: &dyn Fn(usize, usize)) -> Result<Imported> {
-        Ok(rl_modplatform::mrpack::import(&self.api, &self.data, request, self.metadata, progress).await?)
+        Ok(bora_modplatform::mrpack::import(&self.api, &self.data, request, self.metadata, progress).await?)
     }
 
     /// Creates an instance from a file, a folder or a URL: a Prism/MultiMC
@@ -111,13 +111,13 @@ impl Catalog {
 
     /// The instance's modpack, its versions (newest first) and the installed one's id.
     pub async fn managed_pack(&self) -> Result<(Project, Vec<Version>, String)> {
-        let pack = rl_instance::managed::read(&self.instance_root()?)?.filter(|p| p.kind == "modrinth").context("the instance does not come from a Modrinth modpack")?;
+        let pack = bora_instance::managed::read(&self.instance_root()?)?.filter(|p| p.kind == "modrinth").context("the instance does not come from a Modrinth modpack")?;
         Ok((self.api.project(&pack.id).await?, self.versions(&pack.id).await?, pack.version_id))
     }
 
     pub async fn update_pack(&self, version: &Version, progress: &dyn Fn(usize, usize)) -> Result<()> {
         let root = self.instance_root()?;
-        rl_modplatform::packupdate::update(&self.api, &self.data, &root, &crate::game_root(&root), version, self.metadata, progress).await?;
+        bora_modplatform::packupdate::update(&self.api, &self.data, &root, &crate::game_root(&root), version, self.metadata, progress).await?;
         crate::java::forget_automatic(&root, &mut crate::open_data(Some(&self.data))?.global)
     }
 
@@ -167,7 +167,7 @@ mod tests {
         let entries: Vec<String> = versions.iter().map(|v| format!(r#"{{"version":"{v}","releaseTime":"2013-01-01T00:00:00+00:00"}}"#)).collect();
         let list = format!(r#"{{"formatVersion":1,"uid":"net.minecraft","versions":[{}]}}"#, entries.join(","));
         std::fs::write(meta.join("index.json"), &list).unwrap();
-        let sha = rl_net::checksum::digest_hex(rl_net::Algorithm::Sha256, list.as_bytes());
+        let sha = bora_net::checksum::digest_hex(bora_net::Algorithm::Sha256, list.as_bytes());
         std::fs::write(dir.path().join("meta/index.json"), format!(r#"{{"formatVersion":1,"packages":[{{"uid":"net.minecraft","sha256":"{sha}"}}]}}"#)).unwrap();
         // `Version`'s ordering puts the letters of "b1.7.3" and "rd-132211" after
         // the digits of "1.6", so Prism leaves the betas and alphas out too.

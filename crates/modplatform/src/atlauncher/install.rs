@@ -20,15 +20,15 @@ use std::future::Future;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_instance::create::Staging;
-use rl_instance::managed::ManagedPack;
-use rl_instance::pack::{ComponentEntry, PackProfileFile};
-use rl_meta::gradle::GradleSpecifier;
-use rl_meta::index::VersionList;
-use rl_meta::version::Version;
-use rl_meta::version_file::VersionFile;
-use rl_net::{Algorithm, Download, Sink};
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_instance::create::Staging;
+use bora_instance::managed::ManagedPack;
+use bora_instance::pack::{ComponentEntry, PackProfileFile};
+use bora_meta::gradle::GradleSpecifier;
+use bora_meta::index::VersionList;
+use bora_meta::version::Version;
+use bora_meta::version_file::VersionFile;
+use bora_net::{Algorithm, Download, Sink};
 use serde_json::{Map, Value, json};
 
 use super::{Atl, DownloadType, LoaderType, ModType, PackVersion, PathRule, PathRules, VersionLibrary, VersionMod, bad, encode, safe_name};
@@ -97,7 +97,7 @@ pub fn loader_choice(version: &PackVersion) -> Option<(&'static str, Option<&str
     loader.kind.uid().map(|uid| (uid, minecraft))
 }
 
-fn minecraft_of(v: &rl_meta::index::VersionEntry) -> Option<&str> {
+fn minecraft_of(v: &bora_meta::index::VersionEntry) -> Option<&str> {
     v.requires.iter().find(|r| r.uid == "net.minecraft").map(|r| r.equals.as_str())
 }
 
@@ -429,7 +429,7 @@ fn extract_mods(plan: &Plan, files: &HashMap<String, PathBuf>, game: &Path, mine
             safe_in_root(&target, &folder).ok_or_else(|| bad(format!("Blocked path traversal in {}", m.extract_folder)))?;
         }
         std::fs::create_dir_all(&target)?;
-        rl_instance::import::extract(&file(key), &folder, &target, &mut |_, _| {}).map_err(|e| bad(format!("{}: {e}", m.file)))?;
+        bora_instance::import::extract(&file(key), &folder, &target, &mut |_, _| {}).map_err(|e| bad(format!("{}: {e}", m.file)))?;
     }
     for (key, m) in &plan.decomp {
         let dir = match dir_for_mod_type(m.decomp_type, &m.decomp_type_raw, minecraft)? {
@@ -511,7 +511,7 @@ const LITELOADER: [(&str, &str); 29] = [
 /// and appends the component (`Component(profile, uid, file)`).
 fn write_patch(root: &Path, components: &mut Components, uid: &str, patch: Map<String, Value>) -> Result<(), Error> {
     let name = patch.get("name").and_then(Value::as_str).unwrap_or_default().to_owned();
-    std::fs::write(root.join("patches").join(format!("{uid}.json")), rl_qtjson::to_indented(&Value::Object(patch)))?;
+    std::fs::write(root.join("patches").join(format!("{uid}.json")), bora_qtjson::to_indented(&Value::Object(patch)))?;
     components.0.components.push(ComponentEntry { uid: uid.to_owned(), cached_name: name, ..Default::default() });
     Ok(())
 }
@@ -703,7 +703,7 @@ impl Atl {
             let d = if version.configs.sha1.is_empty() { d } else { d.checksum(Algorithm::Sha1, &version.configs.sha1) };
             crate::technic::run_counted(&self.job, vec![d], progress).await?;
             // Prism ignores a failed extraction; unsafe entries fail here (D-039).
-            rl_instance::import::extract(&archive, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract configs: {e}")))?;
+            bora_instance::import::extract(&archive, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract configs: {e}")))?;
         }
 
         // `downloadMods` + `onModsDownloaded` + `extractMods`
@@ -736,10 +736,10 @@ impl Atl {
             install_jar_mod(&root, &mut components, jar)?;
         }
         task.pack_component(&mut components).await?;
-        rl_config::fsx::atomic_write(&root.join("mmc-pack.json"), &components.0.to_bytes())?;
+        bora_config::fsx::atomic_write(&root.join("mmc-pack.json"), &components.0.to_bytes())?;
 
         let mut inst = InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native()).map_err(bad)?);
-        let mut global = rl_instance::create::default_global(&root)?;
+        let mut global = bora_instance::create::default_global(&root)?;
         let icon = if request.icon.is_empty() { "default" } else { request.icon.as_str() };
         inst.set("name", request.name.as_str(), &mut global).map_err(bad)?;
         inst.set("iconKey", icon, &mut global).map_err(bad)?;
@@ -750,7 +750,7 @@ impl Atl {
             version_id: version_name.to_owned(),
             version_name: version_name.to_owned(),
         };
-        rl_instance::managed::set(&mut inst, &pack, &mut global)?;
+        bora_instance::managed::set(&mut inst, &pack, &mut global)?;
         drop(global);
 
         let id = staging.free_id(&request.name);

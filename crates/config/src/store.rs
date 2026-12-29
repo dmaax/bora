@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_qsettings::{qstring_to_bool, qstring_to_int, Flavor, Value};
+use bora_qsettings::{qstring_to_bool, qstring_to_int, Flavor, Value};
 
 use crate::catalog::{self, DefaultValue, DynamicDefault, InstanceSettingKind};
 use crate::inifile::{IniError, IniFile};
@@ -546,11 +546,11 @@ mod tests {
     fn reload_materialises_every_registered_setting() {
         // A fresh instance (4 keys) over default globals, like the oracle
         // `vanilla-1.21.4` scenario before launch.
-        let (_d, mut g, mut i) = setup("[General]\nJavaPath=/opt/rl/fakejava\n", "[General]\nname=Vanilla\n");
+        let (_d, mut g, mut i) = setup("[General]\nJavaPath=/opt/bora/fakejava\n", "[General]\nname=Vanilla\n");
         i.reload(&mut g).unwrap();
         let text = std::fs::read_to_string(i.file.path()).unwrap();
         // Inherited global override value materialised:
-        assert!(text.contains("JavaPath=/opt/rl/fakejava\n"));
+        assert!(text.contains("JavaPath=/opt/bora/fakejava\n"));
         // Override defaults materialised:
         assert!(text.contains("OverrideJavaLocation=false\n"));
         assert!(text.contains("PermGen=128\n"));

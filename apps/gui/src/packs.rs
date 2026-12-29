@@ -1,11 +1,11 @@
-//! The packs tab, over `rl_engine::packs`.
+//! The packs tab, over `bora_engine::packs`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::packs::{self, Pack, Place};
-use rl_engine::resources::Kind;
+use bora_engine::packs::{self, Pack, Place};
+use bora_engine::resources::Kind;
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::downloads::Selected;

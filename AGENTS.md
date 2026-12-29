@@ -42,7 +42,7 @@ The **reference is Prism Launcher 12.0.0** (tag `12.0.0`, commit `9e44e92`). Pri
    expectations *before* implementing when possible; when a test fails, first check
    whether the expectation was invented (it happened several times — see history).
 3. **Byte compatibility** for files Prism reads: write them exactly like Qt does
-   (`rl-qsettings`, `rl-qtjson`). Unknown keys/files must survive our writes.
+   (`bora-qsettings`, `bora-qtjson`). Unknown keys/files must survive our writes.
 4. **Deliberate divergences** from Prism (bugs we do not reproduce, safety
    improvements) need a `D-xxx` entry and a test documenting them (e.g. D-014, D-015).
 5. **Never reuse Prism's API credentials** (MSA client ID, CurseForge key, Imgur) —
@@ -111,8 +111,8 @@ java/build.sh          # -> target/java/{NewLaunch,NewLaunchLegacy,JavaCheck}.ja
 cargo test --workspace                                   # unit + fixtures + oracle goldens (offline)
 cargo clippy --workspace --all-targets
 tests/parity/run-all.sh [scenario…]                      # rerun real Prism, refresh fixtures
-cargo test -p rl-net --test live_meta -- --ignored       # live: meta.prismlauncher.org
-RL_ORACLE_CACHE=$PWD/oracle/cache cargo test -p rl-gamefiles --test live_vs_oracle -- --ignored
+cargo test -p bora-net --test live_meta -- --ignored       # live: meta.prismlauncher.org
+BORA_ORACLE_CACHE=$PWD/oracle/cache cargo test -p bora-gamefiles --test live_vs_oracle -- --ignored
 tests/e2e/run.sh tests/e2e/out/vanilla-1.21.4 1.21.4     # real game to title screen
 ```
 
@@ -138,5 +138,5 @@ and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) and modpacks (M2
 updater, packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key).
-Product name: **Bora** (D-012) — binaries `bora` (GUI) and `bora-cli`; crates keep the
-internal `rl-` prefix.
+Product name: **Bora** (D-012) — binaries `bora` (GUI) and `bora-cli`, crates `bora-*`,
+environment variables `BORA_*`.

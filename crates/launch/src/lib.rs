@@ -21,7 +21,7 @@ pub mod target;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rl_meta::{LaunchProfile, RuntimeContext};
+use bora_meta::{LaunchProfile, RuntimeContext};
 
 pub use java_version::JavaVersion;
 pub use session::{AuthSession, LaunchMode};
@@ -100,7 +100,7 @@ pub struct LaunchSettings {
 
 impl LaunchSettings {
     /// Read every value through Prism's override/passthrough rules.
-    pub fn from_settings(inst: &rl_config::InstanceSettings, global: &rl_config::GlobalSettings) -> Result<Self, rl_config::SettingsError> {
+    pub fn from_settings(inst: &bora_config::InstanceSettings, global: &bora_config::GlobalSettings) -> Result<Self, bora_config::SettingsError> {
         let s = |id: &str| inst.get(id, global).map(|v| v.to_qstring());
         let b = |id: &str| inst.get(id, global).map(|v| v.to_bool());
         let i = |id: &str| inst.get(id, global).map(|v| v.to_int());
@@ -271,7 +271,7 @@ pub fn extra_arguments(c: &LaunchContext<'_>) -> Vec<String> {
         list.extend(c.profile.addn_jvm_arguments.iter().map(|a| replace_tokens(a, &map)));
     }
     for agent in &c.profile.agents {
-        let mut f = rl_meta::library::ApplicableFiles::default();
+        let mut f = bora_meta::library::ApplicableFiles::default();
         agent.library.applicable_files(c.runtime, &c.instance.data_root, Some(&c.instance.local_library_path()), &mut f);
         if let Some(jar) = f.jar.first() {
             let arg = if agent.argument.is_empty() { String::new() } else { format!("={}", agent.argument) };

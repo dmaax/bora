@@ -462,12 +462,12 @@ mod tests {
     }
 
     /// A `.qm` that Qt's own `lrelease` wrote (with its `Contexts` table):
-    /// `RL_QT_QM=/path/to/qtbase_de.qm cargo test -p rl-qm -- --ignored`.
+    /// `BORA_QT_QM=/path/to/qtbase_de.qm cargo test -p bora-qm -- --ignored`.
     /// The expected strings are Qt's German translations of the standard buttons.
     #[test]
     #[ignore]
     fn reads_a_file_written_by_lrelease() {
-        let path = std::env::var("RL_QT_QM").expect("RL_QT_QM");
+        let path = std::env::var("BORA_QT_QM").expect("BORA_QT_QM");
         let qm = QmFile::parse(std::fs::read(path).unwrap()).unwrap();
         assert_eq!(qm.translate("QPlatformTheme", "Cancel", "").as_deref(), Some("Abbrechen"));
         assert_eq!(qm.translate("QPlatformTheme", "&Yes", "").as_deref(), Some("&Ja"));

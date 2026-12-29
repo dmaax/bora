@@ -4,9 +4,9 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use rl_instance::create::Staging;
-use rl_instance::managed::{self, ManagedPack};
-use rl_instance::pack::{ComponentEntry, PackProfileFile};
+use bora_instance::create::Staging;
+use bora_instance::managed::{self, ManagedPack};
+use bora_instance::pack::{ComponentEntry, PackProfileFile};
 
 use crate::modrinth::{Modrinth, Version};
 use crate::mrpack::{self, Index, PackFile, bad, safe_path};

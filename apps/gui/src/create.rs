@@ -1,11 +1,11 @@
-//! The "New…" and "Version…" dialogs, over `rl_engine::create`.
+//! The "New…" and "Version…" dialogs, over `bora_engine::create`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::create::{self, LOADERS, MINECRAFT, VersionList};
+use bora_engine::create::{self, LOADERS, MINECRAFT, VersionList};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::accounts::block_on;

@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow, ensure};
-use rl_gamefiles::meta_files::{DEFAULT_META_URL, MetaFiles, NetMode};
-use rl_instance::create::{Staging, VanillaCreate};
-use rl_instance::pack::{ComponentEntry, PackProfileFile};
-pub use rl_meta::index::{VersionEntry, VersionList};
-use rl_meta::version::Version;
+use bora_gamefiles::meta_files::{DEFAULT_META_URL, MetaFiles, NetMode};
+use bora_instance::create::{Staging, VanillaCreate};
+use bora_instance::pack::{ComponentEntry, PackProfileFile};
+pub use bora_meta::index::{VersionEntry, VersionList};
+use bora_meta::version::Version;
 use tokio::sync::Mutex;
 
 pub const MINECRAFT: &str = "net.minecraft";
@@ -27,11 +27,11 @@ pub const LOADERS: [(&str, &str); 5] = [
 const LITELOADER: &str = LOADERS[4].0;
 
 pub(crate) async fn meta_files(data: &crate::Data) -> Result<MetaFiles> {
-    let client = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
-    let cache = Arc::new(Mutex::new(rl_net::MetaCache::with_prism_bases(&data.path)));
+    let client = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow!("{e}"))?;
+    let cache = Arc::new(Mutex::new(bora_net::MetaCache::with_prism_bases(&data.path)));
     // Not saved: a launch may be writing it.
     cache.lock().await.load();
-    let job = Arc::new(rl_net::NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone())));
+    let job = Arc::new(bora_net::NetJob::new(client, crate::job_config(&data.global)?, Some(cache.clone())));
     let url = Some(data.global.get("MetaURLOverride")?.to_qstring()).filter(|s| !s.is_empty()).unwrap_or_else(|| DEFAULT_META_URL.to_owned());
     Ok(MetaFiles::new(&url, data.path.join("meta"), job, cache))
 }
@@ -147,7 +147,7 @@ pub async fn change(dir: Option<&Path>, instance: &str, minecraft: &str, loader:
             resolved = pack;
             crate::resolve_components(&mut resolved, &patches, &data.path, &meta, NetMode::Offline).await.map_err(|_| e)?;
         }
-        rl_config::fsx::atomic_write(&root.join("mmc-pack.json"), &resolved.to_bytes())?;
+        bora_config::fsx::atomic_write(&root.join("mmc-pack.json"), &resolved.to_bytes())?;
         anyhow::Ok(())
     }
     .await;

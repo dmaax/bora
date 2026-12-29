@@ -162,7 +162,7 @@ fn captured_vanilla_response() {
     assert_eq!(status.max, Some(20));
     assert_eq!(status.version.as_deref(), Some("1.21.4"));
     assert_eq!(json["version"]["protocol"], 769);
-    assert_eq!(status.motd, "rl ping fixture");
+    assert_eq!(status.motd, "Bora ping fixture");
     assert!(status.favicon.is_none());
 }
 

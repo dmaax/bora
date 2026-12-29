@@ -563,6 +563,65 @@ dependencies = [
 ]
 
 [[package]]
+name = "bora-config"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bora-qsettings",
+ "getrandom",
+ "thiserror 2.0.21",
+ "tracing",
+]
+
+[[package]]
+name = "bora-instance"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-qtjson",
+ "jiff",
+ "serde_json",
+ "thiserror 2.0.21",
+ "zip",
+]
+
+[[package]]
+name = "bora-launch"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-meta",
+ "chrono",
+ "hex",
+ "md-5",
+ "regex",
+ "serde_json",
+ "sha1",
+ "tokio",
+ "zip",
+]
+
+[[package]]
+name = "bora-meta"
+version = "0.1.0"
+dependencies = [
+ "bora-instance",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "bora-qsettings"
+version = "0.1.0"
+
+[[package]]
+name = "bora-qtjson"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "borsh"
 version = "1.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2343,6 +2402,58 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
+name = "jiff"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "379ed44bd4e16d3926160e2b3a78b79ca0952ef5c037f124f554842ba272ef92"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "jiff-tzdb-platform",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+ "windows-link",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0df46fc314b4f458aee614afcd8676ed6cb3637413aa359d47d2646cbc038b79"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27b729c549d3efb5855b3c80b0ee8ee1850d56330a127382fe2760965741c1f3"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "jiff-tzdb"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "12e71a1b68a875a44a33bb7a1dd84392cb77145a3367a552a3cfe6a4f5cf3afc"
+
+[[package]]
+name = "jiff-tzdb-platform"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dc65b284afcfa8f6cf189c7274c805505314a7ab975c60e1f548bff56525420e"
+dependencies = [
+ "jiff-tzdb",
+]
+
+[[package]]
 name = "jni"
 version = "0.22.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3736,62 +3847,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "rl-config"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "getrandom",
- "rl-qsettings",
- "thiserror 2.0.21",
- "tracing",
-]
-
-[[package]]
-name = "rl-instance"
-version = "0.1.0"
-dependencies = [
- "rl-qtjson",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-launch"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "hex",
- "md-5",
- "regex",
- "rl-config",
- "rl-meta",
- "serde_json",
- "sha1",
- "tokio",
- "zip",
-]
-
-[[package]]
-name = "rl-meta"
-version = "0.1.0"
-dependencies = [
- "rl-instance",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "rl-qsettings"
-version = "0.1.0"
-
-[[package]]
-name = "rl-qtjson"
-version = "0.1.0"
-dependencies = [
- "serde_json",
-]
-
-[[package]]
 name = "rowan"
 version = "0.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3857,7 +3912,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys 0.4.15",
- "windows-sys 0.59.0",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4145,8 +4200,8 @@ dependencies = [
 name = "slint-ui-spike"
 version = "0.1.0"
 dependencies = [
+ "bora-launch",
  "pulldown-cmark",
- "rl-launch",
  "slint",
  "slint-build",
 ]
@@ -5424,15 +5479,6 @@ name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-dependencies = [
- "windows-targets 0.52.6",
-]
-
-[[package]]
-name = "windows-sys"
-version = "0.59.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets 0.52.6",
 ]

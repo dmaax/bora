@@ -15,8 +15,8 @@ pub mod processor;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rl_instance::create::Staging;
-use rl_net::{Algorithm, Download, DownloadOutcome, JobEvent, NetJob, Sink};
+use bora_instance::create::Staging;
+use bora_net::{Algorithm, Download, DownloadOutcome, JobEvent, NetJob, Sink};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -333,7 +333,7 @@ impl Technic {
         let game = staging.path().join("minecraft");
         std::fs::create_dir_all(&game)?;
         for file in &files {
-            rl_instance::import::extract(file, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
+            bora_instance::import::extract(file, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
         }
         drop(downloads);
         finish(staging, request, minecraft)
@@ -378,15 +378,15 @@ pub async fn install_zip(job: &NetJob, data: &Path, url: &str, minecraft: &str, 
     let staging = Staging::new(data)?;
     let game = staging.path().join("minecraft");
     std::fs::create_dir_all(&game)?;
-    rl_instance::import::extract(&archive, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
+    bora_instance::import::extract(&archive, "", &game, &mut |_, _| {}).map_err(|e| bad(format!("Failed to extract modpack: {e}")))?;
     drop(downloads);
     finish(staging, request, minecraft)
 }
 
 /// `InstanceImportTask::processTechnic`: a Technic pack from a file or a
 /// folder goes into the game folder; its Minecraft version is not known.
-pub fn import(data: &Path, source: &rl_instance::import::Source, request: &Request, progress: &mut dyn FnMut(usize, usize)) -> Result<Created, Error> {
-    use rl_instance::import::{Source, copy_folder, extract};
+pub fn import(data: &Path, source: &bora_instance::import::Source, request: &Request, progress: &mut dyn FnMut(usize, usize)) -> Result<Created, Error> {
+    use bora_instance::import::{Source, copy_folder, extract};
     let staging = Staging::new(data)?;
     let game = staging.path().join("minecraft");
     std::fs::create_dir_all(&game)?;

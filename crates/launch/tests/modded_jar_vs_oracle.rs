@@ -4,17 +4,17 @@
 //! 1.5.2 client jar from the oracle cache) and compare the entry list with
 //! the one the real Prism handed to the "game" (`launch.json`'s `main_jar`,
 //! recorded by fakejava before Prism deletes the jar again).
-//! `RL_ORACLE_CACHE=<repo>/oracle/cache cargo test -p rl-launch --test modded_jar_vs_oracle -- --ignored`
+//! `BORA_ORACLE_CACHE=<repo>/oracle/cache cargo test -p bora-launch --test modded_jar_vs_oracle -- --ignored`
 
 use std::path::PathBuf;
 
-use rl_launch::jarmods::mod_minecraft_jar;
-use rl_meta::{instance_profile, RuntimeContext};
+use bora_launch::jarmods::mod_minecraft_jar;
+use bora_meta::{instance_profile, RuntimeContext};
 
 #[test]
 #[ignore = "needs the oracle cache"]
 fn forge_1_5_2_modded_jar_matches_prism() {
-    let oracle = PathBuf::from(std::env::var("RL_ORACLE_CACHE").expect("RL_ORACLE_CACHE"));
+    let oracle = PathBuf::from(std::env::var("BORA_ORACLE_CACHE").expect("BORA_ORACLE_CACHE"));
     let scenario = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12/forge-1.5.2");
     let ctx = RuntimeContext { java_architecture: "64".into(), java_real_architecture: "amd64".into(), system: "linux".into() };
 

@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rl_java::{find, install, managed};
-use rl_net::{Algorithm, JobConfig, NetJob, checksum::digest_hex};
+use bora_java::{find, install, managed};
+use bora_net::{Algorithm, JobConfig, NetJob, checksum::digest_hex};
 use serde_json::json;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 

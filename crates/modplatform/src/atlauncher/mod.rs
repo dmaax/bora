@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rl_net::{Download, DownloadOutcome, NetJob, Sink};
+use bora_net::{Download, DownloadOutcome, NetJob, Sink};
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
@@ -252,7 +252,7 @@ pub fn natural_compare(s1: &str, s2: &str) -> Ordering {
                 return current;
             }
         }
-        match rl_instance::sort::locale_cmp(&one(c1), &one(c2)) {
+        match bora_instance::sort::locale_cmp(&one(c1), &one(c2)) {
             Ordering::Equal => {}
             other => return other,
         }
@@ -282,7 +282,7 @@ pub fn matches(pack: &IndexedPack, term: &str) -> bool {
 /// position) first, names A to Z, newest Minecraft first.
 pub fn filter<'a>(packs: &'a [IndexedPack], term: &str, sorting: Sorting) -> Vec<&'a IndexedPack> {
     let mut out: Vec<&IndexedPack> = packs.iter().filter(|p| matches(p, term)).collect();
-    let minecraft = |p: &IndexedPack| rl_meta::version::Version::new(p.versions.first().map(|v| v.minecraft.as_str()).unwrap_or_default());
+    let minecraft = |p: &IndexedPack| bora_meta::version::Version::new(p.versions.first().map(|v| v.minecraft.as_str()).unwrap_or_default());
     match sorting {
         Sorting::ByPopularity => out.sort_by_key(|p| p.position),
         Sorting::ByName => out.sort_by(|a, b| natural_compare(&a.name, &b.name)),

@@ -20,9 +20,9 @@ use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rl_instance::create::{Staging, VanillaCreate};
-use rl_instance::managed::ManagedPack;
-use rl_net::{Algorithm, Download, DownloadOutcome, NetJob, Sink};
+use bora_instance::create::{Staging, VanillaCreate};
+use bora_instance::managed::ManagedPack;
+use bora_net::{Algorithm, Download, DownloadOutcome, NetJob, Sink};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -404,7 +404,7 @@ pub fn natural_compare(s1: &str, s2: &str, case_sensitive: bool) -> Ordering {
             c2 = c2.to_lowercase().next().unwrap_or(c2);
         }
         let text = |c: char| if c == '\0' { String::new() } else { c.to_string() };
-        match rl_instance::sort::locale_cmp(&text(c1), &text(c2)) {
+        match bora_instance::sort::locale_cmp(&text(c1), &text(c2)) {
             Ordering::Equal => {}
             other => return other,
         }
@@ -551,10 +551,10 @@ pub fn components(version: &Version) -> Result<(String, Vec<(String, String)>), 
 /// Rewrites the components of a created instance (more than the one loader
 /// [`VanillaCreate`] knows, or `important` ones).
 pub(crate) fn write_components(instance: &Path, list: &[(String, String, bool)]) -> Result<(), Error> {
-    use rl_instance::pack::{ComponentEntry, PackProfileFile};
+    use bora_instance::pack::{ComponentEntry, PackProfileFile};
     let components = list.iter().map(|(uid, version, important)| ComponentEntry { uid: uid.clone(), version: version.clone(), important: *important, ..Default::default() }).collect();
     let pack = PackProfileFile { components };
-    rl_config::fsx::atomic_write(&instance.join("mmc-pack.json"), &pack.to_bytes())?;
+    bora_config::fsx::atomic_write(&instance.join("mmc-pack.json"), &pack.to_bytes())?;
     Ok(())
 }
 
@@ -737,7 +737,7 @@ mod tests {
         std::fs::write(dir.path().join("sub/Cool_Mod-1.0.jar"), b"abc").unwrap();
         std::fs::write(dir.path().join("other.jar"), b"abc").unwrap();
         std::fs::write(dir.path().join("plain.jar"), b"zzz").unwrap();
-        let sha1 = rl_net::checksum::digest_hex(Algorithm::Sha1, b"abc");
+        let sha1 = bora_net::checksum::digest_hex(Algorithm::Sha1, b"abc");
         let blocked = |name: &str, sha1: &str| Blocked { name: name.into(), sha1: sha1.into(), ..Default::default() };
         let mut list = vec![blocked("cool-mod-1.0.jar", &sha1), blocked("plain.jar", ""), blocked("wrong.jar", "00")];
         find_blocked(&mut list, &[(dir.path().to_owned(), false)]);

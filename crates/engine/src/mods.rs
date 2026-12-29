@@ -4,8 +4,8 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, ensure};
-use rl_modplatform::packwiz;
-use rl_resources::modfolder::{EnableAction, Resource, ResourceFolder, ResourceKind};
+use bora_modplatform::packwiz;
+use bora_resources::modfolder::{EnableAction, Resource, ResourceFolder, ResourceKind};
 
 /// The folders mods are in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +41,7 @@ const LEGACY_CUTOFF: &str = "2013-06-25T15:08:56+02:00";
 /// `CoreModFolderPage::shouldDisplay`: Forge, on a Minecraft released before 1.6.
 fn has_core_mods(root: &Path, meta: &Path) -> bool {
     let Ok(pack) = std::fs::read(root.join("mmc-pack.json")) else { return false };
-    let Ok(pack) = rl_instance::pack::PackProfileFile::parse(&pack) else { return false };
+    let Ok(pack) = bora_instance::pack::PackProfileFile::parse(&pack) else { return false };
     let Some(minecraft) = pack.components.iter().find(|c| c.uid == "net.minecraft") else { return false };
     if !pack.components.iter().any(|c| c.uid == "net.minecraftforge") {
         return false;
@@ -50,12 +50,12 @@ fn has_core_mods(root: &Path, meta: &Path) -> bool {
     let file = if patch.exists() { patch } else { meta.join("net.minecraft").join(format!("{}.json", minecraft.version)) };
     let Some(released) = std::fs::read(&file)
         .ok()
-        .and_then(|data| rl_meta::VersionFile::parse(&data, &file.display().to_string(), false).ok())
-        .and_then(|v| rl_meta::index::parse_iso_seconds(&v.release_time))
+        .and_then(|data| bora_meta::VersionFile::parse(&data, &file.display().to_string(), false).ok())
+        .and_then(|v| bora_meta::index::parse_iso_seconds(&v.release_time))
     else {
         return false;
     };
-    rl_meta::index::parse_iso_seconds(LEGACY_CUTOFF).is_some_and(|cutoff| released < cutoff)
+    bora_meta::index::parse_iso_seconds(LEGACY_CUTOFF).is_some_and(|cutoff| released < cutoff)
 }
 
 /// The folders the instance shows, as Prism shows their pages.

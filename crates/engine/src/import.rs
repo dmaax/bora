@@ -3,19 +3,19 @@
 //! the routing in `extractFinished`) and the input handling of
 //! `ui/pages/modplatform/ImportPage.cpp` (`updateState`).
 //!
-//! Prism/MultiMC instances are imported here (`rl_instance::import`);
-//! Modrinth packs go to `rl_modplatform::mrpack`, Technic packs to
-//! `rl_modplatform::technic` (`processTechnic`). CurseForge packs need an API
+//! Prism/MultiMC instances are imported here (`bora_instance::import`);
+//! Modrinth packs go to `bora_modplatform::mrpack`, Technic packs to
+//! `bora_modplatform::technic` (`processTechnic`). CurseForge packs need an API
 //! key we do not have (D-007): they are recognised and refused.
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail};
-use rl_instance::create::Staging;
-use rl_instance::import::{PackType, Source as Local, detect_archive, detect_folder, import_multimc};
-use rl_modplatform::Modrinth;
-use rl_modplatform::mrpack::{Created, Import, Imported};
-use rl_net::{Download, Sink};
+use bora_instance::create::Staging;
+use bora_instance::import::{PackType, Source as Local, detect_archive, detect_folder, import_multimc};
+use bora_modplatform::Modrinth;
+use bora_modplatform::mrpack::{Created, Import, Imported};
+use bora_net::{Download, Sink};
 use tokio_util::sync::CancellationToken;
 
 /// What the import dialog asks for.
@@ -145,13 +145,13 @@ pub async fn import(api: &Modrinth, dir: &Path, metadata: bool, request: &Reques
         PackType::Modrinth => {
             let Local::Archive(archive) = local else { bail!("A Modrinth modpack is imported from its .mrpack file, not from a folder") };
             let request = Import { archive, name, group: group.map(str::to_owned), approved: request.approved.clone() };
-            Ok(rl_modplatform::mrpack::import(api, &data.path, &request, metadata, progress).await?)
+            Ok(bora_modplatform::mrpack::import(api, &data.path, &request, metadata, progress).await?)
         }
         PackType::Flame => bail!("This is a CurseForge modpack. It cannot be imported yet: that needs a CurseForge API key, which this launcher does not have."),
         PackType::Technic => {
             // `processTechnic`: the icon chosen in the dialog, `default` here.
-            let request = rl_modplatform::technic::Request { name, icon: "default".into(), group: group.map(str::to_owned) };
-            let created = rl_modplatform::technic::import(&data.path, &local, &request, &mut |done, total| progress(done, total))?;
+            let request = bora_modplatform::technic::Request { name, icon: "default".into(), group: group.map(str::to_owned) };
+            let created = bora_modplatform::technic::import(&data.path, &local, &request, &mut |done, total| progress(done, total))?;
             Ok(Imported::Created(created))
         }
     }
@@ -209,7 +209,7 @@ mod tests {
     }
 
     fn catalog(dir: &Path) -> crate::resources::Catalog {
-        crate::resources::Catalog::open(Some(dir), "", &rl_modplatform::Kind::Modpack.into()).unwrap()
+        crate::resources::Catalog::open(Some(dir), "", &bora_modplatform::Kind::Modpack.into()).unwrap()
     }
 
     fn names(dir: &Path) -> Vec<String> {
@@ -238,7 +238,7 @@ mod tests {
         let copy = data.join("instances/Original(1)");
         assert_eq!(std::fs::read_to_string(copy.join("minecraft/config/a.txt")).unwrap(), "a");
         assert_eq!(std::fs::read(copy.join("mmc-pack.json")).unwrap(), std::fs::read(root.join("mmc-pack.json")).unwrap());
-        let uuid = |p: &Path| rl_config::IniFile::load_file(&p.join("instance.cfg"), rl_config::Flavor::native()).unwrap().get("uuid").map(|v| v.to_qstring());
+        let uuid = |p: &Path| bora_config::IniFile::load_file(&p.join("instance.cfg"), bora_config::Flavor::native()).unwrap().get("uuid").map(|v| v.to_qstring());
         assert_ne!(uuid(&copy), uuid(&root));
 
         // A folder, under another name.
@@ -248,7 +248,7 @@ mod tests {
         let done = c.import(&request(format!("{base}/packs/Served%20Pack.zip"), ""), &|_, _| {}).await.unwrap();
         assert!(matches!(&done, Imported::Created(c) if c.name == "Served Pack"));
         assert_eq!(names(&data), ["From folder", "Original", "Original(1)", "Served Pack"]);
-        let (groups, _) = rl_instance::groups::GroupList::load(&data, &data.join("instances")).unwrap();
+        let (groups, _) = bora_instance::groups::GroupList::load(&data, &data.join("instances")).unwrap();
         assert_eq!(groups.groups["Imported"].instances.len(), 3);
         assert_eq!(std::fs::read_dir(data.join(".staging")).unwrap().count(), 0);
     }
@@ -299,10 +299,10 @@ mod tests {
         // Everything goes into the game folder.
         assert_eq!(std::fs::read_to_string(root.join("minecraft/mods/a.jar")).unwrap(), "a");
         assert!(root.join("minecraft/bin/version.json").is_file());
-        let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).unwrap()).unwrap();
+        let pack = bora_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).unwrap()).unwrap();
         let found: Vec<(&str, &str)> = pack.components.iter().map(|c| (c.uid.as_str(), c.version.as_str())).collect();
         assert_eq!(found, [("net.minecraft", "1.12.2"), ("net.minecraftforge", "14.23.5.2860")]);
-        let (groups, _) = rl_instance::groups::GroupList::load(&data, &data.join("instances")).unwrap();
+        let (groups, _) = bora_instance::groups::GroupList::load(&data, &data.join("instances")).unwrap();
         assert!(groups.groups["Technic"].instances.contains("Tekkit Legends"));
         // The same from a folder.
         let folder = tmp.path().join("Unpacked");

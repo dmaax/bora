@@ -43,9 +43,9 @@ pub enum ImportError {
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
-    Settings(#[from] rl_config::SettingsError),
+    Settings(#[from] bora_config::SettingsError),
     #[error(transparent)]
-    Ini(#[from] rl_config::IniError),
+    Ini(#[from] bora_config::IniError),
 }
 
 /// `cleanPath` in `InstanceImportTask.cpp`.
@@ -275,12 +275,12 @@ pub fn install_icon(root: &Path, key: &str, icons: &Path) -> std::io::Result<boo
 /// `processMultiMC`: the time played is reset, the instance gets its own
 /// uuid and the new name, and its icon is installed. Returns the icon key.
 pub fn finish_multimc(root: &Path, name: &str, icons: &Path) -> Result<String, ImportError> {
-    use rl_config::{Flavor, InstanceSettings, SettingsFile};
+    use bora_config::{Flavor, InstanceSettings, SettingsFile};
     let mut inst = InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native())?);
     let mut global = crate::create::default_global(root)?;
     inst.reset("totalTimePlayed", &mut global)?;
     inst.reset("lastTimePlayed", &mut global)?;
-    let uuid = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+    let uuid = bora_config::create_instance_uuid().map_err(std::io::Error::other)?;
     inst.set("uuid", uuid.as_str(), &mut global)?;
     inst.set("name", name, &mut global)?;
     let key = inst.get("iconKey", &global)?.to_qstring();
@@ -498,7 +498,7 @@ mod tests {
         let done = import_multimc(&data, &source, &root, "New name", Some("Group"), &icons, &mut |_, _| {}).unwrap();
         assert_eq!(done.id, "New name");
         assert_eq!(done.icon_key, "myicon");
-        let ini = rl_config::IniFile::load_file(&done.path.join("instance.cfg"), rl_config::Flavor::native()).unwrap();
+        let ini = bora_config::IniFile::load_file(&done.path.join("instance.cfg"), bora_config::Flavor::native()).unwrap();
         let text = |k: &str| ini.get(k).map(|v| v.to_qstring());
         assert_eq!(text("name").as_deref(), Some("New name"));
         assert_eq!(text("UnknownKey").as_deref(), Some("kept"));

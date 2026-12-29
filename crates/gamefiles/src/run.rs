@@ -1,11 +1,11 @@
-//! Executing a game update with `rl-net` (FoldersTask → LibrariesTask →
+//! Executing a game update with `bora-net` (FoldersTask → LibrariesTask →
 //! LegacyFMLLibrariesTask → AssetUpdateTask).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use rl_net::checksum::Algorithm;
-use rl_net::{Download, MetaCache, NetJob, Sink};
+use bora_net::checksum::Algorithm;
+use bora_net::{Download, MetaCache, NetJob, Sink};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
@@ -41,7 +41,7 @@ fn now() -> i64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
-fn errors(results: Vec<Result<rl_net::DownloadOutcome, rl_net::DownloadError>>, urls: &[String]) -> Option<String> {
+fn errors(results: Vec<Result<bora_net::DownloadOutcome, bora_net::DownloadError>>, urls: &[String]) -> Option<String> {
     let failed: Vec<String> = results.iter().zip(urls).filter_map(|(r, u)| r.as_ref().err().map(|e| format!("{u}: {e}"))).collect();
     (!failed.is_empty()).then(|| failed.join("\n"))
 }

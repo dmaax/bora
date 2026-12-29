@@ -145,7 +145,7 @@ pub enum Event {
     InstancesChanged,
 }
 
-/// One parsed console line (see `rl-launch::logparse`).
+/// One parsed console line (see `bora-launch::logparse`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct LogLine {
     pub text: String,

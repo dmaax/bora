@@ -15,7 +15,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
 use serde_json::{Map, Value};
 
 pub mod lnk;
@@ -186,7 +186,7 @@ pub fn tracked_to_setting(list: &[Tracked]) -> String {
             Value::Object(o)
         })
         .collect();
-    rl_qtjson::to_compact(&Value::Array(items))
+    bora_qtjson::to_compact(&Value::Array(items))
 }
 
 /// `QStandardPaths::writableLocation` of the desktop and the applications menu
@@ -337,7 +337,7 @@ pub fn tracked(dir: Option<&Path>, id: &str) -> Result<Vec<Tracked>> {
 /// dialog offers worlds to join. Without the metadata there are no traits.
 pub fn joins_worlds(dir: Option<&Path>, id: &str) -> bool {
     let Ok(inst) = open(dir, id) else { return false };
-    rl_meta::instance_profile::build(&inst.root, &inst.data.path.join("meta"), &crate::components::runtime()).is_ok_and(|b| b.profile.has_trait("feature:is_quick_play_singleplayer"))
+    bora_meta::instance_profile::build(&inst.root, &inst.data.path.join("meta"), &crate::components::runtime()).is_ok_and(|b| b.profile.has_trait("feature:is_quick_play_singleplayer"))
 }
 
 /// `/.flatpak-info` exists (`DesktopServices::isFlatpak`): then only "Other..."
@@ -353,8 +353,8 @@ pub fn resolve_id(dir: Option<&Path>, id_or_uuid: &str) -> Result<Option<String>
     }
     let data = crate::open_data(dir)?;
     let get = |id: &str| data.global.get(id).map(|v| v.to_qstring());
-    let roots = rl_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?);
-    for found in rl_instance::discovery::discover(&roots) {
+    let roots = bora_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?);
+    for found in bora_instance::discovery::discover(&roots) {
         if found.id == id_or_uuid {
             return Ok(Some(found.id));
         }
@@ -378,11 +378,11 @@ fn create_for(platform: Platform, dir: Option<&Path>, id: &str, request: &Reques
     // BaseInstance's constructor gives every instance a uuid.
     let mut uuid = inst.settings.get("uuid", &inst.data.global)?.to_qstring();
     if uuid.is_empty() {
-        uuid = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
+        uuid = bora_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
         inst.settings.set("uuid", uuid.as_str(), &mut inst.data.global)?;
     }
     let key = if request.icon_key.is_empty() { inst.settings.get("iconKey", &inst.data.global)?.to_qstring() } else { request.icon_key.clone() };
-    let icons = rl_instance::icons::IconList::load(&inst.data.path.join(inst.data.global.get("IconsDir")?.to_qstring()));
+    let icons = bora_instance::icons::IconList::load(&inst.data.path.join(inst.data.global.get("IconsDir")?.to_qstring()));
     let source = icons.get(&key).source();
 
     let mut args = vec!["--launch".to_owned(), uuid];
@@ -545,18 +545,18 @@ mod tests {
     // and `quoteDesktopExecArg`, by hand.
     #[test]
     fn desktop_entry_like_prism() {
-        let entry = desktop_entry("/opt/rl/rl-gui", &args(&["--launch", "0123abcd"]), "My Pack", "/data/instances/My Pack/icon.png");
+        let entry = desktop_entry("/opt/bora/bora", &args(&["--launch", "0123abcd"]), "My Pack", "/data/instances/My Pack/icon.png");
         assert_eq!(
             entry,
             "[Desktop Entry]\nType=Application\nCategories=Game;ActionGame;AdventureGame;Simulation\n\
-Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/instances/My Pack/icon.png\n"
+Exec=\"/opt/bora/bora\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/instances/My Pack/icon.png\n"
         );
         // no icon: no Icon line
         assert!(!desktop_entry("a", &[], "n", "").contains("Icon="));
         // R"(\)" -> R"(\\\\)", R"($)" -> R"(\\$)", " -> \", ` -> \`, % -> %%
         assert_eq!(quote_desktop_exec_arg(r#"a\b$c"d`e%f"#), r#""a\\\\b\\$c\"d\`e%%f""#);
-        let entry = desktop_entry("/x y/rl", &args(&["--launch", "u", "--server", "mc.example.org:25565", "--profile", "Ünïcode"]), "Pack - Server mc", "");
-        assert!(entry.contains("Exec=\"/x y/rl\" \"--launch\" \"u\" \"--server\" \"mc.example.org:25565\" \"--profile\" \"Ünïcode\"\n"), "{entry}");
+        let entry = desktop_entry("/x y/bora", &args(&["--launch", "u", "--server", "mc.example.org:25565", "--profile", "Ünïcode"]), "Pack - Server mc", "");
+        assert!(entry.contains("Exec=\"/x y/bora\" \"--launch\" \"u\" \"--server\" \"mc.example.org:25565\" \"--profile\" \"Ünïcode\"\n"), "{entry}");
     }
 
     #[test]
@@ -572,7 +572,7 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         let a = args(&["--launch", "id", "--server", "a b", "q\"x"]);
         assert_eq!(quote_args(&a, "\"", "\\\"", true), r#"--launch id --server "a b" "q\"x""#);
         assert_eq!(quote_args(&a, "\"", "\\\"", false), r#""--launch" "id" "--server" "a b" "q\"x""#);
-        assert_eq!(mac_run_command("/Applications/RL.app/Contents/MacOS/rl", &a[..2]), "#!/bin/bash\n\"/Applications/RL.app/Contents/MacOS/rl\" \"--launch\" \"id\"\n");
+        assert_eq!(mac_run_command("/Applications/Bora.app/Contents/MacOS/bora", &a[..2]), "#!/bin/bash\n\"/Applications/Bora.app/Contents/MacOS/bora\" \"--launch\" \"id\"\n");
         let plist = mac_info_plist("Pack");
         assert!(plist.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?> \n<!DOCTYPE plist PUBLIC \"-//Apple Computer//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\"><plist version=\"1.0\">\n<dict>\n"));
         assert!(plist.contains("    <key>CFBundleName</key>\n    <string>Pack</string>\n") && plist.ends_with("</dict>\n</plist>"));
@@ -617,11 +617,11 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         assert_eq!(strip_extension(Platform::Linux, Path::new("/x/A.desktop")), Path::new("/x/A"));
         assert_eq!(strip_extension(Platform::MacOs, Path::new("/x/A.desktop")), Path::new("/x/A.desktop"));
 
-        assert_eq!(launcher_path(Path::new("/usr/bin/rl-gui"), &none).unwrap(), Path::new("/usr/bin/rl-gui"));
+        assert_eq!(launcher_path(Path::new("/usr/bin/bora"), &none).unwrap(), Path::new("/usr/bin/bora"));
         if cfg!(unix) {
-            let env = |k: &str| (k == "APPIMAGE").then(|| "/home/u/RL.AppImage/".to_owned());
-            assert_eq!(launcher_path(Path::new("/tmp/.mount_RLx/usr/bin/rl-gui"), &env).unwrap(), Path::new("/home/u/RL.AppImage"));
-            assert!(launcher_path(Path::new("/tmp/.mount_RLx/usr/bin/rl-gui"), &none).is_err());
+            let env = |k: &str| (k == "APPIMAGE").then(|| "/home/u/Bora.AppImage/".to_owned());
+            assert_eq!(launcher_path(Path::new("/tmp/.mount_Borax/usr/bin/bora"), &env).unwrap(), Path::new("/home/u/Bora.AppImage"));
+            assert!(launcher_path(Path::new("/tmp/.mount_Borax/usr/bin/bora"), &none).is_err());
         }
     }
 
@@ -639,11 +639,11 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         let root = instance(dir.path(), "pack", "name=Pack\niconKey=flame\nuuid=0123456789abcdef0123456789abcdef\n");
         let desktop = dir.path().join("Desktop");
         let request = Request { name: "Pack - Server mc".into(), icon_key: String::new(), extra_args: args(&["--server", "mc"]), target: Target::Desktop };
-        let path = create_for(Platform::Linux, data, "pack", &request, &desktop.join("Pack - Server mc"), Path::new("/opt/rl/rl-gui")).unwrap();
+        let path = create_for(Platform::Linux, data, "pack", &request, &desktop.join("Pack - Server mc"), Path::new("/opt/bora/bora")).unwrap();
         assert_eq!(path, desktop.join("Pack - Server mc.desktop"));
         let icon = root.join("icon.png");
         let expected = format!(
-            "[Desktop Entry]\nType=Application\nCategories=Game;ActionGame;AdventureGame;Simulation\nExec=\"/opt/rl/rl-gui\" \"--launch\" \"0123456789abcdef0123456789abcdef\" \"--server\" \"mc\"\nName=Pack - Server mc\nIcon={}\n",
+            "[Desktop Entry]\nType=Application\nCategories=Game;ActionGame;AdventureGame;Simulation\nExec=\"/opt/bora/bora\" \"--launch\" \"0123456789abcdef0123456789abcdef\" \"--server\" \"mc\"\nName=Pack - Server mc\nIcon={}\n",
             icon.display()
         );
         assert_eq!(std::fs::read_to_string(&path).unwrap(), expected);
@@ -665,7 +665,7 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
 
         // a second one; a removed one drops out of the list
         let other = Request { name: "Pack".into(), icon_key: "grass".into(), extra_args: Vec::new(), target: Target::Other };
-        let second = create_for(Platform::Linux, data, "pack", &other, &dir.path().join("elsewhere/Pack.desktop"), Path::new("/rl")).unwrap();
+        let second = create_for(Platform::Linux, data, "pack", &other, &dir.path().join("elsewhere/Pack.desktop"), Path::new("/bora")).unwrap();
         assert_eq!(second, dir.path().join("elsewhere/Pack.desktop"));
         std::fs::remove_file(&path).unwrap();
         assert_eq!(tracked(data, "pack").unwrap().len(), 1);
@@ -677,21 +677,21 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         let data = Some(dir.path());
         let root = instance(dir.path(), "a", "name=A\n");
         let request = Request { name: "A".into(), icon_key: String::new(), extra_args: Vec::new(), target: Target::Applications };
-        let bundle = create_for(Platform::MacOs, data, "a", &request, &dir.path().join("Apps/A"), Path::new("/Applications/RL.app/Contents/MacOS/rl")).unwrap();
+        let bundle = create_for(Platform::MacOs, data, "a", &request, &dir.path().join("Apps/A"), Path::new("/Applications/Bora.app/Contents/MacOS/bora")).unwrap();
         assert_eq!(bundle, dir.path().join("Apps/A.app"));
         let cfg = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
         let uuid = cfg.lines().find_map(|l| l.strip_prefix("uuid=")).unwrap().to_owned();
         assert_eq!(uuid.len(), 32);
         let run = std::fs::read_to_string(bundle.join("Contents/MacOS/Run.command")).unwrap();
-        assert_eq!(run, format!("#!/bin/bash\n\"/Applications/RL.app/Contents/MacOS/rl\" \"--launch\" \"{uuid}\"\n"));
+        assert_eq!(run, format!("#!/bin/bash\n\"/Applications/Bora.app/Contents/MacOS/bora\" \"--launch\" \"{uuid}\"\n"));
         assert_eq!(std::fs::read_to_string(bundle.join("Contents/Info.plist")).unwrap(), mac_info_plist("A"));
         let icns = std::fs::read(bundle.join("Contents/Resources/Icon.icns")).unwrap();
         assert_eq!(&icns[..4], b"icns");
         assert_eq!(u32::from_be_bytes(icns[4..8].try_into().unwrap()) as usize, icns.len());
         // it exists already
-        assert!(create_for(Platform::MacOs, data, "a", &request, &dir.path().join("Apps/A"), Path::new("/rl")).is_err());
+        assert!(create_for(Platform::MacOs, data, "a", &request, &dir.path().join("Apps/A"), Path::new("/bora")).is_err());
         // Windows: no launcher there, and nothing is left behind
-        let error = create_for(Platform::Windows, data, "a", &request, &dir.path().join("W/A"), Path::new("C:/rl.exe")).unwrap_err();
+        let error = create_for(Platform::Windows, data, "a", &request, &dir.path().join("W/A"), Path::new("C:/bora.exe")).unwrap_err();
         assert!(format!("{error:#}").contains("Target file does not exist!"), "{error:#}");
         assert!(!root.join("icon.ico").exists());
         assert_eq!(tracked(data, "a").unwrap().len(), 1);
@@ -722,7 +722,7 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         let dir = tempfile::tempdir().unwrap();
         let data = Some(dir.path());
         let root = instance(dir.path(), "a", "name=A\nuuid=0123456789abcdef0123456789abcdef\n");
-        let app = dir.path().join("Program Files/rl/rl-gui.exe");
+        let app = dir.path().join("Program Files/Bora/bora.exe");
         std::fs::create_dir_all(app.parent().unwrap()).unwrap();
         std::fs::write(&app, b"MZ").unwrap();
         let request = Request { name: "A - World".into(), icon_key: String::new(), extra_args: args(&["--world", "My World"]), target: Target::Desktop };
@@ -774,8 +774,8 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         let data = Some(dir.path());
         instance(dir.path(), "a", "name=A\n");
         let request = Request { name: "A".into(), icon_key: String::new(), extra_args: Vec::new(), target: Target::Other };
-        let file = create_for(Platform::Linux, data, "a", &request, &dir.path().join("menu/A"), Path::new("/rl")).unwrap();
-        let bundle = create_for(Platform::MacOs, data, "a", &request, &dir.path().join("menu/A"), Path::new("/rl")).unwrap();
+        let file = create_for(Platform::Linux, data, "a", &request, &dir.path().join("menu/A"), Path::new("/bora")).unwrap();
+        let bundle = create_for(Platform::MacOs, data, "a", &request, &dir.path().join("menu/A"), Path::new("/bora")).unwrap();
         assert_eq!(crate::manage::shortcut_count(data, "a").unwrap(), 2);
         crate::manage::delete(data, "a").unwrap();
         assert!(!file.exists() && !bundle.exists() && dir.path().join("menu").is_dir());

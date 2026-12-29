@@ -7,7 +7,7 @@
 //! insertion-position behaviour), because the resulting `mmc-pack.json` must be
 //! identical to what Prism writes.
 
-use rl_instance::pack::{ComponentEntry, PackProfileFile, Require as PackRequire};
+use bora_instance::pack::{ComponentEntry, PackProfileFile, Require as PackRequire};
 
 use crate::version::Version;
 use crate::version_file::{Require, VersionFile};

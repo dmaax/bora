@@ -1,5 +1,5 @@
 [package]
-name = "rl-api"
+name = "bora-api"
 description = "Typed UI interface: pure data types (serde) for commands, queries, events — shared by GUI, CLI and IPC"
 version.workspace = true
 edition.workspace = true

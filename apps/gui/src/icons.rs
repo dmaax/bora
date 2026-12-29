@@ -1,12 +1,12 @@
 //! Instance icons in the list and the icon picker
-//! (`ui/dialogs/IconPickerDialog.cpp`), over `rl_engine::icons`.
+//! (`ui/dialogs/IconPickerDialog.cpp`), over `bora_engine::icons`.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_instance::icons::{Category, IconList, SUFFIXES};
+use bora_instance::icons::{Category, IconList, SUFFIXES};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::{IconCell, IconLine, IconState, MainWindow};
@@ -27,7 +27,7 @@ pub type Shared = Rc<RefCell<Icons>>;
 
 impl Icons {
     pub fn load(data: &Path) -> Icons {
-        let dir = rl_engine::icons::dir(Some(data)).unwrap_or_else(|_| data.join("icons"));
+        let dir = bora_engine::icons::dir(Some(data)).unwrap_or_else(|_| data.join("icons"));
         Icons { list: IconList::load(&dir), dir, images: HashMap::new() }
     }
 
@@ -43,7 +43,7 @@ impl Icons {
         if let Some(image) = self.images.get(&key) {
             return image.clone();
         }
-        let image = rl_engine::icons::render(&icon.source(), SIZE)
+        let image = bora_engine::icons::render(&icon.source(), SIZE)
             .map(|rgba| Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba.as_raw(), rgba.width(), rgba.height())))
             .unwrap_or_default();
         self.images.insert(key, image.clone());
@@ -110,7 +110,7 @@ pub fn setup(ui: &MainWindow, data: &Path, icons: Shared, current: Current, chan
             let (Some(files), Some(ui)) = (picked, weak.upgrade()) else { return };
             let files: Vec<PathBuf> = files.iter().map(|f| f.path().to_owned()).collect();
             let state = ui.global::<IconState>();
-            match rl_engine::icons::install(Some(&dir), &files) {
+            match bora_engine::icons::install(Some(&dir), &files) {
                 Ok(first) => {
                     if let Some(key) = first {
                         state.set_selected(key.into());
@@ -129,7 +129,7 @@ pub fn setup(ui: &MainWindow, data: &Path, icons: Shared, current: Current, chan
     state.on_remove(move || {
         let Some(ui) = weak.upgrade() else { return };
         let state = ui.global::<IconState>();
-        if let Err(e) = rl_engine::icons::remove(Some(&dir), &state.get_selected(), false) {
+        if let Err(e) = bora_engine::icons::remove(Some(&dir), &state.get_selected(), false) {
             state.set_message(format!("{e:#}").into());
         }
         let mut icons = shared.borrow_mut();
@@ -157,7 +157,7 @@ pub fn setup(ui: &MainWindow, data: &Path, icons: Shared, current: Current, chan
         if key.is_empty() {
             return;
         }
-        match rl_engine::instances::set_icon(Some(&dir), &id, &key) {
+        match bora_engine::instances::set_icon(Some(&dir), &id, &key) {
             Ok(()) => {
                 state.set_show(false);
                 changed(Some(&id));

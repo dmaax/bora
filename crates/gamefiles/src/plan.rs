@@ -3,8 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_meta::library::{Library, PlannedDownload};
-use rl_meta::{LaunchProfile, RuntimeContext};
+use bora_meta::library::{Library, PlannedDownload};
+use bora_meta::{LaunchProfile, RuntimeContext};
 
 use crate::fmllibs::{self, FmlLib};
 

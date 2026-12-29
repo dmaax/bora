@@ -1,10 +1,10 @@
-//! Copying, renaming and deleting the selected instance, over `rl_engine::manage`.
+//! Copying, renaming and deleting the selected instance, over `bora_engine::manage`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::manage::{self, COPY_OPTIONS, Trashed};
+use bora_engine::manage::{self, COPY_OPTIONS, Trashed};
 use slint::{ComponentHandle, Model, ModelRc, VecModel};
 
 use crate::downloads::Selected;

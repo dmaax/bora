@@ -1,4 +1,4 @@
-//! The "Technic…" window (PACK-08, `rl_engine::technic`): Prism's Technic page
+//! The "Technic…" window (PACK-08, `bora_engine::technic`): Prism's Technic page
 //! of the new-instance dialog (`ui/pages/modplatform/technic/TechnicPage.cpp`)
 //! as a window of its own: search, the pack's metadata and versions, install.
 
@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::technic::{Client, Details, Modpack, Versions};
+use bora_engine::technic::{Client, Details, Modpack, Versions};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::accounts::block_on;

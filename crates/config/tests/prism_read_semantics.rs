@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use rl_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use bora_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
 
 fn scenario() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12/tricky-settings")
@@ -64,8 +64,8 @@ fn tricky_instance_cfg_reads_like_prism() {
     assert!(stdin.contains(&format!("windowParams {w}x{h}\n")));
 
     // Commands override: wrapper ran (its env var reached the game)
-    assert_eq!(get("WrapperCommand").to_qstring(), "env RL_WRAPPED=1");
-    assert_eq!(env["RL_WRAPPED"], "1");
+    assert_eq!(get("WrapperCommand").to_qstring(), "env BORA_WRAPPED=1");
+    assert_eq!(env["BORA_WRAPPED"], "1");
     assert_eq!(get("PreLaunchCommand").to_qstring(), "sh -c \"env > /work/prelaunch.env\"");
 
     // Join server

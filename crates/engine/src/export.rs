@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result, ensure};
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_instance::export::{PackIgnore, ZipContents, collect_files, write_zip};
-use rl_modplatform::{Kind, Modrinth, modrinth, packexport};
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_instance::export::{PackIgnore, ZipContents, collect_files, write_zip};
+use bora_modplatform::{Kind, Modrinth, modrinth, packexport};
 
 use crate::packs::Place;
 
@@ -134,11 +134,11 @@ pub async fn modrinth_pack(dir: Option<&Path>, id: &str, options: &PackOptions, 
     }
     let filter = packexport::filter(&found.root, &game, &folders);
     filter.save().context("saving .packignore")?;
-    let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(found.root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
+    let pack = bora_instance::pack::PackProfileFile::parse(&std::fs::read(found.root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
     let global = &found.data.global;
-    let client = rl_net::job::build_client(&crate::proxy_from(global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+    let client = bora_net::job::build_client(&crate::proxy_from(global)).map_err(|e| anyhow::anyhow!("{e}"))?;
     let api = Modrinth {
-        job: Arc::new(rl_net::NetJob::new(client, crate::job_config(global)?, None)),
+        job: Arc::new(bora_net::NetJob::new(client, crate::job_config(global)?, None)),
         base: modrinth::API.into(),
         token: global.get("ModrinthToken")?.to_qstring(),
     };
@@ -193,7 +193,7 @@ mod tests {
         let other = dir.path().join("other/instances");
         let mut zip = zip::ZipArchive::new(fs::File::open(&output).unwrap()).unwrap();
         zip.extract(other.join("b")).unwrap();
-        let found = rl_instance::discovery::discover(std::slice::from_ref(&other));
+        let found = bora_instance::discovery::discover(std::slice::from_ref(&other));
         assert_eq!(found.iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["b"]);
         let mut cfg = String::new();
         zip.by_name("instance.cfg").unwrap().read_to_string(&mut cfg).unwrap();

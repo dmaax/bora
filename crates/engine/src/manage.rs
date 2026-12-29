@@ -5,9 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_instance::create::{Staging, folder_name};
-use rl_instance::groups::GroupList;
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_instance::create::{Staging, folder_name};
+use bora_instance::groups::GroupList;
 
 /// What a copy can leave out: label, and the files in the game folder.
 pub const COPY_OPTIONS: [(&str, &[&str]); 8] = [
@@ -28,9 +28,9 @@ struct Found {
     path: PathBuf,
 }
 
-fn instances(data: &crate::Data) -> Result<Vec<rl_instance::discovery::Discovered>> {
+fn instances(data: &crate::Data) -> Result<Vec<bora_instance::discovery::Discovered>> {
     let get = |id: &str| data.global.get(id).map(|v| v.to_qstring());
-    Ok(rl_instance::discovery::discover(&rl_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?)))
+    Ok(bora_instance::discovery::discover(&bora_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?)))
 }
 
 fn find(dir: Option<&Path>, id: &str) -> Result<Found> {
@@ -60,7 +60,7 @@ fn regroup(data: &Path, old: &str, new: Option<(&str, &str)>) -> Result<()> {
         groups.groups.entry(group.to_owned()).or_default().instances.insert(id.to_owned());
     }
     if groups != before {
-        rl_config::fsx::atomic_write(&GroupList::path(data), &groups.to_bytes())?;
+        bora_config::fsx::atomic_write(&GroupList::path(data), &groups.to_bytes())?;
     }
     Ok(())
 }
@@ -134,7 +134,7 @@ pub fn copy(dir: Option<&Path>, id: &str, name: &str, group: &str, keep: [bool; 
 
     let mut inst = config(staging.path())?;
     inst.set("name", name, &mut data.global)?;
-    inst.set("uuid", rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?, &mut data.global)?;
+    inst.set("uuid", bora_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?, &mut data.global)?;
     if !keep[PLAY_TIME] {
         inst.reset("totalTimePlayed", &mut data.global)?;
         inst.reset("lastTimePlayed", &mut data.global)?;

@@ -4,10 +4,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rl_instance::export::{PackIgnore, ZipContents, collect_files, write_zip};
-use rl_instance::pack::PackProfileFile;
-use rl_net::Algorithm;
-use rl_net::checksum::digest_hex;
+use bora_instance::export::{PackIgnore, ZipContents, collect_files, write_zip};
+use bora_instance::pack::PackProfileFile;
+use bora_net::Algorithm;
+use bora_net::checksum::digest_hex;
 use serde_json::{Map, Value, json};
 
 use crate::{Error, packwiz};
@@ -151,7 +151,7 @@ pub fn index(options: &Options, pack: &PackProfileFile, resolved: &BTreeMap<Stri
         })
     });
     out["files"] = Value::Array(files.collect());
-    rl_qtjson::to_compact(&out)
+    bora_qtjson::to_compact(&out)
 }
 
 /// The whole export into `output` (`executeTask` … `buildZip`). Files the

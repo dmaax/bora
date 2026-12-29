@@ -11,14 +11,14 @@
 //! * [`migrate`]: copies the data into our own data dir, with the filter of
 //!   `handleDataMigration` (`DataMigrationTask.cpp`); the other dir is only read.
 //! * [`open_in_place`]: uses the other dir as ours (D-034): a [`backup`] of its
-//!   config and JSON files first, then [`rl_paths::LOCATION_FILE`].
+//!   config and JSON files first, then [`bora_paths::LOCATION_FILE`].
 //!
 //! Every function takes its roots as arguments, so tests never see the real
 //! home directory.
 
 use std::path::{Path, PathBuf};
 
-pub use rl_paths::Os;
+pub use bora_paths::Os;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Launcher {
@@ -115,7 +115,7 @@ pub fn candidates(roots: &Roots) -> Vec<(PathBuf, Location)> {
     }
     // `AppDataLocation/../../PolyMC` and `…/multimc` in `Application.cpp`.
     for app in ["PrismLauncher", "PolyMC", "multimc"] {
-        out.push((rl_paths::persistent_data_path(roots.os, app, roots.env, roots.home), Location::Standard));
+        out.push((bora_paths::persistent_data_path(roots.os, app, roots.env, roots.home), Location::Standard));
     }
     if roots.os == Os::Linux {
         let flatpak = roots.home.join(".var/app");
@@ -192,11 +192,11 @@ impl Preview {
 }
 
 /// The settings file, read with the rules of the Prism settings code.
-struct Settings(Option<rl_config::IniFile>);
+struct Settings(Option<bora_config::IniFile>);
 
 impl Settings {
     fn load(install: &Install) -> Settings {
-        Settings(rl_config::IniFile::load_file(&install.config, rl_config::Flavor::native()).ok())
+        Settings(bora_config::IniFile::load_file(&install.config, bora_config::Flavor::native()).ok())
     }
 
     fn get(&self, key: &str, default: &str) -> String {
@@ -205,7 +205,7 @@ impl Settings {
 
     /// `InstanceDir` and `AdditionalInstanceDirs`.
     fn instance_roots(&self, data: &Path) -> Vec<PathBuf> {
-        rl_instance::discovery::roots(data, &self.get("InstanceDir", "instances"), &self.get("AdditionalInstanceDirs", "[]"))
+        bora_instance::discovery::roots(data, &self.get("InstanceDir", "instances"), &self.get("AdditionalInstanceDirs", "[]"))
     }
 }
 
@@ -220,10 +220,10 @@ fn size_of(path: &Path) -> u64 {
 /// MIG-03: what migrating would bring along. Only reads.
 pub fn preview(install: &Install) -> Preview {
     let settings = Settings::load(install);
-    let instances = rl_instance::discovery::discover(&settings.instance_roots(&install.path))
+    let instances = bora_instance::discovery::discover(&settings.instance_roots(&install.path))
         .into_iter()
         .map(|d| {
-            let ini = rl_config::IniFile::load_file(&d.path.join("instance.cfg"), rl_config::Flavor::native()).ok();
+            let ini = bora_config::IniFile::load_file(&d.path.join("instance.cfg"), bora_config::Flavor::native()).ok();
             let name = ini.as_ref().and_then(|i| i.get("name")).map(|v| v.to_qstring()).filter(|n| !n.is_empty()).unwrap_or_else(|| d.id.clone());
             InstancePreview { size: size_of(&d.path), id: d.id, name }
         })
@@ -317,7 +317,7 @@ fn backed_up(install: &Install) -> Vec<PathBuf> {
     let mut out = top(&install.path);
     for root in Settings::load(install).instance_roots(&install.path) {
         out.extend(top(&root));
-        for found in rl_instance::discovery::discover(std::slice::from_ref(&root)) {
+        for found in bora_instance::discovery::discover(std::slice::from_ref(&root)) {
             out.extend(top(&found.path));
         }
     }
@@ -361,20 +361,20 @@ pub fn open_in_place(install: &Install, own: &Path, backups: &Path) -> Result<Pa
         std::fs::copy(&install.config, &prism).map_err(io(&prism))?;
     }
     std::fs::create_dir_all(own).map_err(io(own))?;
-    let location = own.join(rl_paths::LOCATION_FILE);
-    rl_config::fsx::atomic_write(&location, format!("{}\n", install.path.display()).as_bytes()).map_err(io(&location))?;
+    let location = own.join(bora_paths::LOCATION_FILE);
+    bora_config::fsx::atomic_write(&location, format!("{}\n", install.path.display()).as_bytes()).map_err(io(&location))?;
     Ok(saved)
 }
 
 /// The dir opened in place, if any.
 pub fn opened_in_place(own: &Path) -> Option<PathBuf> {
-    let text = std::fs::read_to_string(own.join(rl_paths::LOCATION_FILE)).ok()?;
+    let text = std::fs::read_to_string(own.join(bora_paths::LOCATION_FILE)).ok()?;
     Some(PathBuf::from(text.trim())).filter(|p| p.is_absolute())
 }
 
 /// Uses our own data dir again from the next start.
 pub fn close_in_place(own: &Path) -> Result<(), Error> {
-    let location = own.join(rl_paths::LOCATION_FILE);
+    let location = own.join(bora_paths::LOCATION_FILE);
     match std::fs::remove_file(&location) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&location)(e)),
         _ => Ok(()),
@@ -542,7 +542,7 @@ mod tests {
         assert_eq!(opened_in_place(&own), Some(dir.clone()));
         // And the data dir resolution follows it.
         let read = |p: &Path| std::fs::read_to_string(p).ok();
-        let resolved = rl_paths::follow_location(rl_paths::DataDir { path: own.clone(), adjusted_by: rl_paths::AdjustedBy::PersistentDataPath, portable: false }, &read);
+        let resolved = bora_paths::follow_location(bora_paths::DataDir { path: own.clone(), adjusted_by: bora_paths::AdjustedBy::PersistentDataPath, portable: false }, &read);
         assert_eq!(resolved.path, dir);
         // A second backup does not replace the first.
         assert_ne!(backup(&install, &backups).unwrap(), saved);

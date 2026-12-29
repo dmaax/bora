@@ -6,9 +6,9 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use rl_instance::pack::PackProfileFile;
-use rl_modplatform::technic::{Details, Request, Technic, install_zip};
-use rl_net::{Algorithm, JobConfig, NetJob};
+use bora_instance::pack::PackProfileFile;
+use bora_modplatform::technic::{Details, Request, Technic, install_zip};
+use bora_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
 fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
@@ -117,7 +117,7 @@ async fn single_zip_pack() {
     assert_eq!(components(&root), [("net.minecraft".into(), "1.7.10".into()), ("net.minecraftforge".into(), "10.13.4.1614".into())]);
     let cfg = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
     assert!(cfg.contains("iconKey=technic_blightfall\n") && cfg.contains("name=Blightfall\n"), "{cfg}");
-    let (groups, _) = rl_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
+    let (groups, _) = bora_instance::groups::GroupList::load(data.path(), &data.path().join("instances")).unwrap();
     assert!(groups.groups["Technic"].instances.contains("Blightfall"));
     // Nothing is left behind.
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
@@ -132,7 +132,7 @@ async fn solder_pack() {
     let forge = b"forge.major.number=7\nforge.minor.number=8\nforge.revision.number=1\nforge.build.number=738\n";
     let base_zip = zip(&[("bin/modpack.jar", &zip(&[("forgeversion.properties", forge)])), ("config/x.cfg", b"first")]);
     let mod_zip = zip(&[("mods/m.zip", b"m"), ("config/x.cfg", b"second")]);
-    let md5 = |b: &[u8]| rl_net::checksum::digest_hex(Algorithm::Md5, b);
+    let md5 = |b: &[u8]| bora_net::checksum::digest_hex(Algorithm::Md5, b);
     let build = format!(
         r#"{{"minecraft":"1.4.7","mods":[{{"name":"base","version":"1","md5":"{}","url":"{{base}}/mods/base.zip"}},{{"name":"m","md5":"","url":"{{base}}/mods/m.zip"}}]}}"#,
         md5(&base_zip)

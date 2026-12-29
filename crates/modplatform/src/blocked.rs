@@ -6,14 +6,14 @@
 //! files (`dropEvent`) and "Add Download Folder" (`addDownloadFolder`).
 //!
 //! [`Session`] holds what the dialog holds; it is synchronous. The watcher and
-//! the thread that drives it live in `rl_engine::blocked`. Used by the
+//! the thread that drives it live in `bora_engine::blocked`. Used by the
 //! ATLauncher (`ATLPackInstallTask::downloadMods`, md5) and FTB
 //! (`FTBPackInstallTask::onResolveModsSucceeded`, sha1) installs.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use rl_net::Algorithm;
+use bora_net::Algorithm;
 
 /// `BlockedMod`
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -257,7 +257,7 @@ impl Session {
     fn run_hashes(&mut self, pending: BTreeSet<PathBuf>) {
         for path in pending {
             let Ok(data) = std::fs::read(&path) else { continue };
-            let hash = rl_net::checksum::digest_hex(self.hash.algorithm(), &data);
+            let hash = bora_net::checksum::digest_hex(self.hash.algorithm(), &data);
             self.check_match_hash(&hash, &path);
         }
     }
@@ -268,11 +268,11 @@ mod tests {
     use super::*;
 
     fn sha1(data: &[u8]) -> String {
-        rl_net::checksum::digest_hex(Algorithm::Sha1, data)
+        bora_net::checksum::digest_hex(Algorithm::Sha1, data)
     }
 
     fn md5(data: &[u8]) -> String {
-        rl_net::checksum::digest_hex(Algorithm::Md5, data)
+        bora_net::checksum::digest_hex(Algorithm::Md5, data)
     }
 
     fn blocked(name: &str, hash: &str) -> BlockedMod {

@@ -4,9 +4,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use rl_net::checksum::{digest_hex, Algorithm};
-use rl_net::job::{build_client, Proxy};
-use rl_net::{Download, DownloadError, DownloadOutcome, JobConfig, MetaCache, NetJob, Sink};
+use bora_net::checksum::{digest_hex, Algorithm};
+use bora_net::job::{build_client, Proxy};
+use bora_net::{Download, DownloadError, DownloadOutcome, JobConfig, MetaCache, NetJob, Sink};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
@@ -201,7 +201,7 @@ async fn resume_and_accept_local() {
     let base = serve(Arc::default()).await;
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("big.bin");
-    std::fs::write(dir.path().join("big.bin.rl-part"), &BODY[..10]).unwrap();
+    std::fs::write(dir.path().join("big.bin.bora-part"), &BODY[..10]).unwrap();
     let j = job(None);
     let mut d = Download::new(format!("{base}/range"), Sink::File(target.clone())).checksum(Algorithm::Sha1, &digest_hex(Algorithm::Sha1, BODY));
     d.resumable = true;

@@ -2,7 +2,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use rl_net::{Algorithm, Download, DownloadError, DownloadOutcome, JobEvent, NetJob, Sink};
+use bora_net::{Algorithm, Download, DownloadError, DownloadOutcome, JobEvent, NetJob, Sink};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 

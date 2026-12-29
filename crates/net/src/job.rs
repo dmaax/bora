@@ -13,7 +13,7 @@
 //! * `AcceptLocalFiles`: when the request fails but the file exists, accept it.
 //!
 //! Beyond Prism (GOAL §3.9): resumable downloads via HTTP `Range` from a
-//! `<target>.rl-part` file, and cancellation through a `CancellationToken`.
+//! `<target>.bora-part` file, and cancellation through a `CancellationToken`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -107,7 +107,7 @@ pub struct JobConfig {
 impl Default for JobConfig {
     fn default() -> Self {
         // NumberOfConcurrentDownloads=6, NetworkRetryLimit=2, RequestTimeout=15
-        JobConfig { concurrency: 6, retry_limit: 2, transfer_timeout: Duration::from_secs(15), user_agent: "rl/0".into() }
+        JobConfig { concurrency: 6, retry_limit: 2, transfer_timeout: Duration::from_secs(15), user_agent: "bora/0".into() }
     }
 }
 
@@ -175,7 +175,7 @@ struct Ctx<'a> {
 
 fn part_path(target: &Path) -> PathBuf {
     let mut name = target.file_name().unwrap_or_default().to_os_string();
-    name.push(".rl-part");
+    name.push(".bora-part");
     target.with_file_name(name)
 }
 

@@ -34,7 +34,7 @@
         "INST_NAME": "Tricky \"name\"; with, commas = equals #hash @at ção 日本",
         "MY_VAR": "value with spaces",
         "NO_COLOR": "1",
-        "RL_WRAPPED": "1",
+        "BORA_WRAPPED": "1",
         "SEMI": "a;b",
         "UNI": "ção 日本"
       }

@@ -129,7 +129,7 @@ services are always mocked in CI (GOAL §9: no real Microsoft credentials in CI)
 
 `tests/e2e/run.sh <out dir> <mc version> [component uid@version…]` builds `bora-cli`,
 then in a container with OpenJDK 21 + Temurin 8, Xvfb and Mesa (software
-OpenGL) creates a fresh data dir with one instance, runs `rl -d … launch inst
+OpenGL) creates a fresh data dir with one instance, runs `bora-cli -d … launch inst
 --offline Steve`, waits for `Created: …minecraft:textures/atlas` in the game
 log (title screen), captures `screen.png` from the virtual display and stops
 the game. Component versions match the oracle scenarios (e.g.
@@ -144,5 +144,5 @@ borrowed read-only from the oracle cache to save bandwidth; everything else
 
 ```sh
 cargo test --workspace                 # unit + fixture + contract (replay)
-cargo test -p rl-parity -- --ignored   # oracle tests (needs ORACLE_PRISM=<path to Prism 12.0.0>)
+cargo test -p bora-parity -- --ignored   # oracle tests (needs ORACLE_PRISM=<path to Prism 12.0.0>)
 ```

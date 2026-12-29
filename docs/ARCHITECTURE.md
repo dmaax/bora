@@ -10,7 +10,7 @@ spike described in §4.
    `prismlauncher.cfg`, `accounts.json`, `metacache`, `libraries/`, `assets/`,
    `mods/.index/*.pw.toml` are read and written exactly as Prism 12.0.0 does
    (see `DATA_MODEL.md`). Anything we need beyond that lives in *additional* files that
-   Prism ignores (prefix `.rl-` or our own config file), never in changed semantics.
+   Prism ignores (prefix `.bora-` or our own config file), never in changed semantics.
 2. **Prism is the oracle.** Behavior questions are answered by reading
    `reference/PrismLauncher` (pinned to tag 12.0.0) and, where possible, by running the
    real Prism 12.0.0 headless and diffing outputs (`TESTING.md`).
@@ -171,7 +171,7 @@ pub enum Event   { TaskProgress(TaskProgress), InstanceChanged(InstanceId), LogL
 | INI files | `qsettings` crate reproduces QSettings read *and* write rules (key escaping, quoting, string lists, `@ByteArray`, `[General]`, groups) plus Prism's MultiMC legacy parser and 1.1/1.2 → 1.3 migration. |
 | Meta | Same server and JSON formats as Prism (meta.prismlauncher.org v1) → identical libraries/args/traits → identical launch. |
 | Launch | Same JVM argv, same launch script protocol, same in-JVM entry point class name, so oracle diffs are exact. |
-| Accounts | Read Prism `accounts.json` v3; we never write it. Our own list is `rl-accounts.json` (same schema, the refresh token replaced by a keychain reference, D-016). |
+| Accounts | Read Prism `accounts.json` v3; we never write it. Our own list is `bora-accounts.json` (same schema, the refresh token replaced by a keychain reference, D-016). |
 | Mod metadata | Same `.index/*.pw.toml` files so Prism and we see the same update metadata. |
 
 ## 7. Security architecture (GOAL §7)

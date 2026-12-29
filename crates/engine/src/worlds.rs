@@ -5,9 +5,9 @@ use std::io::{BufReader, BufWriter};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_instance::create::free_name;
-use rl_nbt::Value;
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_instance::create::free_name;
+use bora_nbt::Value;
 
 use crate::manage::{remove, walk};
 
@@ -69,12 +69,12 @@ fn get<'a>(value: &'a Value, path: &[&str]) -> Option<&'a Value> {
 fn read(path: &Path) -> Option<World> {
     let folder = path.file_name()?.to_str()?.to_owned();
     let file = path.join("level.dat");
-    let (_, level) = rl_nbt::read_compound_gzip(&fs::read(&file).ok()?).ok()?;
+    let (_, level) = bora_nbt::read_compound_gzip(&fs::read(&file).ok()?).ok()?;
     let data = get(&level, &["Data"]).filter(|d| d.as_compound().is_some())?;
     let long = |path: &[&str]| get(data, path).and_then(Value::as_i64);
     let mut seed = long(&["WorldGenSettings", "seed"]).or_else(|| long(&["RandomSeed"]));
     if seed.is_none() {
-        let settings = fs::read(path.join("data/minecraft/world_gen_settings.dat")).ok().and_then(|b| rl_nbt::read_compound_gzip(&b).ok());
+        let settings = fs::read(path.join("data/minecraft/world_gen_settings.dat")).ok().and_then(|b| bora_nbt::read_compound_gzip(&b).ok());
         seed = settings.and_then(|(_, s)| get(&s, &["data", "seed"])?.as_i64());
     }
     let modified = || Some(fs::metadata(&file).ok()?.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64);
@@ -121,14 +121,14 @@ pub fn list(dir: Option<&Path>, instance: &str) -> Result<Vec<World>> {
 
 fn set_name(world: &Path, name: &str) -> Result<()> {
     let file = world.join("level.dat");
-    let new = rl_nbt::replace_string_gzip(&fs::read(&file)?, &["Data", "LevelName"], name)?.context("the world has no name to change")?;
-    rl_config::fsx::atomic_write(&file, &new)?;
+    let new = bora_nbt::replace_string_gzip(&fs::read(&file)?, &["Data", "LevelName"], name)?.context("the world has no name to change")?;
+    bora_config::fsx::atomic_write(&file, &new)?;
     Ok(())
 }
 
 /// Makes a world in a hidden folder, and shows it when it is complete.
 fn build(saves: &Path, name: Option<&str>, fill: impl FnOnce(&Path) -> Result<()>) -> Result<String> {
-    let key = rl_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
+    let key = bora_config::create_instance_uuid().map_err(|e| anyhow!("system RNG unavailable: {e}"))?;
     let temporary = saves.join(format!(".new-{key}"));
     fs::create_dir_all(&temporary)?;
     let result = (|| {
@@ -182,7 +182,7 @@ pub fn rename(dir: Option<&Path>, instance: &str, folder: &str, name: &str) -> R
     let (saves, name) = (crate::game_root(&root).join("saves"), valid(name)?);
     let world = find(&saves, folder)?;
     set_name(&world, name)?;
-    if rl_instance::create::folder_name(name) == folder {
+    if bora_instance::create::folder_name(name) == folder {
         return Ok(());
     }
     let new = free_name(&saves, name);
@@ -279,7 +279,7 @@ mod tests {
             ("WorldGenSettings", compound(vec![("seed", Value::Long(-7))])),
         ]);
         let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
-        gz.write_all(&rl_nbt::write_compound("", &compound(vec![("Data", data)]))).unwrap();
+        gz.write_all(&bora_nbt::write_compound("", &compound(vec![("Data", data)]))).unwrap();
         gz.finish().unwrap()
     }
 

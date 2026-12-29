@@ -110,7 +110,7 @@ struct Line {
 }
 
 fn level_of(text: &str, previous: u8) -> u8 {
-    use rl_launch::logparse::{guess_level, MessageLevel};
+    use bora_launch::logparse::{guess_level, MessageLevel};
     let prev = match previous {
         0 => MessageLevel::Launcher,
         1 => MessageLevel::Debug,
@@ -572,8 +572,8 @@ impl App {
 
 fn main() -> eframe::Result<()> {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1100.0, 700.0]).with_title(String::from("rl spike - egui")),
+        viewport: egui::ViewportBuilder::default().with_inner_size([1100.0, 700.0]).with_title(String::from("bora spike - egui")),
         ..Default::default()
     };
-    eframe::run_native("rl-spike-egui", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native("bora-spike-egui", options, Box::new(|cc| Ok(Box::new(App::new(cc)))))
 }

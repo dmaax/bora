@@ -176,7 +176,7 @@ pub struct State {
     cursor: Cursor,
     view: Rc<VecModel<ConsoleRow>>,
     data: PathBuf,
-    settings: Option<rl_engine::settings::Console>,
+    settings: Option<bora_engine::settings::Console>,
     /// The tab shown when the game was launched, for `AutoCloseConsole`.
     tab_before: Option<i32>,
     /// The X11 clipboard only serves its text while this lives.
@@ -190,7 +190,7 @@ fn points(size: i64) -> f32 {
     size as f32 * 96.0 / 72.0
 }
 
-fn show_settings(ui: &MainWindow, settings: &rl_engine::settings::Console) {
+fn show_settings(ui: &MainWindow, settings: &bora_engine::settings::Console) {
     ui.set_console_font_family(settings.font.as_str().into());
     ui.set_console_font_size(points(settings.font_size));
 }
@@ -238,7 +238,7 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
         clipboard: None,
     }));
     // AppearanceWidget: the font is a launcher setting.
-    if let Ok(settings) = rl_engine::settings::console(Some(data), None) {
+    if let Ok(settings) = bora_engine::settings::console(Some(data), None) {
         show_settings(ui, &settings);
     }
 
@@ -318,8 +318,8 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
 /// which takes the page's "Keep updating" (`LogPage::UIToModelState`).
 pub fn start(ui: &MainWindow, state: &Shared, instance: &str) {
     let mut state = state.borrow_mut();
-    let settings = rl_engine::settings::console(Some(&state.data), Some(instance)).ok();
-    let defaults = || rl_engine::settings::Console {
+    let settings = bora_engine::settings::console(Some(&state.data), Some(instance)).ok();
+    let defaults = || bora_engine::settings::Console {
         max_lines: 100_000,
         overflow_stop: true,
         show: false,

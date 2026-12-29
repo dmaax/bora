@@ -1,5 +1,5 @@
 [package]
-name = "rl-mock-mcauth"
+name = "bora-mock-mcauth"
 description = "Mock Microsoft/Xbox Live/Minecraft Services auth endpoints over TLS, for oracle and contract tests"
 version.workspace = true
 edition.workspace = true
@@ -19,9 +19,9 @@ rcgen = { version = "0.14", default-features = false, features = ["ring", "pem",
 time = { version = "0.3", features = ["formatting"] }
 
 [dev-dependencies]
-rl-auth.workspace = true
-rl-engine.workspace = true
-rl-launch.workspace = true
+bora-auth.workspace = true
+bora-engine.workspace = true
+bora-launch.workspace = true
 base64.workspace = true
 tempfile.workspace = true
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }

@@ -13,7 +13,7 @@ egui = "0"
 egui_extras = { version = "0", features = ["image"] }
 egui_commonmark = "0"
 image = { version = "0", default-features = false, features = ["png"] }
-rl-launch = { path = "../../crates/launch" }
+bora-launch = { path = "../../crates/launch" }
 
 [profile.release]
 strip = true

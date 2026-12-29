@@ -20,7 +20,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_config::{create_instance_uuid, DynamicDefaults, Flavor, GlobalSettings, IniFile, InstanceSettings, SettingsFile};
+use bora_config::{create_instance_uuid, DynamicDefaults, Flavor, GlobalSettings, IniFile, InstanceSettings, SettingsFile};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12")
@@ -89,7 +89,7 @@ fn reload_reproduces_prisms_post_launch_instance_cfg() {
         // BaseInstance's constructor assigns the uuid on load; CheckJava and
         // the play-time tracking write the remaining volatile keys around the
         // launch itself.
-        let fixture = |key: &str| after_ini.get(key).cloned().map(rl_config::Var::Ini);
+        let fixture = |key: &str| after_ini.get(key).cloned().map(bora_config::Var::Ini);
         let uuid = fixture("uuid").expect("fixture uuid");
         let last_launch = fixture("lastLaunchTime").expect("fixture lastLaunchTime");
         let last_played = fixture("lastTimePlayed").expect("fixture lastTimePlayed");

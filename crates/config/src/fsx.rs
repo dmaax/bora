@@ -14,7 +14,7 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let file_name = path.file_name().ok_or_else(|| std::io::Error::other("path has no file name"))?;
     let mut tmp_name = std::ffi::OsString::from(".");
     tmp_name.push(file_name);
-    tmp_name.push(format!(".rl-tmp-{}", std::process::id()));
+    tmp_name.push(format!(".bora-tmp-{}", std::process::id()));
     let tmp = dir.join(tmp_name);
 
     let result = (|| {

@@ -33,7 +33,7 @@ pub use modrinth::{Dependency, Kind, Modrinth, Project, Version};
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error(transparent)]
-    Network(#[from] rl_net::DownloadError),
+    Network(#[from] bora_net::DownloadError),
     #[error("Modrinth's response could not be understood")]
     Response,
     #[error("refusing the unsafe file name {0:?}")]
@@ -45,7 +45,7 @@ pub enum Error {
     #[error("invalid modpack: {0}")]
     Pack(String),
     #[error(transparent)]
-    Create(#[from] rl_instance::create::CreateError),
+    Create(#[from] bora_instance::create::CreateError),
 }
 
 /// `ModPlatform::loaderList` order (the ones Modrinth versions are parsed for).

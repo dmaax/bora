@@ -1,4 +1,4 @@
-//! Instance icons over `rl_instance::icons`: the icons folder (`IconsDir`),
+//! Instance icons over `bora_instance::icons`: the icons folder (`IconsDir`),
 //! drawing an icon, the icon picker's "Add Icon" / "Remove Icon"
 //! (`ui/dialogs/IconPickerDialog.cpp`), and the copy that
 //! `MinecraftInstance::createLaunchTask` saves as `icon.png` in the game folder.
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use image::RgbaImage;
-use rl_instance::icons::{IconList, Source, suffix};
+use bora_instance::icons::{IconList, Source, suffix};
 
 /// The icons folder: `IconsDir`, relative to the data folder.
 pub fn dir(dir: Option<&Path>) -> Result<PathBuf> {
@@ -89,7 +89,7 @@ mod tests {
 
     #[test]
     fn every_builtin_icon_draws() {
-        for b in rl_instance::icons::BUILTIN {
+        for b in bora_instance::icons::BUILTIN {
             let image = render(&Source::Builtin(b.file), 128).unwrap_or_else(|| panic!("{}", b.file));
             assert!(image.width() <= 128 && image.height() <= 128 && image.width() > 0, "{}", b.file);
             assert!(image.pixels().any(|p| p.0[3] > 0), "{} is empty", b.file);

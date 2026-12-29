@@ -12,7 +12,7 @@ measurement). Results recorded in D-004.
 2. **Mods table**: 5000 rows, columns name/version/size, sortable by each of
    the three, text filter, per-row enable/disable toggle.
 3. **Console**: stream 5000 lines/s for 20 s (100k lines) with per-level
-   colours — levels assigned by the real `rl-launch` `guess_level` port —
+   colours — levels assigned by the real `bora-launch` `guess_level` port —
    search field, Prism's `ConsoleMaxLines`-style 100k cap with trimming.
 4. **Changelog pane**: render a real Modrinth release markdown body, and a
    representative CurseForge HTML body (converted; a local fixture stands in

@@ -1,10 +1,10 @@
-//! Exporting the selected instance, over `rl_engine::export`.
+//! Exporting the selected instance, over `bora_engine::export`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::export::{self, PackOptions};
+use bora_engine::export::{self, PackOptions};
 use slint::ComponentHandle;
 
 use crate::accounts::block_on;

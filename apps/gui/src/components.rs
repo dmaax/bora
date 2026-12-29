@@ -1,11 +1,11 @@
 //! The "Components…" dialog of an instance (Prism's version page), over
-//! `rl_engine::components`.
+//! `bora_engine::components`.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::components::{self, Component, ProblemSeverity};
+use bora_engine::components::{self, Component, ProblemSeverity};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::downloads::Selected;

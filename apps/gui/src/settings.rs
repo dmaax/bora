@@ -1,10 +1,10 @@
-//! The "Settings…" dialog of an instance or of the launcher, over `rl_engine::settings`.
+//! The "Settings…" dialog of an instance or of the launcher, over `bora_engine::settings`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::settings::{self, Kind, Row};
+use bora_engine::settings::{self, Kind, Row};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;

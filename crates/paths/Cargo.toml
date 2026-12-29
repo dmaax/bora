@@ -1,5 +1,5 @@
 [package]
-name = "rl-paths"
+name = "bora-paths"
 description = "Data directory resolution compatible with Prism Launcher (portable, --dir, env, platform defaults)"
 version.workspace = true
 edition.workspace = true

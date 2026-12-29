@@ -1,11 +1,11 @@
 //! The "Other logs" tab: port of `ui/pages/instance/OtherLogsPage.cpp` over
-//! `rl_engine::logs`, shown with the console's `LogModel` and level colours.
+//! `bora_engine::logs`, shown with the console's `LogModel` and level colours.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use rl_engine::logs::{self, Outcome};
+use bora_engine::logs::{self, Outcome};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::console::{Cursor, LogModel, find_next};
@@ -47,7 +47,7 @@ fn load(ui: &MainWindow, data: &Path, state: &mut State) {
         return show(ui, state);
     };
     // The log model of the page: the instance's console limits.
-    let settings = rl_engine::settings::console(Some(data), Some(&state.instance)).ok();
+    let settings = bora_engine::settings::console(Some(data), Some(&state.instance)).ok();
     let (max_lines, stop) = settings.as_ref().map_or((100_000, true), |s| (s.max_lines, s.overflow_stop));
     if let Some(s) = &settings {
         g.set_font_family(s.font.as_str().into());

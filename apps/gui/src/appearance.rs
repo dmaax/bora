@@ -1,13 +1,13 @@
 //! Themes and the cat (`ui/themes/ThemeManager.cpp`, `ui/widgets/AppearanceWidget.cpp`,
-//! `InstanceView::setPaintCat`) over `rl_engine::themes`: the theme's palette
+//! `InstanceView::setPaintCat`) over `bora_engine::themes`: the theme's palette
 //! paints the `Theme` global of every window; the cat image is drawn behind
 //! the instance list.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use rl_engine::folders::Folder;
-use rl_engine::themes::{self, Appearance, CatFit, CatImage, CatPack, Change, Color, IconTheme, LogLevel, Palette, ThemeKind};
+use bora_engine::folders::Folder;
+use bora_engine::themes::{self, Appearance, CatFit, CatImage, CatPack, Change, Color, IconTheme, LogLevel, Palette, ThemeKind};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::{AboutState, AppearanceField, AppearanceState, MainWindow, Theme};
@@ -328,7 +328,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
             _ => Folder::CatPacks,
         };
         let data = with(|s| s.data.clone()).unwrap_or_default();
-        let result = rl_engine::folders::prepare(Some(&data), folder).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
+        let result = bora_engine::folders::prepare(Some(&data), folder).and_then(|p| crate::mods::open_folder(&p).map_err(Into::into));
         if let Err(e) = result {
             ui.global::<AppearanceState>().set_message(format!("{e:#}").into());
         }

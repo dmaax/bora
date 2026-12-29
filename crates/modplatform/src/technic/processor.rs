@@ -5,8 +5,8 @@
 use std::io::Read;
 use std::path::Path;
 
-use rl_config::{Flavor, IniFile, InstanceSettings, SettingsFile};
-use rl_instance::pack::{ComponentEntry, PackProfileFile};
+use bora_config::{Flavor, IniFile, InstanceSettings, SettingsFile};
+use bora_instance::pack::{ComponentEntry, PackProfileFile};
 use serde_json::{Map, Value, json};
 
 use crate::Error;
@@ -43,7 +43,7 @@ impl Components {
 
 /// `QUuid::createUuid().toString(QUuid::WithoutBraces)`
 pub(crate) fn uuid() -> Result<String, Error> {
-    let hex = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
+    let hex = bora_config::create_instance_uuid().map_err(std::io::Error::other)?;
     Ok(format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]))
 }
 
@@ -68,7 +68,7 @@ pub(crate) fn install_jar_mod(root: &Path, components: &mut Components, file: &P
     lib.insert("MMC-displayname".into(), base.clone().into());
     let (uid, name) = (format!("custom.jarmod.{id}"), format!("{base} (jar mod)"));
     let patch = json!({ "formatVersion": 1, "name": name, "uid": uid, "jarMods": [Value::Object(lib)] });
-    std::fs::write(patches.join(format!("{uid}.json")), rl_qtjson::to_indented(&patch))?;
+    std::fs::write(patches.join(format!("{uid}.json")), bora_qtjson::to_indented(&patch))?;
     // `Component(parent, uid, file)`: the file's name and (empty) version are cached.
     components.0.components.push(ComponentEntry { uid, cached_name: name, ..Default::default() });
     Ok(())
@@ -185,9 +185,9 @@ fn read_version_json(data: &[u8], fml_minecraft: &str, components: &mut Componen
 pub fn process(staging: &Path, name: &str, icon: &str, minecraft: &str) -> Result<(), Error> {
     let game = staging.join("minecraft");
     let mut inst = InstanceSettings::new(SettingsFile::load(&staging.join("instance.cfg"), Flavor::native()).map_err(failed)?);
-    let mut global = rl_instance::create::default_global(staging)?;
+    let mut global = bora_instance::create::default_global(staging)?;
     // `MinecraftInstance instance(globalSettings, …)`: uuid and InstanceType.
-    rl_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
+    bora_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
     inst.set("name", name, &mut global).map_err(failed)?;
     if icon != "default" {
         inst.set("iconKey", icon, &mut global).map_err(failed)?;
@@ -212,7 +212,7 @@ pub fn process(staging: &Path, name: &str, icon: &str, minecraft: &str) -> Resul
     if let Some((data, fml)) = read {
         read_version_json(&data, &fml, &mut components)?;
     }
-    rl_config::fsx::atomic_write(&staging.join("mmc-pack.json"), &components.0.to_bytes())?;
+    bora_config::fsx::atomic_write(&staging.join("mmc-pack.json"), &components.0.to_bytes())?;
     Ok(())
 }
 

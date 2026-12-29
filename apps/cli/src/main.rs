@@ -1,16 +1,16 @@
-//! `rl` — headless launcher CLI (thin front-end over `rl-engine`).
+//! `bora-cli` — headless launcher CLI (thin front-end over `bora-engine`).
 //!
 //! ```text
 //! bora-cli [-d|--dir DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]
 //! bora-cli [-d|--dir DIR] login | accounts | logout <name>
 //! ```
 //!
-//! The launch pipeline itself lives in `rl-engine` (shared with the GUI);
+//! The launch pipeline itself lives in `bora-engine` (shared with the GUI);
 //! this file only parses arguments and reports through stdout/stderr.
 
 use std::path::PathBuf;
 
-use rl_engine::{LaunchOptions, Player, account};
+use bora_engine::{LaunchOptions, Player, account};
 
 #[tokio::main]
 async fn main() {
@@ -33,7 +33,7 @@ enum Command {
 
 async fn run(command: Command) -> anyhow::Result<i32> {
     match command {
-        Command::Launch(opts) => return rl_engine::run_launch(opts).await,
+        Command::Launch(opts) => return bora_engine::run_launch(opts).await,
         Command::Login(dir) => {
             let name = account::login(dir.as_deref(), |c| println!("Open {} and enter the code {}", c.url, c.code)).await?;
             println!("Logged in as {name}");

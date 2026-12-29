@@ -1,5 +1,5 @@
 //! The ATLauncher page of the new-instance dialog over
-//! `rl_modplatform::atlauncher`: port of `ui/pages/modplatform/atlauncher/AtlPage.cpp`
+//! `bora_modplatform::atlauncher`: port of `ui/pages/modplatform/atlauncher/AtlPage.cpp`
 //! (the pack list, logos, the suggested name and icon), of the metadata
 //! side of `AtlUserInteractionSupportImpl.cpp` (the loader versions to
 //! choose from) and of `NewInstanceDialog::importIconNow` for the logo.
@@ -8,16 +8,16 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
-use rl_gamefiles::meta_files::{MetaFiles, NetMode};
-use rl_meta::index::VersionList;
-use rl_meta::version_file::VersionFile;
-use rl_modplatform::atlauncher::Atl;
-use rl_modplatform::atlauncher::install::{Meta, Request};
-use rl_modplatform::mrpack::Created;
+use bora_gamefiles::meta_files::{MetaFiles, NetMode};
+use bora_meta::index::VersionList;
+use bora_meta::version_file::VersionFile;
+use bora_modplatform::atlauncher::Atl;
+use bora_modplatform::atlauncher::install::{Meta, Request};
+use bora_modplatform::mrpack::Created;
 
-pub use rl_modplatform::atlauncher::install::{Choices, InstallMode, blocked_answer, blocked_list, blocked_mods, choosable, loader_choice, message, suggested};
-pub use rl_modplatform::atlauncher::optional::OptionalMods;
-pub use rl_modplatform::atlauncher::{IndexedPack, PackVersion, ShareCode, Sorting, VersionMod, filter, tooltip};
+pub use bora_modplatform::atlauncher::install::{Choices, InstallMode, blocked_answer, blocked_list, blocked_mods, choosable, loader_choice, message, suggested};
+pub use bora_modplatform::atlauncher::optional::OptionalMods;
+pub use bora_modplatform::atlauncher::{IndexedPack, PackVersion, ShareCode, Sorting, VersionMod, filter, tooltip};
 
 pub struct Client {
     data: PathBuf,
@@ -57,8 +57,8 @@ pub fn instance_name(typed: &str, pack: &str, version: &str) -> String {
 impl Client {
     pub async fn open(dir: Option<&Path>) -> Result<Client> {
         let data = crate::open_data(dir)?;
-        let http = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-        let job = Arc::new(rl_net::NetJob::new(http, crate::job_config(&data.global)?, None));
+        let http = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let job = Arc::new(bora_net::NetJob::new(http, crate::job_config(&data.global)?, None));
         let icons = data.path.join(data.global.get("IconsDir")?.to_qstring());
         let meta = crate::create::meta_files(&data).await?;
         Ok(Client { api: Atl::new(job), icons, meta, data: data.path })

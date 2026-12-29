@@ -1,11 +1,11 @@
-//! Uploading a log: port of `GuiUtil::uploadPaste` over `rl_engine::paste` —
+//! Uploading a log: port of `GuiUtil::uploadPaste` over `bora_engine::paste` —
 //! the confirmation, the offer to cut long logs for mclo.gs, the upload, and
 //! the link placed in the clipboard.
 
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
-use rl_engine::paste;
+use bora_engine::paste;
 use slint::ComponentHandle;
 
 use crate::{MainWindow, PasteState};

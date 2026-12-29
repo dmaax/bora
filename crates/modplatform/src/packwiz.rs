@@ -72,7 +72,7 @@ pub fn write(index: &Path, project: &Project, version: &Version, locked: bool) -
     let s = |v: &str| Value::String(v.to_owned());
     let table = |entries: Vec<(&str, Value)>| Value::Table(entries.into_iter().map(|(k, v)| (k.to_owned(), v)).collect());
     let mut minecraft = version.minecraft.clone();
-    minecraft.sort_by(|a, b| rl_meta::version::Version::new(a).cmp(&rl_meta::version::Version::new(b)).then_with(|| a.cmp(b)));
+    minecraft.sort_by(|a, b| bora_meta::version::Version::new(a).cmp(&bora_meta::version::Version::new(b)).then_with(|| a.cmp(b)));
     let dependencies = version.dependencies.iter().map(|d| {
         let mut entries = vec![("addonId", s(&d.project_id)), ("type", s(&d.kind))];
         if !d.version_id.is_empty() {
@@ -96,7 +96,7 @@ pub fn write(index: &Path, project: &Project, version: &Version, locked: bool) -
     let slug = if project.slug.is_empty() { &project.id } else { &project.slug };
     let path = index.join(format!("{}.pw.toml", safe_file_name(slug)?));
     std::fs::create_dir_all(index)?;
-    rl_config::fsx::atomic_write(&path, toml::to_string(&doc).map_err(std::io::Error::other)?.as_bytes())?;
+    bora_config::fsx::atomic_write(&path, toml::to_string(&doc).map_err(std::io::Error::other)?.as_bytes())?;
     // The project may have been renamed since it was installed.
     for old in read_all(index).into_iter().filter(|m| m.provider == "modrinth" && m.project_id == project.id && m.path != path) {
         std::fs::remove_file(old.path)?;

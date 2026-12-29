@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_instance::create::{Staging, VanillaCreate};
+use bora_instance::create::{Staging, VanillaCreate};
 use serde_json::Value;
 
 use super::{bad, natural_compare, req_array, req_int, req_str, write_components};
@@ -200,7 +200,7 @@ impl Sorting {
 
 /// The view's descending order: the newest Minecraft first, names A to Z.
 pub fn sort(packs: &mut [AppPack], sorting: Sorting) {
-    use rl_meta::version::Version;
+    use bora_meta::version::Version;
     match sorting {
         Sorting::ByGameVersion => packs.sort_by(|a, b| Version::new(&b.mc_version).cmp(&Version::new(&a.mc_version))),
         Sorting::ByName => packs.sort_by(|a, b| natural_compare(&a.name, &b.name, true)),
@@ -227,7 +227,7 @@ pub struct Request {
 /// settings and the components.
 pub fn import(data: &Path, pack: &AppPack, request: &Request, progress: &mut dyn FnMut(usize)) -> Result<Created, Error> {
     let staging = Staging::new(data)?;
-    rl_instance::import::copy_folder(&pack.path, "", &staging.path().join("minecraft"), progress).map_err(|e| bad(format!("Failed to copy the instance: {e}")))?;
+    bora_instance::import::copy_folder(&pack.path, "", &staging.path().join("minecraft"), progress).map_err(|e| bad(format!("Failed to copy the instance: {e}")))?;
     let icon = match request.icon.as_str() {
         "" | "default" => "ftb_logo".to_owned(),
         icon => icon.to_owned(),
@@ -253,15 +253,15 @@ pub fn import(data: &Path, pack: &AppPack, request: &Request, progress: &mut dyn
 
 /// `copySettings`
 fn settings(instance: &Path, pack: &AppPack) -> Result<(), Error> {
-    use rl_config::{Flavor, InstanceSettings, SettingsFile};
-    let file = SettingsFile::load(&instance.join("instance.cfg"), Flavor::native()).map_err(rl_instance::create::CreateError::from)?;
+    use bora_config::{Flavor, InstanceSettings, SettingsFile};
+    let file = SettingsFile::load(&instance.join("instance.cfg"), Flavor::native()).map_err(bora_instance::create::CreateError::from)?;
     let mut inst = InstanceSettings::new(file);
-    let mut global = rl_instance::create::default_global(instance)?;
-    let set = |inst: &mut InstanceSettings, global: &mut rl_config::GlobalSettings, key: &str, value: rl_config::Var| {
+    let mut global = bora_instance::create::default_global(instance)?;
+    let set = |inst: &mut InstanceSettings, global: &mut bora_config::GlobalSettings, key: &str, value: bora_config::Var| {
         inst.set(key, value, global).map_err(|e| Error::Create(e.into()))
     };
     // `std::make_unique<MinecraftInstance>(…)`: the uuid (and InstanceType).
-    rl_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
+    bora_instance::create::construct_minecraft_instance(&mut inst, &mut global)?;
     set(&mut inst, &mut global, "InstanceType", "OneSix".into())?;
     set(&mut inst, &mut global, "totalTimePlayed", (pack.total_play_time / 1000).into())?;
     if !pack.jvm_args.is_empty() {

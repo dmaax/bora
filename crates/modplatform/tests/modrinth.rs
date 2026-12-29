@@ -4,9 +4,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use rl_instance::create::Staging;
-use rl_modplatform::{Item, Kind, Modrinth, Project, Target, Version, packwiz};
-use rl_net::{Algorithm, JobConfig, NetJob};
+use bora_instance::create::Staging;
+use bora_modplatform::{Item, Kind, Modrinth, Project, Target, Version, packwiz};
+use bora_net::{Algorithm, JobConfig, NetJob};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 const MOD_MENU: &str = "mOgUt4GM";
@@ -58,7 +58,7 @@ async fn server() -> (Modrinth, Arc<Mutex<Vec<String>>>) {
                     let text = std::fs::read_to_string(fixtures().join("modrinth").join(parts.join("-") + ".json")).unwrap();
                     let old: serde_json::Value = serde_json::from_str(&text).unwrap();
                     let old = old.as_object().unwrap().keys().next().unwrap();
-                    Ok(text.replace(old, &rl_net::checksum::digest_hex(Algorithm::Sha512, JAR)).into_bytes())
+                    Ok(text.replace(old, &bora_net::checksum::digest_hex(Algorithm::Sha512, JAR)).into_bytes())
                 }
                 ["projects"] => std::fs::read_to_string(fixtures().join("modrinth/project-mOgUt4GM.json")).map(|p| format!("[{p}]").into_bytes()),
                 _ => std::fs::read(fixtures().join("modrinth").join(file)),
@@ -88,7 +88,7 @@ async fn search_sends_prisms_facets() {
     assert!(url.ends_with(r#"facets=[["categories:fabric"],["versions:1.21.4"],["project_type:mod"]]"#), "{url}");
 }
 
-async fn plan(api: &Modrinth, t: &Target) -> rl_modplatform::Plan {
+async fn plan(api: &Modrinth, t: &Target) -> bora_modplatform::Plan {
     let version = api.versions(t.kind, MOD_MENU, &t.minecraft, &t.loaders).await.unwrap().remove(0);
     t.plan(api, api.project(MOD_MENU).await.unwrap(), version, true).await.unwrap()
 }
@@ -111,7 +111,7 @@ async fn dependencies_are_installed_once() {
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
 
     for i in &mut p.items {
-        i.version.hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+        i.version.hash = bora_net::checksum::digest_hex(Algorithm::Sha512, JAR);
     }
     let done = t.install(&api.job, &p.items, true).await;
     assert!(done.failed.is_empty(), "{:?}", done.failed);
@@ -164,7 +164,7 @@ async fn updates_are_found_for_files_without_metadata() {
     let mut item = u.item.clone();
     item.version.file_name = "renamed.jar".into();
     item.version.url = format!("{}/jar", api.base);
-    item.version.hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+    item.version.hash = bora_net::checksum::digest_hex(Algorithm::Sha512, JAR);
     assert!(t.install(&api.job, &[item], true).await.failed.is_empty());
     assert!(dir.path().join("renamed.jar").exists() && !dir.path().join("renamed.jar.disabled").exists());
 
@@ -209,7 +209,7 @@ async fn modpacks_become_instances() {
         serde_json::json!({ "path": path, "hashes": { "sha512": sha512 }, "env": { "client": client, "server": "required" },
             "downloads": [format!("{}/gone", api.base), format!("{}/jar", api.base)] })
     };
-    let hash = rl_net::checksum::digest_hex(Algorithm::Sha512, JAR);
+    let hash = bora_net::checksum::digest_hex(Algorithm::Sha512, JAR);
     let index = |files: Vec<serde_json::Value>| {
         serde_json::json!({ "formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "My Pack", "files": files,
             "dependencies": { "minecraft": "1.21.4", "fabric-loader": "0.16.10" } })
@@ -219,7 +219,7 @@ async fn modpacks_become_instances() {
     let install = async |index: serde_json::Value, files: &[&str]| {
         let archive = data.path().join("pack.mrpack");
         mrpack(&archive, index, files);
-        rl_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version, true, &|_, _| {}).await
+        bora_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version, true, &|_, _| {}).await
     };
     let files = vec![file("mods/modmenu.jar", "required", &hash), file("resourcepacks/extra.zip", "optional", &hash), file("mods/server.jar", "unsupported", &hash)];
     let extra = ["overrides/config/a.txt", "client-overrides/options.txt", "server-overrides/b.txt", "instance.cfg"];
@@ -251,12 +251,12 @@ async fn modpacks_become_instances() {
 
 #[tokio::test]
 async fn packs_on_disk_need_approval_for_unknown_files() {
-    use rl_modplatform::mrpack::{Import, Imported, import};
+    use bora_modplatform::mrpack::{Import, Imported, import};
     let (api, log) = server().await;
     let data = tempfile::tempdir().unwrap();
     let archive = data.path().join("Cool Pack 1.2.mrpack");
     let file = |path: &str, url: String| serde_json::json!({ "path": path, "downloads": [url],
-        "hashes": { "sha512": rl_net::checksum::digest_hex(Algorithm::Sha512, JAR) } });
+        "hashes": { "sha512": bora_net::checksum::digest_hex(Algorithm::Sha512, JAR) } });
     let index = |files: Vec<serde_json::Value>| serde_json::json!({ "formatVersion": 1, "game": "minecraft", "versionId": "1", "name": "Pack",
         "files": files, "dependencies": { "minecraft": "1.21.4", "fabric-loader": "0.16.10" } });
     mrpack(&archive, index(vec![file("mods/far.jar", format!("{}/jar", api.base))]), &["overrides/Mods/in.jar", "overrides/config/a.txt"]);
@@ -275,7 +275,7 @@ async fn packs_on_disk_need_approval_for_unknown_files() {
     assert_eq!(created.id, "Cool Pack 1.2");
     let root = data.path().join("instances/Cool Pack 1.2");
     assert!(root.join("minecraft/mods/far.jar").exists() && root.join("minecraft/config/a.txt").exists());
-    assert_eq!(rl_instance::managed::read(&root).unwrap(), None);
+    assert_eq!(bora_instance::managed::read(&root).unwrap(), None);
     assert!(std::fs::read_to_string(data.path().join("instgroups.json")).unwrap().contains("Packs"));
     assert_eq!(std::fs::read(&archive).unwrap(), before);
 
@@ -309,7 +309,7 @@ async fn modpack_updates_keep_the_users_files() {
     let (api, log) = server().await;
     let data = tempfile::tempdir().unwrap();
     let file = |path: &str, url: &str, content: &[u8]| {
-        serde_json::json!({ "path": path, "hashes": { "sha512": rl_net::checksum::digest_hex(Algorithm::Sha512, content) },
+        serde_json::json!({ "path": path, "hashes": { "sha512": bora_net::checksum::digest_hex(Algorithm::Sha512, content) },
             "downloads": [format!("{}/{url}", api.base)] })
     };
     let index = |minecraft: &str, files: Vec<serde_json::Value>| {
@@ -321,7 +321,7 @@ async fn modpack_updates_keep_the_users_files() {
     let project = Project { id: "PACK".into(), name: "Pack".into(), ..Project::default() };
     let v1 = vec![file("mods/same.jar", "jar/same", b"same"), file("mods/old.jar", "jar/old", b"old"), file("mods/off.jar", "jar/off", b"off")];
     mrpack(&archive, index("1.21.4", v1), &["overrides/config/pack.txt", "overrides/config/dropped.txt", "overrides/saves/World/level.dat"]);
-    rl_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version("v1"), true, &|_, _| {}).await.unwrap();
+    bora_modplatform::mrpack::create(&api, Staging::new(data.path()).unwrap(), &archive, &project, &version("v1"), true, &|_, _| {}).await.unwrap();
 
     // What the user did since.
     let root = data.path().join("instances/Pack");
@@ -343,7 +343,7 @@ async fn modpack_updates_keep_the_users_files() {
     let update = async |index: serde_json::Value, files: &[&str]| {
         mrpack(&archive, index, files);
         let staging = Staging::new(data.path()).unwrap();
-        rl_modplatform::packupdate::apply(&api, &staging, &archive, &root, &game, &version("v2"), true, &|_, _| {}).await
+        bora_modplatform::packupdate::apply(&api, &staging, &archive, &root, &game, &version("v2"), true, &|_, _| {}).await
     };
     let v2 = || vec![file("mods/same.jar", "jar/same", b"same"), file("mods/new.jar", "jar/new", b"new")];
     // A failure halfway (a file is where a folder must go) changes nothing.
@@ -408,7 +408,7 @@ async fn written_metadata_has_prisms_layout() {
 /// downloaded by the pack; files Modrinth does not know go into `overrides/`.
 #[tokio::test]
 async fn export_looks_up_unknown_files() {
-    use rl_modplatform::packexport;
+    use bora_modplatform::packexport;
     let (api, log) = server().await;
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("inst");
@@ -416,14 +416,14 @@ async fn export_looks_up_unknown_files() {
     std::fs::create_dir_all(game.join("mods")).unwrap();
     std::fs::write(game.join("mods/modmenu.jar"), JAR).unwrap();
     std::fs::write(game.join("mods/private.jar"), b"mine").unwrap();
-    let pack = rl_instance::pack::PackProfileFile::parse(br#"{"components":[{"uid":"net.minecraft","version":"1.21.4"}],"formatVersion":1}"#).unwrap();
+    let pack = bora_instance::pack::PackProfileFile::parse(br#"{"components":[{"uid":"net.minecraft","version":"1.21.4"}],"formatVersion":1}"#).unwrap();
     let options = packexport::Options { name: "P".into(), version: "1".into(), summary: String::new(), optional_files: true };
     let filter = packexport::filter(&root, &game, &[game.join("mods")]);
     let output = dir.path().join("p.mrpack");
     packexport::export(&api, &options, &game, &pack, &filter, true, &output, &mut |_, _| {}).await.unwrap();
 
     let request = log.lock().unwrap().iter().find(|r| r.starts_with("/version_files")).cloned().unwrap();
-    assert!(request.contains(&rl_net::checksum::digest_hex(Algorithm::Sha512, JAR)) && request.contains(r#""algorithm":"sha512""#));
+    assert!(request.contains(&bora_net::checksum::digest_hex(Algorithm::Sha512, JAR)) && request.contains(r#""algorithm":"sha512""#));
     let mut zip = zip::ZipArchive::new(std::fs::File::open(&output).unwrap()).unwrap();
     assert_eq!(zip.file_names().collect::<Vec<_>>(), ["modrinth.index.json", "overrides/mods/private.jar"]);
     let index: serde_json::Value = serde_json::from_reader(zip.by_name("modrinth.index.json").unwrap()).unwrap();

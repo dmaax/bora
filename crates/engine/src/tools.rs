@@ -93,7 +93,7 @@ pub fn save(dir: Option<&Path>, tools: &Tools) -> Result<()> {
         .filter(|(name, command)| !name.is_empty() && !command.is_empty())
         .map(|(name, command)| (name.to_owned(), Value::String(command.to_owned())))
         .collect();
-    data.global.set("WorldTools", rl_qtjson::to_compact(&Value::Object(map)))?;
+    data.global.set("WorldTools", bora_qtjson::to_compact(&Value::Object(map)))?;
     Ok(())
 }
 
@@ -197,7 +197,7 @@ pub fn world_tool_for(program: &str) -> String {
 /// `WORLD_PATH` set to the world's folder.
 pub fn world_tool_args(command: &str, world: &Path) -> Result<Vec<String>> {
     let vars = BTreeMap::from([("WORLD_PATH".to_owned(), world.display().to_string())]);
-    let args = rl_launch::cmdline::process(command, &vars);
+    let args = bora_launch::cmdline::process(command, &vars);
     if args.is_empty() {
         bail!("The tool command is empty.");
     }

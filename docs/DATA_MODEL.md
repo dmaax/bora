@@ -1,7 +1,7 @@
 # Data Model (on-disk, Prism 12.0.0 compatible)
 
 Everything here is Prism's format, verified against `reference/PrismLauncher` @ 12.0.0.
-Source references are relative to `launcher/`. Our own additions are marked **(rl)**.
+Source references are relative to `launcher/`. Our own additions are marked **(bora)**.
 
 ## 1. Data directory
 
@@ -132,7 +132,7 @@ copies in `<data>/meta/` mirror the URL path.
       "profile": { "id": "…", "name": "…", "skin": {…}, "capes": [ … ], "cape": "…" },
       "entitlement": { "ownsMinecraft": true, "canPlayMinecraft": true } } ] }
 ```
-**(rl)** Our own list, `rl-accounts.json`, keeps this schema; `msa.refresh_token` is a
+**(bora)** Our own list, `bora-accounts.json`, keeps this schema; `msa.refresh_token` is a
 `{"keyring": "<entry id>"}` reference and the other tokens are not stored (D-016).
 
 ## 7. `metacache`

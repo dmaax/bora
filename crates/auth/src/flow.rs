@@ -254,7 +254,7 @@ impl AuthFlow {
         a.minecraft = understood(parsers::minecraft_token(&reply.json(), now()), what)?;
 
         // EntitlementsStep: failures leave the previous entitlement untouched.
-        let request_id = rl_config::create_instance_uuid().unwrap_or_default();
+        let request_id = bora_config::create_instance_uuid().unwrap_or_default();
         let req = self.client.get(format!("{SERVICES}/entitlements/license?requestId={request_id}")).bearer_auth(&a.minecraft.token);
         if let Ok(reply) = self.api(req, "Getting entitlements").await
             && reply.status.is_success()

@@ -4,7 +4,7 @@
 
 use std::path::{Path, PathBuf};
 
-use rl_config::{Flavor, IniFile};
+use bora_config::{Flavor, IniFile};
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12")

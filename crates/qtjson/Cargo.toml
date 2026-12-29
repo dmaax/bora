@@ -1,5 +1,5 @@
 [package]
-name = "rl-qtjson"
+name = "bora-qtjson"
 description = "JSON output byte-identical to QJsonDocument::toJson (Indented and Compact)"
 version.workspace = true
 edition.workspace = true

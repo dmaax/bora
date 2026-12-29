@@ -302,12 +302,12 @@ impl MetaCache {
         let mut top = Map::new();
         top.insert("version".into(), "1".into());
         top.insert("entries".into(), Value::Array(arr));
-        rl_qtjson::to_indented(&Value::Object(top)).into_bytes()
+        bora_qtjson::to_indented(&Value::Object(top)).into_bytes()
     }
 
     /// Write the index atomically.
     pub fn save(&mut self) -> std::io::Result<()> {
-        let tmp = self.index_file.with_extension("rl-tmp");
+        let tmp = self.index_file.with_extension("bora-tmp");
         std::fs::write(&tmp, self.to_bytes())?;
         std::fs::rename(&tmp, &self.index_file)?;
         self.dirty = false;

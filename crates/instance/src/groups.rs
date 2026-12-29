@@ -112,7 +112,7 @@ impl GroupList {
             u.insert("hidden".into(), true.into());
             top.insert("ungrouped".into(), Value::Object(u));
         }
-        rl_qtjson::to_indented(&Value::Object(top)).into_bytes()
+        bora_qtjson::to_indented(&Value::Object(top)).into_bytes()
     }
 
     pub fn path(data_root: &Path) -> PathBuf {

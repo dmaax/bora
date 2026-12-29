@@ -1,5 +1,5 @@
 [package]
-name = "rl-fakejava"
+name = "bora-fakejava"
 description = "Test double for `java`: answers Prism's JavaCheck and records launch argv/env/cwd/stdin"
 version.workspace = true
 edition.workspace = true

@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use rl_engine::import::Request;
-use rl_modplatform::mrpack::Imported;
+use bora_engine::import::Request;
+use bora_modplatform::mrpack::Imported;
 
 fn fixture(scenario: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12-gui").join(scenario)
@@ -59,7 +59,7 @@ async fn technic_zips_import_like_prism() {
         let case = zip.file_stem().unwrap().to_string_lossy().into_owned();
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path().join("data");
-        let catalog = rl_engine::resources::Catalog::open(Some(&data), "", &rl_modplatform::Kind::Modpack.into()).unwrap();
+        let catalog = bora_engine::resources::Catalog::open(Some(&data), "", &bora_modplatform::Kind::Modpack.into()).unwrap();
         let request = Request { source: zip.display().to_string(), ..Request::default() };
         let result = catalog.import(&request, &|_, _| {}).await;
         let error = golden.join("errors").join(format!("{case}.error"));
@@ -86,7 +86,7 @@ async fn technic_zips_import_like_prism() {
 #[cfg(target_os = "linux")]
 #[test]
 fn shortcuts_are_created_like_prism() {
-    use rl_engine::shortcuts::{self, Locations, Platform, Request, Target};
+    use bora_engine::shortcuts::{self, Locations, Platform, Request, Target};
     let golden = fixture("shortcut");
     let tmp = tempfile::tempdir().unwrap();
     let (data, home) = (tmp.path().join("data"), tmp.path().join("home"));
@@ -96,7 +96,7 @@ fn shortcuts_are_created_like_prism() {
         std::fs::copy(golden.join("before/instances/inst").join(f), inst.join(f)).unwrap();
     }
     let locations = Locations::of(Platform::Linux, &|_| None, &home, &|_| None);
-    let app = Path::new("/rl/bin/bora");
+    let app = Path::new("/bora/bin/bora");
     let cases = [
         ("Shortcut: Test!", Target::Desktop, vec![]),
         ("Join Server", Target::Applications, ["--server", "mc.example.org:25565", "--profile", "MockPlayer"].map(String::from).to_vec()),
@@ -159,7 +159,7 @@ fn ftb_app_instances_import_like_prism() {
     }
     std::fs::create_dir_all(&data).unwrap();
     std::fs::write(data.join("prismlauncher.cfg"), format!("[General]\nFTBAppInstancesPath={}\n", ftb.display())).unwrap();
-    let client = rl_engine::ftb::Client::open(Some(&data)).unwrap().with_home(&tmp.path().join("home"));
+    let client = bora_engine::ftb::Client::open(Some(&data)).unwrap().with_home(&tmp.path().join("home"));
     let packs = client.app_instances();
     assert_eq!(packs.len(), 2);
     for pack in &packs {

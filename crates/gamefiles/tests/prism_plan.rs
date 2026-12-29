@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use rl_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
-use rl_meta::{instance_profile, RuntimeContext};
+use bora_gamefiles::plan::{plan_asset_index, plan_fml_libs, plan_libraries};
+use bora_meta::{instance_profile, RuntimeContext};
 
 fn entries(metacache: &[u8], base: &str) -> BTreeSet<String> {
     let v: serde_json::Value = serde_json::from_slice(metacache).unwrap();

@@ -1,5 +1,5 @@
 [package]
-name = "rl-instance"
+name = "bora-instance"
 description = "Prism/MultiMC instance data: mmc-pack.json components, groups, discovery"
 version.workspace = true
 edition.workspace = true
@@ -7,8 +7,8 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-rl-config.workspace = true
-rl-qtjson.workspace = true
+bora-config.workspace = true
+bora-qtjson.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 jiff = "1"

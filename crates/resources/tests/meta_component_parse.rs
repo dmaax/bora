@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use rl_resources::process_component;
+use bora_resources::process_component;
 
 fn fixtures() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-src/MetaComponentParse")
@@ -51,7 +51,7 @@ fn mcmeta_pack_formats() {
     // description rendered through processComponent.
     let raw = br#"{"pack": {"pack_format": 48, "min_format": 45, "max_format": [48, 1],
         "description": [{"text": "My ", "bold": true}, {"text": "Pack", "color": "gold"}]}}"#;
-    let p = rl_resources::process_mcmeta(raw).unwrap();
+    let p = bora_resources::process_mcmeta(raw).unwrap();
     assert_eq!(p.pack_format, 48);
     assert_eq!(p.min_format, (45, 0));
     assert_eq!(p.max_format, (48, 1));
@@ -62,12 +62,12 @@ fn mcmeta_pack_formats() {
 
     // defaults when min/max are absent
     let raw = br#"{"pack": {"pack_format": 15, "description": "plain"}}"#;
-    let p = rl_resources::process_mcmeta(raw).unwrap();
+    let p = bora_resources::process_mcmeta(raw).unwrap();
     assert_eq!(p.min_format, (0, 0));
     assert_eq!(p.max_format, (0, 0));
     assert_eq!(p.description, "plain");
 
     // invalid JSON / missing pack object -> None (Prism marks the pack invalid)
-    assert!(rl_resources::process_mcmeta(b"not json").is_none());
-    assert!(rl_resources::process_mcmeta(br#"{"nope": {}}"#).is_none());
+    assert!(bora_resources::process_mcmeta(b"not json").is_none());
+    assert!(bora_resources::process_mcmeta(br#"{"nope": {}}"#).is_none());
 }

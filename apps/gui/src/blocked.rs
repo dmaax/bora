@@ -1,5 +1,5 @@
 //! The blocked mods dialog (`ui/dialogs/BlockedModsDialog.cpp`) shared by
-//! the ATLauncher and FTB installs: a window over `rl_engine::blocked::Watch`,
+//! the ATLauncher and FTB installs: a window over `bora_engine::blocked::Watch`,
 //! which watches the folders and hashes on its own thread. As Prism's, it
 //! accepts by itself once every file is found; OK reads "Skip" while some are
 //! missing and still accepts; Cancel and closing the window reject.
@@ -8,7 +8,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use rl_engine::blocked::{BlockedMod, HashType, Session, Watch};
+use bora_engine::blocked::{BlockedMod, HashType, Session, Watch};
 use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -90,7 +90,7 @@ fn open_link(link: &str) {
 /// Opens the dialog for `mods` (`BlockedModsDialog(parent, title, text, mods,
 /// hashType)`); `done` gets the answer on the event loop.
 pub fn open(data: &Path, title: &str, text: &str, mods: Vec<BlockedMod>, hash: HashType, done: impl FnOnce(Option<Vec<BlockedMod>>) + 'static) {
-    let settings = match rl_engine::blocked::settings(Some(data)) {
+    let settings = match bora_engine::blocked::settings(Some(data)) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("[Blocked Mods Dialog] {e:#}");

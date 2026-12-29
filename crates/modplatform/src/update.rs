@@ -1,7 +1,7 @@
 //! Update check: `EnsureMetadataTask.cpp` + `ModrinthCheckUpdate.cpp`.
 
-use rl_net::{Algorithm, checksum::digest_hex};
-use rl_resources::modfolder::{Resource, ResourceFolder, ResourceKind};
+use bora_net::{Algorithm, checksum::digest_hex};
+use bora_resources::modfolder::{Resource, ResourceFolder, ResourceKind};
 
 use crate::install::{Item, Target};
 use crate::modrinth::{Kind, Modrinth, Project};

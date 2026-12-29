@@ -1,5 +1,5 @@
 [package]
-name = "rl-qm"
+name = "bora-qm"
 description = "Qt translation catalogs: the .qm reader of QTranslator and Prism's .po reader (POTranslator)"
 version.workspace = true
 edition.workspace = true

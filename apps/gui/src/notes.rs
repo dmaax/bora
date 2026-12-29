@@ -1,4 +1,4 @@
-//! The Notes tab (`ui/pages/instance/NotesPage.cpp`), over `rl_engine::instances`.
+//! The Notes tab (`ui/pages/instance/NotesPage.cpp`), over `bora_engine::instances`.
 //!
 //! Prism applies the page when the instance window closes; here the notes
 //! are saved with "Save", or when another instance is shown.
@@ -25,7 +25,7 @@ impl Notes {
         if !state.get_modified() {
             return;
         }
-        match rl_engine::instances::set_notes(Some(&self.dir), &id, &state.get_text()) {
+        match bora_engine::instances::set_notes(Some(&self.dir), &id, &state.get_text()) {
             Ok(()) => {
                 state.set_modified(false);
                 ui.set_status_text("Notes saved".into());
@@ -37,7 +37,7 @@ impl Notes {
     fn load(&self, ui: &MainWindow) {
         let state = ui.global::<NotesState>();
         let id = self.instance.borrow().clone();
-        let text = id.as_deref().map(|id| rl_engine::instances::notes(Some(&self.dir), id).unwrap_or_default()).unwrap_or_default();
+        let text = id.as_deref().map(|id| bora_engine::instances::notes(Some(&self.dir), id).unwrap_or_default()).unwrap_or_default();
         state.set_text(text.into());
         state.set_modified(false);
         state.set_has_instance(id.is_some());

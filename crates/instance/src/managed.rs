@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use rl_config::{Flavor, GlobalSettings, InstanceSettings, SettingsFile};
+use bora_config::{Flavor, GlobalSettings, InstanceSettings, SettingsFile};
 
 use crate::create::{CreateError, default_global};
 

@@ -1,10 +1,10 @@
-//! The screenshots tab, over `rl_engine::screenshots`.
+//! The screenshots tab, over `bora_engine::screenshots`.
 
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use rl_engine::screenshots::{self, Screenshot};
+use bora_engine::screenshots::{self, Screenshot};
 use slint::{ComponentHandle, Image, Model, Rgb8Pixel, SharedPixelBuffer, VecModel};
 
 use crate::downloads::Selected;

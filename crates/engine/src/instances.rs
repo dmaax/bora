@@ -7,8 +7,8 @@
 use std::path::Path;
 
 use anyhow::Result;
-use rl_config::{Flavor, InstanceSettings, SettingsFile};
-use rl_instance::sort::{SortKey, SortMode, compare};
+use bora_config::{Flavor, InstanceSettings, SettingsFile};
+use bora_instance::sort::{SortKey, SortMode, compare};
 
 /// One instance of the list.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,8 +49,8 @@ pub fn list(dir: Option<&Path>) -> Result<Vec<Listed>> {
     let data = crate::open_data(dir)?;
     let mode = SortMode::from_setting(&data.global.get("InstSortMode")?.to_qstring());
     let get = |id: &str| data.global.get(id).map(|v| v.to_qstring());
-    let roots = rl_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?);
-    let mut found = rl_instance::discovery::discover(&roots);
+    let roots = bora_instance::discovery::roots(&data.path, &get("InstanceDir")?, &get("AdditionalInstanceDirs")?);
+    let mut found = bora_instance::discovery::discover(&roots);
     found.sort_by(|a, b| a.id.cmp(&b.id));
     let mut out = Vec::new();
     for d in found {

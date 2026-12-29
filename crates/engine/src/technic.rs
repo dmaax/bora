@@ -1,5 +1,5 @@
 //! The Technic page of the new-instance dialog over
-//! `rl_modplatform::technic`: port of `ui/pages/modplatform/technic/TechnicPage.cpp`
+//! `bora_modplatform::technic`: port of `ui/pages/modplatform/technic/TechnicPage.cpp`
 //! (search, metadata, versions, the suggested icon) and of
 //! `NewInstanceDialog::importIconNow` for the pack's logo.
 
@@ -7,9 +7,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
-use rl_modplatform::mrpack::Created;
-use rl_modplatform::technic::{API, Request, Technic};
-pub use rl_modplatform::technic::{Details, Modpack, Versions};
+use bora_modplatform::mrpack::Created;
+use bora_modplatform::technic::{API, Request, Technic};
+pub use bora_modplatform::technic::{Details, Modpack, Versions};
 
 pub struct Client {
     data: PathBuf,
@@ -20,8 +20,8 @@ pub struct Client {
 impl Client {
     pub fn open(dir: Option<&Path>) -> Result<Client> {
         let data = crate::open_data(dir)?;
-        let http = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-        let job = Arc::new(rl_net::NetJob::new(http, crate::job_config(&data.global)?, None));
+        let http = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let job = Arc::new(bora_net::NetJob::new(http, crate::job_config(&data.global)?, None));
         let client_id = data.global.get("TechnicClientID")?.to_qstring();
         let icons = data.path.join(data.global.get("IconsDir")?.to_qstring());
         Ok(Client { api: Technic { job, base: API.into(), client_id }, icons, data: data.path })
@@ -58,7 +58,7 @@ impl Client {
             let file = format!("technic_{}", pack.logo_name);
             let suffix = file.rsplit_once('.').map(|(_, s)| s.to_lowercase()).unwrap_or_default();
             // `IconList::installIcon` copies only icon files; the key is set anyway.
-            if rl_instance::import::ICON_SUFFIXES.contains(&suffix.as_str()) {
+            if bora_instance::import::ICON_SUFFIXES.contains(&suffix.as_str()) {
                 std::fs::create_dir_all(&self.icons)?;
                 std::fs::copy(&logo, self.icons.join(&file))?;
             }
@@ -83,7 +83,7 @@ mod tests {
     /// printed the error's source, which was the same error).
     #[test]
     fn network_errors_are_shown_once() {
-        let e = anyhow::Error::from(rl_modplatform::Error::Network(rl_net::DownloadError::Network("refused".into())));
+        let e = anyhow::Error::from(bora_modplatform::Error::Network(bora_net::DownloadError::Network("refused".into())));
         assert_eq!(format!("{e:#}"), "network error: refused");
     }
 

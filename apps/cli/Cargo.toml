@@ -1,5 +1,5 @@
 [package]
-name = "rl-cli"
+name = "bora-cli"
 description = "Command-line launcher (headless parity with Prism's --launch)"
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ name = "bora-cli"
 path = "src/main.rs"
 
 [dependencies]
-rl-engine.workspace = true
+bora-engine.workspace = true
 anyhow.workspace = true
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 

@@ -1,4 +1,4 @@
-//! The FTB pages of the new-instance dialog over `rl_modplatform::ftb`:
+//! The FTB pages of the new-instance dialog over `bora_modplatform::ftb`:
 //! port of `ui/pages/modplatform/ftb/FtbPage.cpp` (the pack list, the
 //! suggested icon `ftb_<safeName>`), of `ui/dialogs/BlockedModsDialog.cpp`'s
 //! folders (the downloads folder and the central mods folder), of
@@ -11,13 +11,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
-use rl_modplatform::ftb::app::{self, AppPack, Icon};
-use rl_modplatform::ftb::legacy::{self, CDN, LegacyFtb, PrivatePacks};
-use rl_modplatform::ftb::{API, Ftb, Request};
-pub use rl_modplatform::ftb::legacy::{LegacyPack, PackType, matches as matches_legacy, sort as sort_legacy, versions as legacy_versions};
-use rl_modplatform::mrpack::Created;
-pub use rl_modplatform::ftb::app::{AppPack as AppInstance, Sorting as AppSorting, sort as sort_app};
-pub use rl_modplatform::ftb::{Blocked, Modpack, Plan, Sorting, matches, sort};
+use bora_modplatform::ftb::app::{self, AppPack, Icon};
+use bora_modplatform::ftb::legacy::{self, CDN, LegacyFtb, PrivatePacks};
+use bora_modplatform::ftb::{API, Ftb, Request};
+pub use bora_modplatform::ftb::legacy::{LegacyPack, PackType, matches as matches_legacy, sort as sort_legacy, versions as legacy_versions};
+use bora_modplatform::mrpack::Created;
+pub use bora_modplatform::ftb::app::{AppPack as AppInstance, Sorting as AppSorting, sort as sort_app};
+pub use bora_modplatform::ftb::{Blocked, Modpack, Plan, Sorting, matches, sort};
 
 pub struct Client {
     data: PathBuf,
@@ -38,8 +38,8 @@ fn group(group: Option<&str>) -> Option<String> {
 impl Client {
     pub fn open(dir: Option<&Path>) -> Result<Client> {
         let data = crate::open_data(dir)?;
-        let http = rl_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
-        let job = Arc::new(rl_net::NetJob::new(http, crate::job_config(&data.global)?, None));
+        let http = bora_net::job::build_client(&crate::proxy_from(&data.global)).map_err(|e| anyhow::anyhow!("{e}"))?;
+        let job = Arc::new(bora_net::NetJob::new(http, crate::job_config(&data.global)?, None));
         let setting = |id: &str| data.global.get(id).map(|v| v.to_qstring());
         let icons = data.path.join(setting("IconsDir")?);
         let watched = vec![
@@ -89,7 +89,7 @@ impl Client {
     /// central mods folder are found.
     pub async fn prepare(&self, pack: &Modpack, version: &str) -> Result<Plan> {
         let mut plan = self.api.prepare(pack, version).await?;
-        rl_modplatform::ftb::find_blocked(&mut plan.blocked, &self.watched);
+        bora_modplatform::ftb::find_blocked(&mut plan.blocked, &self.watched);
         Ok(plan)
     }
 
@@ -100,7 +100,7 @@ impl Client {
         for b in &mut plan.blocked {
             b.local = b.local.take().filter(|p| p.is_file());
         }
-        rl_modplatform::ftb::find_blocked(&mut plan.blocked, &folders);
+        bora_modplatform::ftb::find_blocked(&mut plan.blocked, &folders);
     }
 
     /// Installs the plan; `name` empty = the pack's. The logo becomes the
@@ -214,7 +214,7 @@ impl Client {
             let file = legacy::icon_file(pack);
             let suffix = file.rsplit_once('.').map(|(_, s)| s.to_lowercase()).unwrap_or_default();
             // `IconList::installIcon` copies only icon files; the key is set anyway.
-            if rl_instance::import::ICON_SUFFIXES.contains(&suffix.as_str()) {
+            if bora_instance::import::ICON_SUFFIXES.contains(&suffix.as_str()) {
                 std::fs::create_dir_all(&self.icons)?;
                 std::fs::copy(&logo, self.icons.join(&file))?;
             }
@@ -284,7 +284,7 @@ mod tests {
                         "targets":[{{"id":1,"type":"game","name":"minecraft","version":"1.21.1","updated":1}},{{"id":2,"type":"modloader","name":"neoforge","version":"21.1.77","updated":1}}],
                         "files":[{{"id":1,"type":"mod","path":"mods","name":"a.jar","version":"1","url":"{own}/a.jar","sha1":"","clientonly":false,"serveronly":false,"optional":false,"updated":1}},
                                  {{"id":2,"type":"mod","path":"mods","name":"cf.jar","version":"1","sha1":"{}","clientonly":false,"serveronly":false,"optional":false,"updated":1,"curseforge":{{"project":5,"file":6}}}}]}}"#,
-                        rl_net::checksum::digest_hex(rl_net::Algorithm::Sha1, b"cf")
+                        bora_net::checksum::digest_hex(bora_net::Algorithm::Sha1, b"cf")
                     )
                     .into_bytes(),
                     "/a.jar" => b"a".to_vec(),
