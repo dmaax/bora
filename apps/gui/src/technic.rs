@@ -35,7 +35,7 @@ fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
 }
 
 /// `StringUtils::htmlListPatch` + `setHtml`, as plain text.
-fn plain(html: &str) -> String {
+pub(crate) fn plain(html: &str) -> String {
     let html = html.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n").replace("</p>", "\n\n").replace("<li>", "\n• ");
     let mut out = String::new();
     let mut in_tag = false;

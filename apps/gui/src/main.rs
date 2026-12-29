@@ -28,6 +28,7 @@ mod screenshots;
 mod servers;
 mod settings;
 mod technic;
+mod atlauncher;
 mod shortcut;
 mod startup;
 mod worlds;
@@ -212,6 +213,7 @@ fn main() -> anyhow::Result<()> {
     downloads::setup(&ui, &data, packs, selected.clone());
     migrate::setup(&ui, &data);
     technic::setup(&ui, &data);
+    atlauncher::setup(&ui, &data);
 
     // refresh the rows from the cached entries/groups (collapse toggles)
     let refresh_view = {

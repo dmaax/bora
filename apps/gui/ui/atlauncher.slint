@@ -1,0 +1,224 @@
+import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
+
+export struct AtlRow {
+    name: string,
+    tooltip: string,
+    logo: image,
+}
+
+export struct AtlModRow {
+    name: string,
+    description: string,
+    selected: bool,
+    has-colour: bool,
+    colour: color,
+}
+
+// Prism's ATLauncher page (ui/pages/modplatform/atlauncher/AtlPage.ui): the
+// pack list with search ("#id" for one pack) and sorting, the pack's
+// versions, install; then its questions: the install message, the optional
+// mods (AtlOptionalModDialog.ui) and the loader version when the pack lets
+// the user choose (AtlUserInteractionSupportImpl).
+export component AtlWindow inherits Window {
+    title: "ATLauncher modpacks";
+    preferred-width: 820px;
+    preferred-height: 580px;
+    min-width: 560px;
+    min-height: 420px;
+    init => { Palette.color-scheme = ColorScheme.dark; }
+
+    in property <[AtlRow]> packs;
+    in property <[string]> sortings;
+    in-out property <int> sorting;
+    in property <int> selected: -1;
+    in property <string> details;
+    in property <[string]> versions;
+    in-out property <int> version;
+    in-out property <string> name;
+    in-out property <string> group;
+    in property <bool> busy;
+    in property <string> message;
+    // 0 none, 1 install message, 2 optional mods, 3 mod warning, 4 loader version
+    in property <int> stage;
+    in property <string> stage-text;
+    in property <[AtlModRow]> mods;
+    in-out property <string> share-code;
+    in property <[string]> loader-versions;
+    in-out property <int> loader-version;
+    callback search(string);
+    callback sort();
+    callback pick(int);
+    callback install();
+    callback close();
+    callback stage-ok();
+    callback stage-cancel();
+    callback toggle-mod(int);
+    callback use-share-code();
+    callback select-recommended();
+    callback clear-all();
+
+    background: #1d2026;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            spacing: 8px;
+            query := LineEdit {
+                placeholder-text: "Search and filter… (#id for one pack)";
+                horizontal-stretch: 1;
+                edited(text) => { root.search(text); }
+            }
+            ComboBox {
+                model: root.sortings;
+                current-index <=> root.sorting;
+                selected => { root.sort(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            vertical-stretch: 1;
+            ListView {
+                horizontal-stretch: 1;
+                for pack[i] in root.packs: Rectangle {
+                    height: 58px;
+                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    TouchArea {
+                        enabled: !root.busy && root.stage == 0;
+                        clicked => { root.pick(i); }
+                    }
+                    HorizontalLayout {
+                        padding: 5px;
+                        spacing: 8px;
+                        Image { source: pack.logo; width: 48px; height: 48px; image-fit: contain; }
+                        VerticalLayout {
+                            alignment: center;
+                            Text { text: pack.name; color: #d8dce4; font-weight: 700; overflow: elide; }
+                            Text { text: pack.tooltip; color: #9aa3b2; font-size: 11px; overflow: elide; }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 6px;
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        Text {
+                            text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
+                            color: #d8dce4;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Version"; color: #9aa3b2; vertical-alignment: center; }
+                    ComboBox {
+                        horizontal-stretch: 1;
+                        model: root.versions;
+                        enabled: !root.busy && root.versions.length > 1;
+                        current-index <=> root.version;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Name"; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.name; horizontal-stretch: 1; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    Text { text: "Group"; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit { text <=> root.group; horizontal-stretch: 1; }
+                }
+            }
+        }
+        Text {
+            text: root.busy && root.message == "" ? "Please wait…" : root.message;
+            color: #f0c674;
+            wrap: word-wrap;
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: "Install";
+                enabled: !root.busy && root.stage == 0 && root.selected >= 0 && root.versions.length > 0;
+                clicked => { root.install(); }
+            }
+            Button {
+                text: "Close";
+                clicked => { root.close(); }
+            }
+        }
+    }
+
+    // The questions, over the page.
+    if root.stage != 0: Rectangle {
+        background: #000000aa;
+        TouchArea { }
+        Rectangle {
+            width: min(root.width - 40px, root.stage == 2 ? 720px : 460px);
+            height: min(root.height - 40px, root.stage == 2 ? 520px : 220px);
+            background: #1d2026;
+            border-width: 1px;
+            border-color: #3a4150;
+            VerticalLayout {
+                padding: 14px;
+                spacing: 8px;
+                Text {
+                    text: root.stage == 1 ? "Installing" : root.stage == 2 ? "Select the optional mods" : root.stage == 3 ? "Warning" : "Choose Version";
+                    color: #d8dce4;
+                    font-weight: 700;
+                }
+                if root.stage != 2: Text {
+                    vertical-stretch: 1;
+                    text: root.stage-text;
+                    color: #d8dce4;
+                    wrap: word-wrap;
+                }
+                if root.stage == 4: ComboBox {
+                    model: root.loader-versions;
+                    current-index <=> root.loader-version;
+                }
+                if root.stage == 2: ListView {
+                    vertical-stretch: 1;
+                    for m[i] in root.mods: Rectangle {
+                        height: 30px;
+                        background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
+                        TouchArea { clicked => { root.toggle-mod(i); } }
+                        HorizontalLayout {
+                            padding-left: 6px;
+                            padding-right: 6px;
+                            spacing: 8px;
+                            Text { text: m.selected ? "☑" : "☐"; color: #d8dce4; vertical-alignment: center; font-size: 16px; }
+                            Text { text: m.name; color: m.has-colour ? m.colour : #d8dce4; vertical-alignment: center; min-width: 160px; }
+                            Text { text: m.description; color: #9aa3b2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        }
+                    }
+                }
+                if root.stage == 2: HorizontalLayout {
+                    spacing: 6px;
+                    LineEdit { placeholder-text: "Share code"; text <=> root.share-code; horizontal-stretch: 1; }
+                    Button { text: "Use share code"; enabled: !root.busy; clicked => { root.use-share-code(); } }
+                    Button { text: "Select Recommended"; clicked => { root.select-recommended(); } }
+                    Button { text: "Clear All"; clicked => { root.clear-all(); } }
+                }
+                if root.stage == 2 && root.stage-text != "": Text { text: root.stage-text; color: #f0c674; wrap: word-wrap; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    Rectangle { horizontal-stretch: 1; }
+                    Button {
+                        text: root.stage == 1 ? "OK" : root.stage == 2 ? "Install" : root.stage == 3 ? "Yes" : "OK";
+                        enabled: !root.busy && (root.stage != 4 || root.loader-versions.length > 0);
+                        clicked => { root.stage-ok(); }
+                    }
+                    if root.stage != 1: Button {
+                        text: root.stage == 3 ? "No" : "Cancel";
+                        clicked => { root.stage-cancel(); }
+                    }
+                }
+            }
+        }
+    }
+}

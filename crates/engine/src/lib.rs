@@ -50,6 +50,7 @@ pub mod screenshots;
 pub mod servers;
 pub mod settings;
 pub mod technic;
+pub mod atlauncher;
 pub mod shortcuts;
 pub mod worlds;
 
