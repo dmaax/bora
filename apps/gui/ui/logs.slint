@@ -2,7 +2,7 @@
 import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
 import { ConsoleRow } from "console.slint";
 
-export enum OtherLogsAction { refresh, select, reload, copy, delete, delete-all, confirm, cancel, find, find-previous }
+export enum OtherLogsAction { refresh, select, reload, upload, copy, delete, delete-all, confirm, cancel, find, find-previous }
 
 export global OtherLogsState {
     in property <[string]> files;
@@ -89,6 +89,7 @@ export component OtherLogsPage inherits VerticalLayout {
         CheckBox { text: "Wrap lines"; checked <=> root.wrap; }
         CheckBox { text: "Color lines"; checked <=> root.color-lines; }
         Rectangle { horizontal-stretch: 1; }
+        Button { text: "Upload"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.upload); } }
         Button { text: "Copy"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.copy); } }
         Button { text: "Reload"; enabled: OtherLogsState.has-file; clicked => { OtherLogsState.action(OtherLogsAction.reload); } }
     }

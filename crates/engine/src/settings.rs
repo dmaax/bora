@@ -127,6 +127,9 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Url, "MetaURLOverride", "Metadata server"),
     (Kind::Url, "ResourceURLOverride", "Assets server"),
     (Kind::Url, "LegacyFMLLibsURLOverride", "Legacy FML libraries server"),
+    // APIPage.ui: the paste service in the order of its combo box, and its base URL.
+    (Kind::Choice(&[("3", "mclo.gs"), ("0", "0x0.st"), ("2", "paste.gg"), ("1", "hastebin")]), "PastebinType", "Paste service"),
+    (Kind::Text, "PastebinCustomAPIBase", "Paste service address"),
 ];
 
 /// Groups of `ROWS` that only make sense for an instance.
@@ -490,5 +493,9 @@ mod tests {
             assert_eq!(get("MetaURLOverride"), stored);
         }
         assert!(edit("MetaURLOverride", "meta").1.is_err());
+        edit("MetaURLOverride", "").1.unwrap();
+        assert_eq!(edit("PastebinType", "paste.gg").0, "mclo.gs");
+        edit("PastebinCustomAPIBase", "https://paste.example").1.unwrap();
+        assert_eq!(crate::paste::service(data).unwrap(), crate::paste::Service { kind: crate::paste::PasteType::PasteGG, base: "https://paste.example".into() });
     }
 }

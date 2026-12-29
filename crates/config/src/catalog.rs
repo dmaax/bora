@@ -175,8 +175,8 @@ pub static GLOBAL: &[GlobalSetting] = &[
     g!("DataPackDownloadGeometry", Str("")),
     g!("WorldManagementGeometry", Str("")),
     g!("PastebinURL", Str("")),
-    // PasteUpload::Type::Mclogs
-    g!("PastebinType", Int(2)),
+    // PasteUpload::Type::Mclogs (`TypeValue`: 0x0.st, hastebin, paste.gg, mclo.gs)
+    g!("PastebinType", Int(3)),
     g!("PastebinCustomAPIBase", Str("")),
     g!("MetaURLOverride", Str("")),
     g!(["ResourceURLOverride", "ResourceURL"], Str("")),

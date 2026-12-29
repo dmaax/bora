@@ -43,7 +43,7 @@ pub struct Download {
     pub sink: Sink,
     pub checksums: Vec<Checksum>,
     pub headers: Vec<(String, String)>,
-    /// JSON to POST; `None` = GET.
+    /// What to POST (JSON unless `headers` has a `Content-Type`); `None` = GET.
     pub body: Option<Vec<u8>>,
     pub auto_retry_429: bool,
     pub accept_local_files: bool,
@@ -265,6 +265,8 @@ impl NetJob {
             Sink::Memory => None,
         };
         let req = match &d.body {
+            // JSON unless the request says otherwise.
+            Some(body) if d.headers.iter().any(|(k, _)| k.eq_ignore_ascii_case("content-type")) => self.client.post(&d.url).body(body.clone()),
             Some(body) => self.client.post(&d.url).header(reqwest::header::CONTENT_TYPE, "application/json").body(body.clone()),
             None => self.client.get(&d.url),
         };

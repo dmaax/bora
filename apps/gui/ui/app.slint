@@ -23,6 +23,8 @@ import { ComponentAction, ComponentRow, ComponentsDialog, ComponentsState } from
 export { ComponentAction, ComponentRow, ComponentsState }
 import { OtherLogsAction, OtherLogsPage, OtherLogsState } from "logs.slint";
 export { OtherLogsAction, OtherLogsState }
+import { PasteDialog, PasteState } from "paste.slint";
+export { PasteState }
 
 export struct InstanceRow {
     label: string,
@@ -907,6 +909,7 @@ export component MainWindow inherits Window {
     }
 
     if ComponentsState.shown: ComponentsDialog { }
+    if PasteState.shown: PasteDialog { }
 
     // status bar
     if root.status-text != "": Rectangle {

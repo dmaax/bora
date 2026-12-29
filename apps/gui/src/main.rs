@@ -22,6 +22,7 @@ mod mods;
 mod notes;
 mod other_logs;
 mod packs;
+mod paste;
 mod screenshots;
 mod servers;
 mod settings;
@@ -199,6 +200,7 @@ fn main() -> anyhow::Result<()> {
     java::setup(&ui, &data, selected.clone());
     components::setup(&ui, &data, selected.clone());
     other_logs::setup(&ui, &data, selected.clone());
+    paste::setup(&ui);
     worlds::setup(&ui, &data, selected.clone());
     servers::setup(&ui, &data, selected.clone());
     screenshots::setup(&ui, &data, selected.clone());

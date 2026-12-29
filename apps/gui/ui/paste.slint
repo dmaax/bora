@@ -1,0 +1,56 @@
+import { Button, LineEdit } from "std-widgets.slint";
+
+// Uploading a log to the paste service (`GuiUtil::uploadPaste`): the
+// questions, the upload and its link.
+export global PasteState {
+    in-out property <bool> shown: false;
+    in property <string> title;
+    in property <string> message;
+    // The link to the uploaded log.
+    in property <string> link;
+    // 0 "Confirm Upload" (Yes/No), 1 "Confirm Truncation" (Yes/No/Cancel),
+    // 2 uploading, 3 finished or failed (Close).
+    in property <int> stage;
+    // 0 yes, 1 no, 2 cancel, 3 close
+    callback answer(int);
+}
+
+export component PasteDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 520px);
+        height: min(root.height - 40px, layout.preferred-height);
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: PasteState.title;
+                color: #d8dce4;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            Text {
+                text: PasteState.message;
+                color: PasteState.stage == 3 && PasteState.link == "" ? #e06c75 : #c8ccd4;
+                wrap: word-wrap;
+            }
+            if PasteState.link != "": LineEdit {
+                text: PasteState.link;
+                read-only: true;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if PasteState.stage <= 1: Button { text: "Yes"; clicked => { PasteState.answer(0); } }
+                if PasteState.stage <= 1: Button { text: "No"; clicked => { PasteState.answer(1); } }
+                if PasteState.stage == 1: Button { text: "Cancel"; clicked => { PasteState.answer(2); } }
+                if PasteState.stage == 3: Button { text: "Close"; clicked => { PasteState.answer(3); } }
+            }
+        }
+    }
+}

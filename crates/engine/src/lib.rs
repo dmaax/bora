@@ -44,6 +44,7 @@ pub mod migration;
 pub mod mods;
 pub mod resources;
 pub mod packs;
+pub mod paste;
 pub mod screenshots;
 pub mod servers;
 pub mod settings;

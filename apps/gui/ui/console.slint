@@ -6,7 +6,7 @@ export struct ConsoleRow {
     level: int,
 }
 
-export enum ConsoleAction { keep-updating, copy, clear, find, find-previous }
+export enum ConsoleAction { keep-updating, upload, copy, clear, find, find-previous }
 
 export component ConsolePage inherits VerticalLayout {
     in property <[ConsoleRow]> lines;
@@ -76,6 +76,7 @@ export component ConsolePage inherits VerticalLayout {
         CheckBox { text: "Wrap lines"; checked <=> root.wrap; }
         CheckBox { text: "Color lines"; checked <=> root.color-lines; }
         Rectangle { horizontal-stretch: 1; }
+        Button { text: "Upload"; enabled: root.has-log; clicked => { root.action(ConsoleAction.upload); } }
         Button { text: "Copy"; enabled: root.has-log; clicked => { root.action(ConsoleAction.copy); } }
         Button { text: "Clear"; enabled: root.has-log; clicked => { root.action(ConsoleAction.clear); } }
     }

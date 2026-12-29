@@ -18,6 +18,7 @@ use crate::{ConsoleAction, ConsoleRow, MainWindow};
 /// (`api_level_index` in main.rs).
 const LAUNCHER: i32 = 0;
 const FATAL: i32 = 6;
+const ERROR: i32 = 5;
 
 /// What `LogModel::append` did to the lines.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -251,6 +252,29 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
                 if let Some(model) = &mut state.model {
                     model.suspend(!ui.get_console_keep_updating());
                 }
+            }
+            ConsoleAction::Upload => {
+                // `LogPage::on_btnPaste_clicked`: the upload is noted in the log, then the log is uploaded.
+                if state.model.is_none() {
+                    return;
+                }
+                state.append(LAUNCHER, format!("Log upload triggered at: {}", now()));
+                let text = state.model.as_ref().map(LogModel::to_plain_text).unwrap_or_default();
+                let shared = shared.clone();
+                let data = state.data.clone();
+                // The answer may come at once; the state is borrowed until this returns.
+                let weak = ui.as_weak();
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                    let Some(ui) = weak.upgrade() else { return };
+                    crate::paste::upload(&ui, &data, "Minecraft Log", text, move |_, outcome| {
+                        let mut state = shared.borrow_mut();
+                        match outcome {
+                            crate::paste::Outcome::Uploaded(link) => state.append(LAUNCHER, format!("Log uploaded to: {link}")),
+                            crate::paste::Outcome::Failed(e) => state.append(ERROR, format!("Log upload failed: {e}")),
+                            crate::paste::Outcome::Canceled => state.append(ERROR, "Log upload canceled".into()),
+                        }
+                    });
+                });
             }
             ConsoleAction::Copy => {
                 if state.model.is_none() {

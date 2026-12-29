@@ -119,6 +119,16 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 load(&ui, &dir, state);
             }
             OtherLogsAction::Reload => load(&ui, &dir, state),
+            OtherLogsAction::Upload => {
+                // `OtherLogsPage::on_btnPaste_clicked`: the file's name, or the page's.
+                let Some(model) = &state.model else { return };
+                let name = state.current.clone().unwrap_or_else(|| "Other logs".into());
+                crate::paste::upload(&ui, &dir, &name, model.to_plain_text(), |ui, outcome| {
+                    if let crate::paste::Outcome::Failed(e) = outcome {
+                        ui.set_status_text(format!("Log upload failed: {e}").into());
+                    }
+                });
+            }
             OtherLogsAction::Copy => {
                 let text = state.model.as_ref().map(LogModel::to_plain_text).unwrap_or_default();
                 if state.clipboard.is_none() {
