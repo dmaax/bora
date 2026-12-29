@@ -122,6 +122,7 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "", "Services (empty = default)"),
     (Kind::Text, "MSAClientIDOverride", "Microsoft client ID"),
     (Kind::Secret, "ModrinthToken", "Modrinth token"),
+    (Kind::Text, "TechnicClientID", "Technic client ID"),
     (Kind::Text, "UserAgentOverride", "User agent"),
     (Kind::Url, "MetaURLOverride", "Metadata server"),
     (Kind::Url, "ResourceURLOverride", "Assets server"),

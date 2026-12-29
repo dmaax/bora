@@ -47,6 +47,7 @@ pub mod packs;
 pub mod screenshots;
 pub mod servers;
 pub mod settings;
+pub mod technic;
 pub mod worlds;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
