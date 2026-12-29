@@ -16,11 +16,34 @@ use crate::{FolderEntry, MainWindow, MenusState};
 /// The running game's kill switch, set by the launch.
 pub type Kill = Rc<RefCell<Option<CancellationToken>>>;
 
+/// The Folders entries' source texts in `ui/MainWindow.ui` (with mnemonics),
+/// for the translations.
+fn prism_text(folder: Folder) -> &'static str {
+    match folder {
+        Folder::LauncherData => "Launcher &Data",
+        Folder::Logs => "Launcher &Logs",
+        Folder::Instances => "I&nstances",
+        Folder::Template => "Instance &Template",
+        Folder::Icons => "Instance &Icons",
+        Folder::CentralMods => "&Mods (Quick Access)",
+        Folder::Skins => "&Skins",
+        Folder::Java => "&Auto Downloaded Java",
+        Folder::WidgetThemes => "&Widget Themes",
+        Folder::IconThemes => "I&con Themes",
+        Folder::CatPacks => "&Cat Packs",
+    }
+}
+
+/// Sets the Folders entries in the language in use.
+pub fn relabel(ui: &MainWindow) {
+    let entries: Vec<FolderEntry> = Folder::ALL.iter().map(|f| FolderEntry { label: crate::i18n::tr("MainWindow", prism_text(*f)).into(), separator_after: f.separator_after() }).collect();
+    ui.global::<MenusState>().set_folders(ModelRc::new(VecModel::from(entries)));
+}
+
 /// `refresh` reloads the list after a group change.
 pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selected> + 'static, kill: Kill, refresh: Rc<dyn Fn()>) {
     let menus = ui.global::<MenusState>();
-    let entries: Vec<FolderEntry> = Folder::ALL.iter().map(|f| FolderEntry { label: f.label().into(), separator_after: f.separator_after() }).collect();
-    menus.set_folders(ModelRc::new(VecModel::from(entries)));
+    relabel(ui);
     let selected = Rc::new(selected);
 
     let (weak, dir) = (ui.as_weak(), data.to_owned());
@@ -82,4 +105,16 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
             Err(e) => ui.set_status_text(format!("{e:#}").into()),
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_texts_are_prisms_with_mnemonics() {
+        for f in Folder::ALL {
+            assert_eq!(rl_qm::strip_mnemonics(prism_text(f)), f.label());
+        }
+    }
 }

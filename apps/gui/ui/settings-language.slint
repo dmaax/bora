@@ -1,0 +1,134 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox, ListView } from "std-widgets.slint";
+
+export struct LanguageRow {
+    key: string,
+    name: string,
+    completeness: string,
+    // TranslationsModel's tool tip: key, translated, fuzzy, total
+    details: string,
+}
+
+// The Language page (`ui/pages/global/LanguagePage.cpp`,
+// `ui/widgets/LanguageSelectionWidget.cpp`), set and read by `src/i18n.rs`.
+export global LanguageState {
+    in-out property <bool> shown: false;
+    in property <[LanguageRow]> rows;
+    in-out property <int> current: -1;
+    in-out property <bool> use-system-locale;
+    in property <string> message;
+    callback open();
+    // languageRowChanged: the language is used at once
+    callback select(int);
+    // formatCheckbox: saved at once
+    callback system-locale-toggled(bool);
+    callback open-help();
+    callback save();
+    callback cancel();
+}
+
+export component LanguageDialog inherits Rectangle {
+    background: Theme.window.with-alpha(0.67);
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 560px);
+        height: min(root.height - 40px, 600px);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: @tr("LanguagePage" => "Language");
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                Text {
+                    text: @tr("TranslationsModel" => "Language");
+                    color: Theme.header-text;
+                    font-weight: 700;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: @tr("TranslationsModel" => "Completeness");
+                    color: Theme.header-text;
+                    font-weight: 700;
+                }
+            }
+            ListView {
+                vertical-stretch: 1;
+                for row[i] in LanguageState.rows: Rectangle {
+                    height: 26px;
+                    background: i == LanguageState.current ? Theme.highlight : mod(i, 2) == 1 ? Theme.alternate-base : Theme.base;
+                    TouchArea {
+                        clicked => { LanguageState.select(i); }
+                    }
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        Text {
+                            text: row.name;
+                            color: i == LanguageState.current ? Theme.highlighted-text : Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                        Text {
+                            text: row.completeness;
+                            color: i == LanguageState.current ? Theme.highlighted-text : Theme.muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+            if LanguageState.current >= 0 && LanguageState.current < LanguageState.rows.length: Text {
+                text: LanguageState.rows[LanguageState.current].details;
+                color: Theme.muted;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Don't see your language or the quality is poor?";
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Help us with translations!";
+                    clicked => { LanguageState.open-help(); }
+                }
+            }
+            CheckBox {
+                text: @tr("LanguageSelectionWidget" => "Use system regional standards");
+                checked <=> LanguageState.use-system-locale;
+                toggled => { LanguageState.system-locale-toggled(self.checked); }
+            }
+            if LanguageState.message != "": Text {
+                text: LanguageState.message;
+                color: Theme.warning;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button {
+                    text: @tr("PageDialog" => "&OK");
+                    primary: true;
+                    clicked => { LanguageState.save(); }
+                }
+                Button {
+                    text: @tr("PageDialog" => "&Cancel");
+                    clicked => { LanguageState.cancel(); }
+                }
+            }
+        }
+    }
+}

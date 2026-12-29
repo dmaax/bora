@@ -18,6 +18,7 @@ mod drop;
 mod create;
 mod export;
 mod ftb;
+mod i18n;
 mod icons;
 mod java;
 mod manage;
@@ -290,6 +291,7 @@ fn main() -> anyhow::Result<()> {
     }
     shortcut::setup(&ui, &data, selected.clone(), icons.clone());
     menus::setup(&ui, &data, selected.clone(), kill.clone(), Rc::new(rebuild.clone()));
+    i18n::setup(&ui, &data);
     {
         let rebuild = rebuild.clone();
         let select = select.clone();

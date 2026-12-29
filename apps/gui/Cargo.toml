@@ -18,12 +18,18 @@ rl-engine.workspace = true
 rl-instance.workspace = true
 rl-paths.workspace = true
 rl-resources.workspace = true
+rl-qm.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 tokio = { version = "1", features = ["rt", "macros", "sync"] }
 # `unstable-winit-030`: the system's light/dark preference and dropped files
 # (winit window events); it ties us to Slint 1.16.x.
 slint = { version = "~1.16", features = ["unstable-winit-030"] }
+# `@tr` through our own translator (D-043): Slint's core has a hook for an
+# external translator (the `tr` crate's trait) that the public API does not
+# expose yet; pinned to the core of the Slint above.
+i-slint-core = { version = "=1.16.1", features = ["tr"] }
+tr = { version = "0.1", default-features = false }
 image = { version = "0.25", default-features = false, features = ["png"] }
 rfd = "0.17.2"
 # The clipboard for "Copy"; slint already depends on it.

@@ -19,6 +19,7 @@ rl-migration.workspace = true
 rl-net.workspace = true
 rl-modplatform.workspace = true
 rl-qtjson.workspace = true
+rl-qm.workspace = true
 jiff = "1"
 rl-nbt.workspace = true
 rl-resources.workspace = true

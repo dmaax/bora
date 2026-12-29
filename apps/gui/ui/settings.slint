@@ -23,6 +23,8 @@ export component SettingsDialog inherits Rectangle {
     // ui/pages/global/AppearancePage: a page of the launcher's settings
     in property <bool> appearance;
     callback open-appearance();
+    // ui/pages/global/LanguagePage
+    callback open-language();
     callback save();
     callback close();
 
@@ -106,16 +108,20 @@ export component SettingsDialog inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 if root.appearance: Button {
-                    text: "Appearance…";
+                    text: @tr("AppearancePage" => "Appearance") + "…";
                     clicked => { root.open-appearance(); }
+                }
+                if root.appearance: Button {
+                    text: @tr("LanguagePage" => "Language") + "…";
+                    clicked => { root.open-language(); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button {
-                    text: "Save";
+                    text: @tr("PageDialog" => "&OK");
                     clicked => { root.save(); }
                 }
                 Button {
-                    text: "Cancel";
+                    text: @tr("PageDialog" => "&Cancel");
                     clicked => { root.close(); }
                 }
             }

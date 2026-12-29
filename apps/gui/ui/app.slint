@@ -3,6 +3,8 @@ export { Theme }
 import { AppearanceDialog, AppearanceField, AppearanceState, Cat } from "appearance.slint";
 export { AppearanceField, AppearanceState }
 import { AboutDialog, AboutState } from "about.slint";
+import { LanguageDialog, LanguageRow, LanguageState } from "settings-language.slint";
+export { LanguageRow, LanguageState }
 export { AboutState }
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
@@ -330,32 +332,32 @@ export component MainWindow inherits Window {
     // The menu bar of `ui/MainWindow.ui` (fileMenu … helpMenu).
     if root.menu-bar-setting || root.menu-bar-alt: MenuBar {
         Menu {
-            title: "File";
-            MenuItem { title: "Add Instance..."; activated => { root.open-create(true); } }
+            title: @tr("MainWindow" => "&File");
+            MenuItem { title: @tr("MainWindow" => "Add Instanc&e..."); activated => { root.open-create(true); } }
             MenuSeparator { }
-            MenuItem { title: "Launch"; enabled: root.has-instance && !root.busy && (!root.plays-offline || root.offline-name != ""); activated => { root.launch-selected(); } }
-            MenuItem { title: "Kill"; enabled: root.busy; activated => { MenusState.kill(); } }
+            MenuItem { title: @tr("MainWindow" => "&Launch"); enabled: root.has-instance && !root.busy && (!root.plays-offline || root.offline-name != ""); activated => { root.launch-selected(); } }
+            MenuItem { title: @tr("MainWindow" => "&Kill"); enabled: root.busy; activated => { MenusState.kill(); } }
             MenuSeparator { }
-            MenuItem { title: "Edit..."; enabled: root.has-instance; activated => { root.current-tab = 6; } }
-            MenuItem { title: "Change Group..."; enabled: root.has-instance; activated => { MenusState.open-group(); } }
-            MenuItem { title: "Folder"; enabled: root.has-instance; activated => { MenusState.open-instance-folder(); } }
-            MenuItem { title: "Export..."; enabled: root.has-instance; activated => { ExportState.open(); } }
-            MenuItem { title: "Copy..."; enabled: root.has-instance; activated => { root.open-manage(ManageAction.copy); } }
-            MenuItem { title: "Delete"; enabled: root.has-instance; activated => { root.open-manage(ManageAction.delete); } }
-            MenuItem { title: "Create Shortcut"; enabled: root.has-instance; activated => { ShortcutState.open(); } }
+            MenuItem { title: @tr("MainWindow" => "&Edit..."); enabled: root.has-instance; activated => { root.current-tab = 6; } }
+            MenuItem { title: @tr("MainWindow" => "&Change Group..."); enabled: root.has-instance; activated => { MenusState.open-group(); } }
+            MenuItem { title: @tr("MainWindow" => "&Folder"); enabled: root.has-instance; activated => { MenusState.open-instance-folder(); } }
+            MenuItem { title: @tr("MainWindow" => "E&xport..."); enabled: root.has-instance; activated => { ExportState.open(); } }
+            MenuItem { title: @tr("MainWindow" => "Cop&y..."); enabled: root.has-instance; activated => { root.open-manage(ManageAction.copy); } }
+            MenuItem { title: @tr("MainWindow" => "Dele&te"); enabled: root.has-instance; activated => { root.open-manage(ManageAction.delete); } }
+            MenuItem { title: @tr("MainWindow" => "Create Shortcut"); enabled: root.has-instance; activated => { ShortcutState.open(); } }
             MenuSeparator { }
-            MenuItem { title: "Settings..."; activated => { root.open-settings(false); } }
-            MenuItem { title: "Close Window"; activated => { root.close-window(); } }
+            MenuItem { title: @tr("MainWindow" => "Setti&ngs..."); activated => { root.open-settings(false); } }
+            MenuItem { title: @tr("MainWindow" => "Close &Window"); activated => { root.close-window(); } }
         }
         Menu {
-            title: "Edit";
-            MenuItem { title: "Undo Last Instance Deletion"; enabled: root.can-undo-delete; activated => { root.undo-delete(); } }
+            title: @tr("MainWindow" => "&Edit");
+            MenuItem { title: @tr("MainWindow" => "&Undo Last Instance Deletion"); enabled: root.can-undo-delete; activated => { root.undo-delete(); } }
         }
         Menu {
-            title: "View";
+            title: @tr("MainWindow" => "&View");
             // MainWindow::updateThemeMenu
             Menu {
-                title: "Themes";
+                title: @tr("MainWindow" => "Themes");
                 for name[i] in AppearanceState.themes: MenuItem {
                     title: name;
                     checkable: true;
@@ -369,7 +371,7 @@ export component MainWindow inherits Window {
             MenuSeparator { }
             // actionCAT, visible with EnableCat
             if AppearanceState.cat-enabled: MenuItem {
-                title: "Meow";
+                title: @tr("MainWindow" => "&Meow");
                 checkable: true;
                 checked: AppearanceState.cat-shown;
                 activated => {
@@ -378,7 +380,7 @@ export component MainWindow inherits Window {
                 }
             }
             MenuItem {
-                title: "Status Bar";
+                title: @tr("MainWindow" => "Status Bar");
                 checkable: true;
                 checked: AppearanceState.status-bar;
                 activated => {
@@ -389,7 +391,7 @@ export component MainWindow inherits Window {
         }
         // foldersMenu: the entries of the Folders button, separators after Logs and Java.
         Menu {
-            title: "Folders";
+            title: @tr("MainWindow" => "F&olders");
             // the eleven entries of rl_engine::folders::Folder::ALL
             MenuItem { title: MenusState.folders[0].label; activated => { MenusState.open-folder(0); } }
             MenuItem { title: MenusState.folders[1].label; activated => { MenusState.open-folder(1); } }
@@ -408,7 +410,7 @@ export component MainWindow inherits Window {
         // MainWindow::repopulateAccountsMenu: the accounts (the checked one is used),
         // here with the offline player, then the accounts page.
         Menu {
-            title: "Accounts";
+            title: @tr("MainWindow" => "&Accounts");
             for name[i] in root.players: MenuItem {
                 title: name;
                 checkable: true;
@@ -417,12 +419,12 @@ export component MainWindow inherits Window {
                 activated => { root.player-index = i; }
             }
             MenuSeparator { }
-            MenuItem { title: "Manage Accounts..."; activated => { root.show-accounts = true; } }
+            MenuItem { title: @tr("MainWindow" => "&Manage Accounts..."); activated => { root.show-accounts = true; } }
         }
         // helpMenu: the links are hidden as Prism hides them when its build has no URL.
         Menu {
-            title: "Help";
-            MenuItem { title: "About Rust Launcher"; activated => { AboutState.shown = true; } }
+            title: @tr("MainWindow" => "&Help");
+            MenuItem { title: @tr("MainWindow" => "&About {}", "Rust Launcher"); activated => { AboutState.shown = true; } }
         }
     }
 
@@ -444,7 +446,7 @@ export component MainWindow inherits Window {
                 }
                 // mainToolBar, hidden when the menu bar replaces it (updateMainToolBar)
                 if !root.menu-bar-setting: Button {
-                    text: "New…";
+                    text: @tr("MainWindow" => "Add Instanc&e...");
                     clicked => { root.open-create(true); }
                 }
                 Button {
@@ -452,12 +454,12 @@ export component MainWindow inherits Window {
                     clicked => { root.refresh(); }
                 }
                 if !root.menu-bar-setting: Button {
-                    text: "Settings…";
+                    text: @tr("MainWindow" => "Setti&ngs...");
                     clicked => { root.open-settings(false); }
                 }
                 if !root.menu-bar-setting: FoldersButton { }
                 if !root.menu-bar-setting: Button {
-                    text: "About…";
+                    text: @tr("MainWindow" => "&About {}", "Rust Launcher");
                     clicked => { AboutState.shown = true; }
                 }
             }
@@ -586,22 +588,22 @@ export component MainWindow inherits Window {
                 padding-bottom: 0px;
                 spacing: 4px;
                 Button {
-                    text: "Copy…";
+                    text: @tr("MainWindow" => "Cop&y...");
                     enabled: root.details-title != "";  // an instance is selected
                     clicked => { root.open-manage(ManageAction.copy); }
                 }
                 Button {
-                    text: "Rename…";
+                    text: @tr("MainWindow" => "Rename");
                     enabled: root.details-title != "";
                     clicked => { root.open-manage(ManageAction.rename); }
                 }
                 Button {
-                    text: "Delete…";
+                    text: @tr("MainWindow" => "Dele&te");
                     enabled: root.details-title != "";
                     clicked => { root.open-manage(ManageAction.delete); }
                 }
                 Button {
-                    text: "Export…";
+                    text: @tr("MainWindow" => "E&xport...");
                     enabled: root.details-title != "";
                     clicked => { ExportState.open(); }
                 }
@@ -612,17 +614,17 @@ export component MainWindow inherits Window {
                 padding-bottom: 0px;
                 spacing: 4px;
                 Button {
-                    text: "Group…";
+                    text: @tr("MainWindow" => "&Change Group...");
                     enabled: root.details-title != "";
                     clicked => { MenusState.open-group(); }
                 }
                 Button {
-                    text: "Folder";
+                    text: @tr("MainWindow" => "&Folder");
                     enabled: root.details-title != "";
                     clicked => { MenusState.open-instance-folder(); }
                 }
                 Button {
-                    text: "Shortcut…";
+                    text: @tr("MainWindow" => "Create Shortcut");
                     enabled: root.details-title != "";
                     clicked => { ShortcutState.open(); }
                 }
@@ -638,7 +640,7 @@ export component MainWindow inherits Window {
                     horizontal-stretch: 1;
                 }
                 Button {
-                    text: "Accounts…";
+                    text: @tr("MainWindow" => "&Manage Accounts...");
                     clicked => { root.show-accounts = true; }
                 }
             }
@@ -664,13 +666,13 @@ export component MainWindow inherits Window {
                 padding: 4px;
                 spacing: 4px;
                 Button {
-                    text: root.busy ? "Launching…" : "Launch";
+                    text: root.busy ? "Launching…" : @tr("MainWindow" => "&Launch");
                     enabled: !root.busy && (!root.plays-offline || root.offline-name != "");
                     clicked => { root.launch-selected(); }
                     horizontal-stretch: 1;
                 }
                 Button {
-                    text: "Kill";
+                    text: @tr("MainWindow" => "&Kill");
                     enabled: root.busy;
                     clicked => { MenusState.kill(); }
                 }
@@ -708,7 +710,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Mods";
+                    title: @tr("ModFolderPage" => "Mods");
                     ModsPage {
                         folders: root.mod-folders;
                         folder <=> root.mod-folder;
@@ -721,7 +723,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Worlds";
+                    title: @tr("WorldListPage" => "Worlds");
                     WorldsPage {
                         worlds: root.worlds;
                         has-instance: root.details-title != "";
@@ -731,7 +733,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Servers";  // see servers-shown
+                    title: @tr("ServersPage" => "Servers");  // see servers-shown
                     ServersPage {
                         servers: root.servers;
                         has-instance: root.details-title != "";
@@ -742,7 +744,7 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Screenshots";  // see screenshots-shown
+                    title: @tr("ScreenshotsPage" => "Screenshots");  // see screenshots-shown
                     ScreenshotsPage {
                         screenshots: root.screenshots;
                         has-instance: root.details-title != "";
@@ -823,11 +825,11 @@ export component MainWindow inherits Window {
                     }
                 }
                 Tab {
-                    title: "Notes";  // after the older tabs, so their indices stay
+                    title: @tr("NotesPage" => "Notes");  // after the older tabs, so their indices stay
                     NotesPage { }
                 }
                 Tab {
-                    title: "Other logs";  // see other-logs-shown; last, as in Prism
+                    title: @tr("InstancePageProvider" => "Other Logs");  // see other-logs-shown; last, as in Prism
                     OtherLogsPage { }
                 }
             }
@@ -1066,6 +1068,7 @@ export component MainWindow inherits Window {
     if root.show-settings: SettingsDialog {
         appearance: root.settings-launcher;
         open-appearance => { AppearanceState.open(); }
+        open-language => { LanguageState.open(); }
         title: root.settings-title;
         rows: root.settings-rows;
         hint: root.settings-hint;
@@ -1104,6 +1107,7 @@ export component MainWindow inherits Window {
     if MenusState.show-group: GroupDialog { }
 
     if AppearanceState.shown: AppearanceDialog { }
+    if LanguageState.shown: LanguageDialog { }
     if AboutState.shown: AboutDialog { }
 
     // status bar (actionToggleStatusBar)

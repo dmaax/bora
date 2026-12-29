@@ -2456,6 +2456,7 @@ dependencies = [
  "swash",
  "sys-locale",
  "taffy",
+ "tr",
  "unicode-linebreak",
  "unicode-script",
  "unicode-segmentation",
@@ -4967,6 +4968,7 @@ dependencies = [
  "rl-nbt",
  "rl-net",
  "rl-paths",
+ "rl-qm",
  "rl-qtjson",
  "rl-resources",
  "rl-serverping",
@@ -5007,6 +5009,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "copypasta",
+ "i-slint-core",
  "image",
  "jiff",
  "rfd",
@@ -5015,12 +5018,14 @@ dependencies = [
  "rl-engine",
  "rl-instance",
  "rl-paths",
+ "rl-qm",
  "rl-resources",
  "serde_json",
  "slint",
  "slint-build",
  "tempfile",
  "tokio",
+ "tr",
 ]
 
 [[package]]
@@ -5163,6 +5168,13 @@ dependencies = [
 [[package]]
 name = "rl-paths"
 version = "0.1.0"
+
+[[package]]
+name = "rl-qm"
+version = "0.1.0"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "rl-qsettings"
@@ -6414,6 +6426,12 @@ name = "tower-service"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8df9b6e13f2d32c91b9bd719c00d1958837bc7dec474d94952798cc8e69eeec3"
+
+[[package]]
+name = "tr"
+version = "0.1.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "79d30c7e79732253d80e9d619007002c8f3a362b0816e37340af648d4e2c6092"
 
 [[package]]
 name = "tracing"
