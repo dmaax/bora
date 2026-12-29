@@ -83,7 +83,7 @@ export component ToolsDialog inherits Rectangle {
                     Text { text: @tr("ExternalToolsPage" => "Used to edit component JSON files."); color: Theme.faded; font-size: 11px; wrap: word-wrap; }
 
                     Heading { text: @tr("ExternalToolsPage" => "&Profilers"); }
-                    Text { text: "Their settings are kept for Prism; this launcher cannot launch with a profiler yet."; color: Theme.faded; font-size: 11px; wrap: word-wrap; }
+                    Text { text: "Choose the profiler of an instance in the menu of its Launch button (▾)."; color: Theme.faded; font-size: 11px; wrap: word-wrap; }
                     PathRow {
                         label: @tr("ExternalToolsPage" => "J&Profiler");
                         path <=> ToolsState.jprofiler;
