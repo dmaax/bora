@@ -4,9 +4,9 @@
 //! `ui/pages/modplatform/ImportPage.cpp` (`updateState`).
 //!
 //! Prism/MultiMC instances are imported here (`rl_instance::import`);
-//! Modrinth packs go to `rl_modplatform::mrpack`. CurseForge packs need an API
-//! key we do not have (D-007) and Technic packs are not supported yet: both are
-//! recognised and refused.
+//! Modrinth packs go to `rl_modplatform::mrpack`, Technic packs to
+//! `rl_modplatform::technic` (`processTechnic`). CurseForge packs need an API
+//! key we do not have (D-007): they are recognised and refused.
 
 use std::path::{Path, PathBuf};
 
@@ -148,7 +148,12 @@ pub async fn import(api: &Modrinth, dir: &Path, metadata: bool, request: &Reques
             Ok(rl_modplatform::mrpack::import(api, &data.path, &request, metadata, progress).await?)
         }
         PackType::Flame => bail!("This is a CurseForge modpack. It cannot be imported yet: that needs a CurseForge API key, which this launcher does not have."),
-        PackType::Technic => bail!("This is a Technic modpack, which cannot be imported yet."),
+        PackType::Technic => {
+            // `processTechnic`: the icon chosen in the dialog, `default` here.
+            let request = rl_modplatform::technic::Request { name, icon: "default".into(), group: group.map(str::to_owned) };
+            let created = rl_modplatform::technic::import(&data.path, &local, &request, &mut |done, total| progress(done, total))?;
+            Ok(Imported::Created(created))
+        }
     }
 }
 
@@ -261,9 +266,10 @@ mod tests {
         let flame = tmp.path().join("cf.zip");
         zip(&flame, &[("manifest.json", "{}"), ("overrides/options.txt", "")]);
         assert!(run(&flame).await.unwrap_err().to_string().contains("CurseForge"));
+        // A Technic pack whose Minecraft version only the platform knows.
         let technic = tmp.path().join("t.zip");
         zip(&technic, &[("bin/modpack.jar", "")]);
-        assert!(run(&technic).await.unwrap_err().to_string().contains("Technic"));
+        assert!(run(&technic).await.unwrap_err().to_string().contains("modpack.jar"));
         let unknown = tmp.path().join("u.zip");
         zip(&unknown, &[("readme.txt", "")]);
         assert!(run(&unknown).await.unwrap_err().to_string().contains("recognized"));
@@ -276,5 +282,34 @@ mod tests {
         assert_eq!(created.name, "pack");
         assert_eq!(std::fs::read_to_string(data.join("instances/pack/minecraft/options.txt")).unwrap(), "o");
         assert!(names(&data) == ["pack"]);
+    }
+
+    #[tokio::test]
+    async fn technic_packs_are_imported() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("data");
+        let c = catalog(&data);
+        let version = r#"{"inheritsFrom":"1.12.2","libraries":[{"name":"net.minecraftforge:forge:1.12.2-14.23.5.2860"}]}"#;
+        let pack = tmp.path().join("Tekkit Legends.zip");
+        zip(&pack, &[("bin/version.json", version), ("mods/a.jar", "a"), ("config/b.cfg", "b")]);
+        let request = Request { source: pack.display().to_string(), group: Some("Technic".into()), ..Default::default() };
+        let Imported::Created(created) = c.import(&request, &|_, _| {}).await.unwrap() else { panic!() };
+        assert_eq!((created.id.as_str(), created.name.as_str()), ("Tekkit Legends", "Tekkit Legends"));
+        let root = data.join("instances/Tekkit Legends");
+        // Everything goes into the game folder.
+        assert_eq!(std::fs::read_to_string(root.join("minecraft/mods/a.jar")).unwrap(), "a");
+        assert!(root.join("minecraft/bin/version.json").is_file());
+        let pack = rl_instance::pack::PackProfileFile::parse(&std::fs::read(root.join("mmc-pack.json")).unwrap()).unwrap();
+        let found: Vec<(&str, &str)> = pack.components.iter().map(|c| (c.uid.as_str(), c.version.as_str())).collect();
+        assert_eq!(found, [("net.minecraft", "1.12.2"), ("net.minecraftforge", "14.23.5.2860")]);
+        let (groups, _) = rl_instance::groups::GroupList::load(&data, &data.join("instances")).unwrap();
+        assert!(groups.groups["Technic"].instances.contains("Tekkit Legends"));
+        // The same from a folder.
+        let folder = tmp.path().join("Unpacked");
+        std::fs::create_dir_all(folder.join("bin")).unwrap();
+        std::fs::write(folder.join("bin/version.json"), version).unwrap();
+        c.import(&Request { source: folder.display().to_string(), ..Default::default() }, &|_, _| {}).await.unwrap();
+        assert!(data.join("instances/Unpacked/minecraft/bin/version.json").is_file());
+        assert_eq!(std::fs::read_dir(data.join(".staging")).unwrap().count(), 0);
     }
 }

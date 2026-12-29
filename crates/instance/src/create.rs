@@ -174,7 +174,7 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
 /// application's global settings; the only values written here (name,
 /// iconKey) are local, so a default global suffices — and `instance.cfg`
 /// round-trips through the oracle-verified machinery either way.
-pub(crate) fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
+pub fn default_global(missing_dir: &Path) -> Result<rl_config::GlobalSettings, CreateError> {
     use rl_config::{DynamicDefaults, Flavor, GlobalSettings, SettingsFile};
     // A missing file loads empty (like Qt); the not-yet-there global cfg
     // inside the data dir is exactly that.
