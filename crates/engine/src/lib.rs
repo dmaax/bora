@@ -30,6 +30,8 @@ use tokio::sync::Mutex;
 
 pub mod account;
 pub use account::Player;
+pub mod applog;
+pub mod lifecycle;
 pub mod java;
 pub mod blocked;
 pub mod logs;
@@ -83,18 +85,77 @@ pub struct LaunchOptions {
 
 pub use tokio_util::sync::CancellationToken;
 
+/// The buttons of a `Question`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Buttons {
+    /// Yes and No; `default_yes` is the default button.
+    YesNo { default_yes: bool },
+    /// One "&Launch" button (the profiler's "Waiting." box).
+    Launch,
+    /// One OK button: an error.
+    Ok,
+}
+
+/// A modal message box of the launch (`CustomMessageBox`, `QMessageBox`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Question {
+    pub instance: String,
+    pub title: String,
+    pub text: String,
+    pub buttons: Buttons,
+    /// A check box under the text (`QMessageBox::setCheckBox`).
+    pub checkbox: Option<String>,
+}
+
+/// What was answered: Yes (or the only button), and the check box.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Answer {
+    pub yes: bool,
+    pub checked: bool,
+}
+
 /// Where the pipeline reports progress and console lines (CLI: stdout/stderr
 /// with `[launcher]` prefixes; GUI: `bora-api` events).
 pub trait EventSink: Send + Sync {
     fn launcher_line(&self, text: String);
     fn game_line(&self, instance: &str, line: bora_api::LogLine);
+    /// The launch task failed (`LaunchTask::emitFailed` → `setCrashed(true)`).
     fn crashed(&self, instance: &str);
+    /// A message box. Without a window to show it in (the CLI), the answer is
+    /// Yes, the check box unchecked (D-046a).
+    fn ask(&self, _question: Question) -> tokio::sync::oneshot::Receiver<Answer> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = tx.send(Answer { yes: true, checked: false });
+        rx
+    }
+    /// `CloseAfterLaunch`: the game logged "Setting user" (`APPLICATION->closeAllWindows()`).
+    fn close_windows(&self, _instance: &str) {}
+    /// `CloseAfterLaunch`: the game exited (`APPLICATION->showMainWindow()`).
+    fn show_main_window(&self, _instance: &str) {}
+    /// `QuitAfterGameStop`: the launch task ended well (`APPLICATION->quit()`).
+    fn quit(&self, _instance: &str) {}
 }
 
 impl EventSink for std::sync::Arc<dyn EventSink> {
     fn launcher_line(&self, text: String) { (**self).launcher_line(text) }
     fn game_line(&self, instance: &str, line: bora_api::LogLine) { (**self).game_line(instance, line) }
     fn crashed(&self, instance: &str) { (**self).crashed(instance) }
+    fn ask(&self, question: Question) -> tokio::sync::oneshot::Receiver<Answer> { (**self).ask(question) }
+    fn close_windows(&self, instance: &str) { (**self).close_windows(instance) }
+    fn show_main_window(&self, instance: &str) { (**self).show_main_window(instance) }
+    fn quit(&self, instance: &str) { (**self).quit(instance) }
+}
+
+/// A question's answer; a sink that went away answers No.
+async fn ask(sink: &dyn EventSink, question: Question) -> Answer {
+    sink.ask(question).await.unwrap_or_default()
+}
+
+/// `LauncherPartLaunch`'s `CloseAfterLaunch` trigger: a game line matching
+/// `.*Setting user.+` (case-insensitive).
+pub fn is_setting_user(line: &str) -> bool {
+    let lower = line.to_lowercase();
+    lower.find("setting user").is_some_and(|at| lower.len() > at + "setting user".len())
 }
 
 fn total_ram_mib() -> u64 {
@@ -297,9 +358,35 @@ impl EventSink for Censored {
     fn crashed(&self, instance: &str) {
         self.inner.crashed(instance);
     }
+    fn ask(&self, mut question: Question) -> tokio::sync::oneshot::Receiver<Answer> {
+        question.text = bora_launch::session::censor(&self.filter, question.text);
+        self.inner.ask(question)
+    }
+    fn close_windows(&self, instance: &str) {
+        self.inner.close_windows(instance);
+    }
+    fn show_main_window(&self, instance: &str) {
+        self.inner.show_main_window(instance);
+    }
+    fn quit(&self, instance: &str) {
+        self.inner.quit(instance);
+    }
 }
 
+/// One launch: `LaunchController` (login, settings) then the launch task.
+/// A failure of the launch task marks the instance crashed (`sink.crashed`),
+/// one before it (the controller's) does not.
 pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) -> Result<i32> {
+    let task = std::sync::atomic::AtomicBool::new(false);
+    let instance = opts.instance.clone();
+    let result = launch_steps(opts, sink.clone(), &task).await;
+    if result.is_err() && task.load(std::sync::atomic::Ordering::Relaxed) {
+        sink.crashed(&instance);
+    }
+    result
+}
+
+async fn launch_steps(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>, task: &std::sync::atomic::AtomicBool) -> Result<i32> {
     let Data { path: data, adjusted_by, mut global } = open_data(opts.dir.as_deref())?;
     sink.launcher_line(format!("data directory: {} ({adjusted_by:?})", data.display()));
     let inst_root = find_instance(&data, &global, &opts.instance)?;
@@ -324,6 +411,10 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     // task is created, materialising inherited globals and defaults into
     // instance.cfg (passthroughs into prismlauncher.cfg).
     inst.reload(&mut global)?;
+    // createLaunchTask: the launch task's steps run from here.
+    task.store(true, std::sync::atomic::Ordering::Relaxed);
+    let close_after_launch = inst.get("CloseAfterLaunch", &global)?.to_bool();
+    let quit_after_game_stop = inst.get("QuitAfterGameStop", &global)?.to_bool();
     let name = inst.get("name", &global)?.to_qstring();
     sink.launcher_line(format!("instance: {name} ({})", inst_root.display()));
 
@@ -445,6 +536,19 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         update_game_files(&built, &ctx, &inst_root, &data, &global, &job, &cache, &|line| sink.launcher_line(line)).await?;
     }
 
+    // EnsureAvailableMemory (Prism runs it after ModMinecraftJar; nothing is
+    // built yet here, so an abort has nothing to clean up).
+    let memory = |id: &str| inst.get(id, &global).map(|v| v.to_int().max(0) as u64);
+    if let Some(text) = lifecycle::low_memory_warning(memory("MinMemAlloc")?, memory("MaxMemAlloc")?, lifecycle::available_ram_mib(), lifecycle::total_ram_mib()) {
+        let abort = inst.get("LowMemWarning", &global)?.to_bool()
+            && !ask(&*sink, Question { instance: opts.instance.clone(), title: lifecycle::LOW_MEMORY_TITLE.into(), text, buttons: Buttons::YesNo { default_yes: false }, checkbox: None }).await.yes;
+        let level = if abort { bora_api::MessageLevel::Fatal } else { bora_api::MessageLevel::Warning };
+        sink.game_line(&opts.instance, bora_api::LogLine { text: lifecycle::LOW_MEMORY_MESSAGE.into(), level });
+        if abort {
+            bail!(lifecycle::LOW_MEMORY_MESSAGE);
+        }
+    }
+
     // Natives + assets
     let (_, natives) = profile.library_files(&ctx, &data, &instance.local_library_path(), &game_root.join("bin"), true);
     let java_major = bora_launch::JavaVersion::parse(&stored!("JavaVersion")).major;
@@ -483,32 +587,30 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let script = bora_launch::launch_script(&c, Some(&session), target.as_ref());
     sink.launcher_line(format!("Java arguments:\n  {}", bora_launch::java_arguments(&c).join(" ")));
 
-    // BaseInstance::setMinecraftRunning(true) — gated on RecordGameTime — runs
-    // when the launch script is handed to the game process (LauncherPartLaunch
-    // writing the final `launch` line).
     let record_game_time = inst.get("RecordGameTime", &global)?.to_bool();
-    if record_game_time {
-        inst.set("lastLaunchTime", now_ms(), &mut global)?;
-    }
-    let started = std::time::Instant::now();
     let kill = opts.kill.clone().unwrap_or_default();
-    if kill.is_cancelled() {
+    // finalizeSteps also runs when a step fails: ExtractNatives::finalize, then ModMinecraftJar::finalize.
+    let finalize = || {
+        runtime::remove_natives(&instance.native_path());
         if bin_jar_built {
             bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
         }
+    };
+    if kill.is_cancelled() {
+        finalize();
         bail!("the launch was aborted");
     }
-    let (mut process, mut output) = match runtime::spawn_game(&argv, &game_env, &game_root, &script).await {
+    // LauncherPartLaunch: the launch script is written, the process waits for
+    // `launch` (`readyForLaunch` → `LaunchController::readyForLaunch`).
+    let (mut process, mut output) = match runtime::spawn_game_held(&argv, &game_env, &game_root, &script).await {
         Ok(x) => x,
         Err(e) => {
-            // finalizeSteps also runs when a step fails.
-            if bin_jar_built {
-                bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
-            }
+            finalize();
             return Err(anyhow!("{e}"));
         }
     };
-    sink.launcher_line(format!("Minecraft process ID: {}", process.pid.unwrap_or_default()));
+    let pid = process.pid.unwrap_or_default();
+    sink.launcher_line(format!("Minecraft process ID: {pid}"));
     // LaunchTask::onLogLine(s): stdout and stderr each get their own log4j
     // parser; plain lines keep their level guess state in one shared console
     // model (`previousLevel`). Parsed lines go to the sink (CLI prints them,
@@ -520,7 +622,14 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         let mut stdout_parser = LogParser::new();
         let mut stderr_parser = LogParser::new();
         let mut last = MessageLevel::Unknown;
+        let mut close_pending = close_after_launch;
         while let Some(line) = output.recv().await {
+            if close_pending && is_setting_user(match &line {
+                GameOutput::Stdout(l) | GameOutput::Stderr(l) => l,
+            }) {
+                close_pending = false;
+                sink.close_windows(&instance_id);
+            }
             let (parser, _to_stderr) = match line {
                 GameOutput::Stdout(l) => {
                     stdout_parser.append_line(&l);
@@ -554,6 +663,43 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
             }
         }
     });
+    // LaunchController::readyForLaunch: the profiler, then `proceed()`.
+    let profiler = lifecycle::Profiler::from_key(&inst.get("Profiler", &global)?.to_qstring());
+    let proceed = match profiler {
+        None => Ok(()),
+        Some(profiler) => {
+            let outcome = tokio::select! {
+                o = start_profiler(profiler, pid, &data, &global, &opts.instance, &*sink) => o,
+                _ = kill.cancelled() => Err(None),
+            };
+            match outcome {
+                Ok(disable) => {
+                    if disable {
+                        inst.set("Profiler", "", &mut global)?;
+                    }
+                    Ok(())
+                }
+                Err(e) => Err(e),
+            }
+        }
+    };
+    if let Err(message) = proceed {
+        // LaunchTask::abort → LauncherPartLaunch::abort: `abort` while it waits.
+        process.abort().await;
+        let _ = tokio::time::timeout(Duration::from_secs(10), process.child.wait()).await;
+        let _ = process.child.kill().await;
+        let _ = printer.await;
+        finalize();
+        bail!(message.unwrap_or_else(|| "the launch was aborted".into()));
+    }
+    process.proceed().await.map_err(|e| anyhow!(e))?;
+    // BaseInstance::setMinecraftRunning(true) — gated on RecordGameTime — runs
+    // in LauncherPartLaunch::proceed, when `launch` is written.
+    if record_game_time {
+        inst.set("lastLaunchTime", now_ms(), &mut global)?;
+    }
+    let started = std::time::Instant::now();
+
     let status = tokio::select! {
         s = process.child.wait() => s?,
         _ = tokio::signal::ctrl_c() => {
@@ -575,6 +721,11 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
         Some(c) => sink.launcher_line(format!("Process exited with code {c}.")),
         None => sink.launcher_line("Process crashed.".into()),
     }
+    // LauncherPartLaunch::on_state(Finished) shows the main window again; a
+    // crash (Crashed/Aborted) does not.
+    if close_after_launch && code.is_some() {
+        sink.show_main_window(&opts.instance);
+    }
     // setMinecraftRunning(false): play-time bookkeeping at process exit, same
     // gate as above.
     if record_game_time {
@@ -594,20 +745,60 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
             Err(e) => command_error = Some(e),
         }
     }
-    // finalizeSteps: ExtractNatives::finalize, then ModMinecraftJar::finalize.
-    runtime::remove_natives(&instance.native_path());
-    if bin_jar_built {
-        bora_launch::jarmods::remove_modded_jar(&game_root.join("bin"));
-    }
+    finalize();
     if let Some(e) = command_error {
         bail!("{e}");
     }
     if crashed {
-        // LaunchTask::emitFailed marks the instance crashed ("Game crashed.").
-        sink.crashed(&opts.instance);
+        // LaunchTask::emitFailed marks the instance crashed (`launch`).
         bail!("Game crashed.");
     }
+    // QuitAfterGameStop: the last step, reached when every other one succeeded.
+    if quit_after_game_stop {
+        sink.quit(&opts.instance);
+    }
     Ok(code.unwrap_or(0))
+}
+
+/// `LaunchController::readyForLaunch` with a profiler: its check, its
+/// process, and the "Waiting." box. `Ok(true)` = "Disable profiler on next
+/// launch" was checked; `Err` = the launch fails with this message (`None`: killed).
+async fn start_profiler(profiler: lifecycle::Profiler, pid: u32, data: &Path, global: &GlobalSettings, instance: &str, sink: &dyn EventSink) -> std::result::Result<bool, Option<String>> {
+    let error = |title: &str, text: String| Question { instance: instance.to_owned(), title: title.into(), text, buttons: Buttons::Ok, checkbox: None };
+    const FAILED: &str = "Profiler startup failed!";
+    if let Err(e) = profiler.check(data, global) {
+        sink.launcher_line(format!("Profiler check for {} failed: {e}", profiler.name()));
+        ask(sink, error("Error!", format!("Profiler check for {} failed: {e}", profiler.name()))).await;
+        return Err(Some(FAILED.into()));
+    }
+    let get = |id: &str| global.get(id).map(|v| v.to_qstring()).unwrap_or_default();
+    // beginProfilingImpl: readyToLaunch once the profiler's process started.
+    // Prism waits forever when it cannot start (no errorOccurred handler);
+    // here that is abortLaunch with the error (D-046b).
+    let started = |argv: Vec<String>| -> std::result::Result<(), String> {
+        let mut child = std::process::Command::new(&argv[0]).args(&argv[1..]).current_dir(data).spawn().map_err(|e| e.to_string())?;
+        std::thread::spawn(move || child.wait());
+        Ok(())
+    };
+    let ready = match profiler {
+        lifecycle::Profiler::Generic => Ok(format!("Started process: {pid}")),
+        lifecycle::Profiler::JProfiler => {
+            let port = global.get("JProfilerPort").map(|v| v.to_int()).unwrap_or(42042);
+            started(tools::jprofiler_command(&data.join(get("JProfilerPath")), pid, port)).map(|()| format!("Listening on port: {port}"))
+        }
+        lifecycle::Profiler::JVisualVM => started(tools::jvisualvm_command(&get("JVisualVMPath"), pid)).map(|()| "VisualVM started".to_owned()),
+    };
+    match ready {
+        Ok(message) => {
+            let text = format!("The game launch is delayed until you press the button. This is the right time to setup the profiler, as the profiler server is running now.\n\n{message}");
+            let answer = ask(sink, Question { instance: instance.to_owned(), title: "Waiting.".into(), text, buttons: Buttons::Launch, checkbox: Some("Disable profiler on next launch".into()) }).await;
+            Ok(answer.checked)
+        }
+        Err(message) => {
+            ask(sink, error("Error", format!("Couldn't start the profiler: {message}"))).await;
+            Err(Some(FAILED.into()))
+        }
+    }
 }
 
 

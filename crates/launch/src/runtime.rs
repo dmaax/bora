@@ -180,9 +180,38 @@ pub struct GameProcess {
     pub stdin: Option<tokio::process::ChildStdin>,
 }
 
+impl GameProcess {
+    /// `LauncherPartLaunch::proceed`: `launch`, the game starts.
+    pub async fn proceed(&mut self) -> Result<(), String> {
+        self.write(b"launch\n").await
+    }
+
+    /// `LauncherPartLaunch::abort` while it waits: `abort`, the launcher part exits.
+    pub async fn abort(&mut self) {
+        let _ = self.write(b"abort\n").await;
+    }
+
+    async fn write(&mut self, line: &[u8]) -> Result<(), String> {
+        if let Some(s) = self.stdin.as_mut() {
+            s.write_all(line).await.map_err(|e| e.to_string())?;
+            s.flush().await.map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+}
+
 /// `LauncherPartLaunch`: spawn `argv` with exactly `env`, write the launch script,
 /// then `launch\n` (`proceed()`), and stream stdout/stderr lines.
-pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &Path, script: &str) -> Result<(GameProcess, mpsc::UnboundedReceiver<GameOutput>), String> {    let (program, args) = argv.split_first().ok_or("empty command")?;
+pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &Path, script: &str) -> Result<(GameProcess, mpsc::UnboundedReceiver<GameOutput>), String> {
+    let (mut process, output) = spawn_game_held(argv, env, cwd, script).await?;
+    process.proceed().await?;
+    Ok((process, output))
+}
+
+/// `spawn_game` without `launch`: the launcher part waits (`readyForLaunch`)
+/// until `GameProcess::proceed` or `abort`.
+pub async fn spawn_game_held(argv: &[String], env: &BTreeMap<String, String>, cwd: &Path, script: &str) -> Result<(GameProcess, mpsc::UnboundedReceiver<GameOutput>), String> {
+    let (program, args) = argv.split_first().ok_or("empty command")?;
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
     let mut child = cmd.spawn().map_err(|e| format!("Could not launch Minecraft: {e}"))?;
@@ -208,7 +237,6 @@ pub async fn spawn_game(argv: &[String], env: &BTreeMap<String, String>, cwd: &P
     let mut stdin = child.stdin.take();
     if let Some(s) = stdin.as_mut() {
         s.write_all(script.as_bytes()).await.map_err(|e| e.to_string())?;
-        s.write_all(b"launch\n").await.map_err(|e| e.to_string())?;
         s.flush().await.map_err(|e| e.to_string())?;
     }
     Ok((GameProcess { child, pid, stdin }, rx))
@@ -347,6 +375,21 @@ mod tests {
         assert!(lines.contains(&GameOutput::Stdout("got:mainClass A".into())));
         assert!(lines.contains(&GameOutput::Stdout("got:launch".into())));
         assert!(lines.contains(&GameOutput::Stderr("env:y".into())));
+    }
+
+    // A held launch waits for `launch` or `abort` (LauncherPartLaunch::proceed/abort).
+    #[tokio::test]
+    async fn held_launch_waits_for_proceed_or_abort() {
+        let env = BTreeMap::from([("PATH".to_string(), std::env::var("PATH").unwrap_or_default())]);
+        let argv = vec!["sh".to_string(), "-c".to_string(), "while read l; do [ \"$l\" = launch ] && exit 0; [ \"$l\" = abort ] && exit 3; done; exit 9".to_string()];
+        for (abort, code) in [(false, 0), (true, 3)] {
+            let (mut p, _rx) = spawn_game_held(&argv, &env, Path::new("/"), "mainClass A\n").await.unwrap();
+            // still waiting
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(p.child.try_wait().unwrap().is_none());
+            if abort { p.abort().await } else { p.proceed().await.unwrap() }
+            assert_eq!(p.child.wait().await.unwrap().code(), Some(code));
+        }
     }
 
     #[tokio::test]

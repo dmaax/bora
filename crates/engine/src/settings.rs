@@ -49,11 +49,16 @@ const ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "OverrideMemory", "Memory"),
     (MEMORY, "MinMemAlloc", "Minimum (MiB)"),
     (MEMORY, "MaxMemAlloc", "Maximum (MiB)"),
+    // JavaSettingsWidget.ui `lowMemWarningCheckBox` (EnsureAvailableMemory)
+    (Kind::Check, "LowMemWarning", "Warn when there is not enough free memory"),
     (Kind::Group, "OverrideJavaArgs", "Java arguments"),
     (Kind::Text, "JvmArgs", "Arguments"),
     (Kind::Group, "OverrideWindow", "Game window"),
     (PIXELS, "MinecraftWinWidth", "Width (pixels)"),
     (PIXELS, "MinecraftWinHeight", "Height (pixels)"),
+    // MinecraftSettingsWidget.ui: in the window box, gated by OverrideMiscellaneous too.
+    (Kind::Check, "CloseAfterLaunch", "When the game window opens, hide the launcher"),
+    (Kind::Check, "QuitAfterGameStop", "When the game window closes, quit the launcher"),
     // MinecraftSettingsWidget.ui `consoleSettingsBox`; the console is a tab here (D-032).
     (Kind::Group, "OverrideConsole", "Console"),
     (Kind::Check, "ShowConsole", "When the game is launched, show the console"),
@@ -133,6 +138,17 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Choice(&[("3", "mclo.gs"), ("0", "0x0.st"), ("2", "paste.gg"), ("1", "hastebin")]), "PastebinType", "Paste service"),
     (Kind::Text, "PastebinCustomAPIBase", "Paste service address"),
 ];
+
+/// The window group's setting, and the one it also sets.
+const WINDOW: &str = "OverrideWindow";
+const MISCELLANEOUS: &str = "OverrideMiscellaneous";
+
+/// `JavaSettingsWidget::updateThresholds` for the values typed in a page:
+/// the notice under the memory settings, and whether it is red.
+pub fn memory_notice(rows: &[Row]) -> Option<(&'static str, bool)> {
+    let value = |id: &str| rows.iter().find(|r| r.id == id).and_then(|r| r.text.trim().parse::<u64>().ok());
+    crate::lifecycle::memory_notice(value("MinMemAlloc")?, value("MaxMemAlloc")?, crate::lifecycle::total_ram_mib())
+}
 
 /// Groups of `ROWS` that only make sense for an instance.
 const INSTANCE_ONLY: [&str; 4] = ["", "UseAccountForInstance", "JoinServerOnLaunch", "GlobalDataPacksEnabled"];
@@ -265,6 +281,8 @@ pub fn load(dir: Option<&Path>, instance: Option<&str>) -> Result<Vec<Row>> {
             }
             let value = open.get(id)?;
             match &row.kind {
+                // MinecraftSettingsWidget::loadSettings: the window box is on with either override.
+                Kind::Group if id == WINDOW => row.checked = value.to_bool() || open.get(MISCELLANEOUS)?.to_bool(),
                 Kind::Group | Kind::Check => row.checked = value.to_bool(),
                 Kind::Text | Kind::Secret | Kind::Url => row.text = value.to_qstring(),
                 Kind::Choice(options) => {
@@ -361,6 +379,10 @@ pub fn save(dir: Option<&Path>, instance: Option<&str>, rows: &[Row]) -> Result<
 
     for (head, fields, mut values) in groups {
         let gated = || catalog::INSTANCE.iter().filter(|s| matches!(s.kind, catalog::InstanceSettingKind::Override { gate, .. } if gate == head.id)).map(|s| s.id);
+        // MinecraftSettingsWidget::saveSettings: one box sets both overrides.
+        if head.id == WINDOW {
+            open.set(MISCELLANEOUS, head.checked)?;
+        }
         if !head.checked {
             open.set(head.id, false)?;
             for id in gated().chain(fields.iter().map(|r| r.id)) {
@@ -439,6 +461,43 @@ mod tests {
         edit(&[("JoinServerOnLaunch", "false")]).unwrap();
         assert_eq!(get("JoinServerOnLaunchAddress"), "");
         assert_eq!(std::fs::read_to_string(dir.path().join("prismlauncher.cfg")).unwrap().matches("MaxMemAlloc=3000").count(), 1);
+    }
+
+    // MinecraftSettingsWidget: the window box writes OverrideWindow and
+    // OverrideMiscellaneous (CloseAfterLaunch, QuitAfterGameStop); either turns it on.
+    #[test]
+    fn window_box_has_the_miscellaneous_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let (data, root) = (Some(dir.path()), dir.path().join("instances/a"));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("mmc-pack.json"), r#"{"formatVersion":1,"components":[]}"#).unwrap();
+        std::fs::write(root.join("instance.cfg"), "[General]\nConfigVersion=1.3\nInstanceType=OneSix\nname=A\nOverrideMiscellaneous=true\nQuitAfterGameStop=true\n").unwrap();
+        std::fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nCloseAfterLaunch=true\n").unwrap();
+        let get = |id: &str| open(data, Some("a")).unwrap().get(id).unwrap().to_qstring();
+        let mut rows = load(data, Some("a")).unwrap();
+        let checked = |rows: &[Row], id: &str| rows.iter().find(|r| r.id == id).unwrap().checked;
+        assert_eq!([checked(&rows, "OverrideWindow"), checked(&rows, "QuitAfterGameStop"), checked(&rows, "CloseAfterLaunch")], [true, true, true]);
+        rows.iter_mut().find(|r| r.id == "QuitAfterGameStop").unwrap().checked = false;
+        assert!(checked(&rows, "LowMemWarning"));
+        save(data, Some("a"), &rows).unwrap();
+        assert_eq!([get("OverrideWindow"), get("OverrideMiscellaneous"), get("CloseAfterLaunch"), get("QuitAfterGameStop")], ["true", "true", "true", "false"]);
+        rows.iter_mut().find(|r| r.id == "QuitAfterGameStop").unwrap().checked = true;
+        rows.iter_mut().find(|r| r.id == "OverrideWindow").unwrap().checked = false;
+        save(data, Some("a"), &rows).unwrap();
+        // The launcher's value again.
+        assert_eq!([get("OverrideWindow"), get("OverrideMiscellaneous"), get("CloseAfterLaunch"), get("QuitAfterGameStop")], ["false", "false", "true", "false"]);
+        let text = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
+        assert!(!text.contains("QuitAfterGameStop="), "{text}");
+        // The memory notice follows the typed values.
+        let mut rows = load(data, Some("a")).unwrap();
+        for (id, v) in [("MinMemAlloc", "4096"), ("MaxMemAlloc", "1024")] {
+            rows.iter_mut().find(|r| r.id == id).unwrap().text = v.into();
+        }
+        if crate::lifecycle::total_ram_mib() > 2048 {
+            assert_eq!(memory_notice(&rows), Some(("Your maximum memory allocation is below the minimum memory allocation.", false)));
+        }
+        rows.iter_mut().find(|r| r.id == "MaxMemAlloc").unwrap().text = "x".into();
+        assert_eq!(memory_notice(&rows), None);
     }
 
     #[test]
