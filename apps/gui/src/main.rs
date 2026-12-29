@@ -13,6 +13,7 @@ mod appearance;
 mod components;
 mod console;
 mod downloads;
+mod drop;
 mod create;
 mod export;
 mod ftb;
@@ -197,6 +198,7 @@ fn main() -> anyhow::Result<()> {
     rebuild();
     appearance::setup(&ui, &data);
     appearance::watch_system(&ui);
+    drop::setup(&ui);
     accounts::setup(&ui, &data);
     let selected = {
         let entries = entries.clone();

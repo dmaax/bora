@@ -378,13 +378,8 @@ pub fn settings_saved(ui: &MainWindow) {
 /// The System theme follows the system's light or dark preference, as winit
 /// reports it once the window exists and whenever it changes.
 pub fn watch_system(ui: &MainWindow) {
-    use slint::winit_030::{EventResult, WinitWindowAccessor, winit};
-    ui.window().on_winit_window_event(|_, event| {
-        if let winit::event::WindowEvent::ThemeChanged(theme) = event {
-            set_system_dark(*theme == winit::window::Theme::Dark);
-        }
-        EventResult::Propagate
-    });
+    use slint::winit_030::{WinitWindowAccessor, winit};
+    // Changes arrive as WindowEvent::ThemeChanged (src/drop.rs).
     let weak = ui.as_weak();
     let _ = slint::spawn_local(async move {
         let Some(ui) = weak.upgrade() else { return };

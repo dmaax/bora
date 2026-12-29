@@ -42,3 +42,6 @@ dbg_macro = "warn"
 # Slint's generated code (build/app.rs) contains `todo!()` stubs.
 todo = "allow"
 unimplemented = "allow"
+
+[dev-dependencies]
+tempfile.workspace = true
