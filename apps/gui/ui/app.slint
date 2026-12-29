@@ -1,3 +1,7 @@
+import { Theme } from "theme.slint";
+export { Theme }
+import { AppearanceDialog, AppearanceField, AppearanceState, Cat } from "appearance.slint";
+export { AppearanceField, AppearanceState }
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
@@ -53,8 +57,11 @@ export component MainWindow inherits Window {
     preferred-height: 700px;
     min-width: 700px;
     min-height: 420px;
-    // every colour below is chosen for a dark window
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    // The std widgets' light or dark style follows the theme (Theme.dark).
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
+    background: Theme.window;
 
     in-out property <[InstanceRow]> instances;
     // console tab (console.slint)
@@ -268,6 +275,8 @@ export component MainWindow inherits Window {
     in property <string> settings-hint;
     in property <[SettingRow]> settings-rows;
     in property <string> settings-message;
+    // the launcher's settings, not an instance's: they have an Appearance page
+    in property <bool> settings-launcher;
     callback open-settings(/* of the selected instance, else the launcher */ bool);
     callback save-settings();
 
@@ -318,7 +327,7 @@ export component MainWindow inherits Window {
                 padding: 4px;
                 Text {
                     text: root.data-dir;
-                    color: #8888aa;
+                    color: Theme.faded;
                     font-size: 11px;
                     vertical-alignment: center;
                     overflow: elide;
@@ -369,12 +378,27 @@ export component MainWindow inherits Window {
                     if (event.text == Key.Return) { root.activate(-1); return accept; }
                     reject
                 }
+            Rectangle {
+                width: parent.width;
+                height: parent.height;
+                background: Theme.base;
+            }
+            // InstanceView::paintEvent: the cat under the items (TheCat).
+            if AppearanceState.cat-shown: Cat {
+                width: parent.width;
+                height: parent.height;
+                source: AppearanceState.cat-image;
+                opacity-percent: AppearanceState.cat-opacity;
+                fit: AppearanceState.cat-fit;
+            }
             ListView {
                 width: parent.width;
                 height: parent.height;
                 for r[i] in root.instances: Rectangle {
                     height: !r.header ? 44px : 30px;   // group headers are compact rows
-                    background: !r.header ? (i == root.selected-row ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
+                    background: !r.header ? (i == root.selected-row ? Theme.highlight
+                        : AppearanceState.cat-shown ? transparent
+                        : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base)) : Theme.header;
                     TouchArea {
                         clicked => { list-keys.focus(); if r.header { root.toggle-group(r.group); } else { root.select(i); } }
                         double-clicked => { if !r.header { root.activate(i); } }
@@ -394,14 +418,14 @@ export component MainWindow inherits Window {
                             alignment: center;
                             Text {
                                 text: r.label;
-                                color: i == root.selected-row ? #ffffff : #d8dce4;
+                                color: i == root.selected-row ? Theme.highlighted-text : Theme.text;
                                 font-weight: 700;
                                 overflow: elide;
                                 horizontal-stretch: 1;
                             }
                             Text {
                                 text: r.status;
-                                color: i == root.selected-row ? #c6d6ec : #7d8391;
+                                color: i == root.selected-row ? Theme.highlighted-muted : Theme.faded;
                                 font-size: 11px;
                                 overflow: elide;
                                 horizontal-stretch: 1;
@@ -409,11 +433,11 @@ export component MainWindow inherits Window {
                         }
                         if r.status == "Running": Text {
                             text: "▶";
-                            color: #7ec97e;
+                            color: Theme.good;
                         }
                         if r.status == "Crashed": Text {
                             text: "!";
-                            color: #cc6666;
+                            color: Theme.error;
                             font-weight: 800;
                         }
                     }
@@ -421,7 +445,7 @@ export component MainWindow inherits Window {
                         padding-left: 8px;
                         Text {
                             text: r.label;
-                            color: #9fb2cc;
+                            color: Theme.header-text;
                             font-weight: 700;
                             vertical-alignment: center;
                             overflow: elide;
@@ -429,7 +453,7 @@ export component MainWindow inherits Window {
                         }
                         Text {
                             text: r.collapsed ? "▸" : "▾";
-                            color: #67718a;
+                            color: Theme.faded;
                             vertical-alignment: center;
                         }
                     }
@@ -620,7 +644,7 @@ export component MainWindow inherits Window {
                             }
                             Text {
                                 text: root.details-title;
-                                color: #d8dce4;
+                                color: Theme.text;
                                 font-weight: 800;
                                 font-size: 15px;
                                 vertical-alignment: center;
@@ -660,14 +684,14 @@ export component MainWindow inherits Window {
                                     padding-left: 2px;
                                     Text {
                                         text: d.key;
-                                        color: #8ab4f8;
+                                        color: Theme.link;
                                         width: 180px;
                                         vertical-alignment: center;
                                         overflow: elide;
                                     }
                                     Text {
                                         text: d.value;
-                                        color: #d8dce4;
+                                        color: Theme.text;
                                         vertical-alignment: center;
                                         overflow: elide;
                                         horizontal-stretch: 1;
@@ -725,15 +749,15 @@ export component MainWindow inherits Window {
         Rectangle {
             width: 440px;
             height: 340px;
-            background: #1d2026;
+            background: Theme.window;
             border-width: 1px;
-            border-color: #3a4150;
+            border-color: Theme.border;
             VerticalLayout {
                 padding: 14px;
                 spacing: 8px;
                 Text {
                     text: "Accounts";
-                    color: #d8dce4;
+                    color: Theme.text;
                     font-weight: 800;
                     font-size: 15px;
                 }
@@ -743,7 +767,7 @@ export component MainWindow inherits Window {
                         height: 36px;
                         Text {
                             text: name;
-                            color: #d8dce4;
+                            color: Theme.text;
                             vertical-alignment: center;
                             overflow: elide;
                             horizontal-stretch: 1;
@@ -761,14 +785,14 @@ export component MainWindow inherits Window {
                     spacing: 10px;
                     Text {
                         text: "Open " + root.login-url + " and enter this code:";
-                        color: #9aa3b2;
+                        color: Theme.muted;
                         wrap: word-wrap;
                         horizontal-alignment: center;
                     }
                     code := TextInput {
                         text: root.login-code;
                         read-only: true;
-                        color: #ffffff;
+                        color: Theme.text;
                         font-size: 28px;
                         font-weight: 800;
                         horizontal-alignment: center;
@@ -788,7 +812,7 @@ export component MainWindow inherits Window {
                 }
                 if root.account-error != "": Text {
                     text: root.account-error;
-                    color: #cc6666;
+                    color: Theme.error;
                     wrap: word-wrap;
                 }
                 HorizontalLayout {
@@ -919,6 +943,8 @@ export component MainWindow inherits Window {
     }
 
     if root.show-settings: SettingsDialog {
+        appearance: root.settings-launcher;
+        open-appearance => { AppearanceState.open(); }
         title: root.settings-title;
         rows: root.settings-rows;
         hint: root.settings-hint;
@@ -956,15 +982,17 @@ export component MainWindow inherits Window {
 
     if MenusState.show-group: GroupDialog { }
 
+    if AppearanceState.shown: AppearanceDialog { }
+
     // status bar
     if root.status-text != "": Rectangle {
         y: root.height - self.height;
         height: 22px;
-        background: #1d2026;
+        background: Theme.window;
         clip: true;  // only the first line of a long error
         Text {
             text: root.status-text;
-            color: #9aa3b2;
+            color: Theme.muted;
             font-size: 11px;
             x: 6px;
             y: 4px;
@@ -978,7 +1006,7 @@ export component MainWindow inherits Window {
             clicked => { root.undo-delete(); }
             Text {
                 text: "Undo delete";
-                color: #8ab4f8;
+                color: Theme.link;
                 font-size: 11px;
             }
         }

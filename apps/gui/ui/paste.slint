@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, LineEdit } from "std-widgets.slint";
 
 // Uploading a log to the paste service (`GuiUtil::uploadPaste`): the
@@ -21,22 +22,22 @@ export component PasteDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 520px);
         height: min(root.height - 40px, layout.preferred-height);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: PasteState.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
             }
             Text {
                 text: PasteState.message;
-                color: PasteState.stage == 3 && PasteState.link == "" ? #e06c75 : #c8ccd4;
+                color: PasteState.stage == 3 && PasteState.link == "" ? Theme.error : Theme.text;
                 wrap: word-wrap;
             }
             if PasteState.link != "": LineEdit {

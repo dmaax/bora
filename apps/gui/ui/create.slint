@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
 
 export struct VersionRow {
@@ -39,29 +40,29 @@ export component CreateDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 620px);
         height: min(root.height - 40px, 560px);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.title;
                 overflow: elide;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
             }
             if !root.changing: HorizontalLayout {
-                Text { text: "Name"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Name"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.name; placeholder-text: root.suggested-name; }
             }
             if !root.changing: HorizontalLayout {
-                Text { text: "Group"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Group"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.group; placeholder-text: "(none)"; }
             }
             HorizontalLayout {
-                Text { text: "Minecraft"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Minecraft"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit {
                     text <=> root.query;
                     placeholder-text: "Search versions";
@@ -80,19 +81,19 @@ export component CreateDialog inherits Rectangle {
                 vertical-stretch: 1;
                 for v[i] in root.versions: Rectangle {
                     height: 26px;
-                    background: v.version == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: v.version == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea { clicked => { root.pick(v.version); } }
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 14px;
-                        Text { text: v.version; color: #d8dce4; vertical-alignment: center; horizontal-stretch: 1; }
-                        Text { text: v.kind; color: #9aa3b2; vertical-alignment: center; }
+                        Text { text: v.version; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+                        Text { text: v.kind; color: Theme.muted; vertical-alignment: center; }
                     }
                 }
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "Mod loader"; width: 92px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Mod loader"; width: 92px; color: Theme.muted; vertical-alignment: center; }
                 ComboBox {
                     model: root.loaders;
                     current-index <=> root.loader;
@@ -106,7 +107,7 @@ export component CreateDialog inherits Rectangle {
             }
             if root.message != "": Text {
                 text: root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {

@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, ListView } from "std-widgets.slint";
 
 export enum PackAction { refresh, download, update, delete }
@@ -41,14 +42,14 @@ export component PacksPage inherits VerticalLayout {
     }
     if root.message != "": Text {
         text: root.message;
-        color: #7d8391;
+        color: Theme.faded;
         wrap: word-wrap;
     }
     ListView {
         vertical-stretch: 1;
         for p[i] in root.packs: Rectangle {
             height: 40px;
-            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
             TouchArea { clicked => { root.selected = i; } }
             HorizontalLayout {
                 padding-left: 8px;
@@ -69,8 +70,8 @@ export component PacksPage inherits VerticalLayout {
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
-                    Text { text: p.name; color: p.enabled ? #d8dce4 : #7d8391; font-weight: 700; overflow: elide; }
-                    if p.description != "": Text { text: p.description; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                    Text { text: p.name; color: p.enabled ? Theme.text : Theme.faded; font-weight: 700; overflow: elide; }
+                    if p.description != "": Text { text: p.description; color: i == root.selected ? Theme.highlighted-muted : Theme.faded; font-size: 11px; overflow: elide; }
                 }
             }
         }

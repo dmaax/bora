@@ -213,6 +213,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
                 Ok(window) => {
                     window.set_packs(ModelRc::from(with(|s| s.rows.clone())));
                     wire(&window, &main, &data);
+                    crate::appearance::follow(&window);
                     with(|s| s.window = Some(window.clone_strong()));
                     search(&window, &data, String::new());
                     window

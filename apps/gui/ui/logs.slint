@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 // The "Other logs" tab: port of ui/pages/instance/OtherLogsPage.ui.
 import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
 import { ConsoleRow } from "console.slint";
@@ -53,20 +54,20 @@ export component OtherLogsPage inherits VerticalLayout {
     }
     if OtherLogsState.question != "": HorizontalLayout {
         spacing: 8px;
-        Text { text: OtherLogsState.question; color: #f0c674; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+        Text { text: OtherLogsState.question; color: Theme.warning; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
         Button { text: "Yes"; clicked => { OtherLogsState.action(OtherLogsAction.confirm); } }
         Button { text: "No"; clicked => { OtherLogsState.action(OtherLogsAction.cancel); } }
     }
     if OtherLogsState.message != "": Text {
         text: OtherLogsState.message;
-        color: #f0c674;
+        color: Theme.warning;
         wrap: word-wrap;
     }
     list := ListView {
         vertical-stretch: 1;
         for l[i] in OtherLogsState.lines: Rectangle {
             height: t.preferred-height;
-            background: i == OtherLogsState.found ? #3d6ea5 : transparent;
+            background: i == OtherLogsState.found ? Theme.highlight : transparent;
             t := Text {
                 x: 4px;
                 width: parent.width - 8px;
@@ -76,11 +77,11 @@ export component OtherLogsPage inherits VerticalLayout {
                 wrap: root.wrap ? word-wrap : no-wrap;
                 overflow: root.wrap ? clip : elide;
                 // the console's level colours
-                color: !root.color-lines || i == OtherLogsState.found ? #d8dce4
-                    : l.level == 5 || l.level == 6 ? #cc6666  // error, fatal
-                    : l.level == 4 ? #f0c674  // warning
-                    : l.level == 0 ? #8ab4f8  // launcher, unknown
-                    : #d8dce4;
+                color: !root.color-lines || i == OtherLogsState.found ? Theme.text
+                    : l.level == 5 || l.level == 6 ? Theme.error  // error, fatal
+                    : l.level == 4 ? Theme.warning  // warning
+                    : l.level == 0 ? Theme.link  // launcher, unknown
+                    : Theme.text;
             }
         }
     }

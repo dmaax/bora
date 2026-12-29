@@ -148,6 +148,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
             None => match MigrateWindow::new() {
                 Ok(window) => {
                     wire(&window, &main, &state, &data);
+                    crate::appearance::follow(&window);
                     state.borrow_mut().window = Some(window.clone_strong());
                     window
                 }

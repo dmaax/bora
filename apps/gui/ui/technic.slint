@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
 
 export struct TechnicRow {
@@ -14,7 +15,10 @@ export component TechnicWindow inherits Window {
     preferred-height: 580px;
     min-width: 560px;
     min-height: 400px;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    // The std widgets' light or dark style follows the theme (Theme.dark).
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
 
     in property <[TechnicRow]> packs;
     in property <int> selected: -1;
@@ -31,7 +35,7 @@ export component TechnicWindow inherits Window {
     callback install();
     callback close();
 
-    background: #1d2026;
+    background: Theme.window;
     VerticalLayout {
         padding: 14px;
         spacing: 8px;
@@ -54,7 +58,7 @@ export component TechnicWindow inherits Window {
                 horizontal-stretch: 1;
                 for pack[i] in root.packs: Rectangle {
                     height: 58px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea {
                         enabled: !root.busy;
                         clicked => { root.pick(i); }
@@ -70,7 +74,7 @@ export component TechnicWindow inherits Window {
                         }
                         Text {
                             text: pack.name;
-                            color: #d8dce4;
+                            color: Theme.text;
                             font-weight: 700;
                             vertical-alignment: center;
                             overflow: elide;
@@ -86,14 +90,14 @@ export component TechnicWindow inherits Window {
                     VerticalLayout {
                         Text {
                             text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
-                            color: #d8dce4;
+                            color: Theme.text;
                             wrap: word-wrap;
                         }
                     }
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Version"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Version"; color: Theme.muted; vertical-alignment: center; }
                     ComboBox {
                         horizontal-stretch: 1;
                         model: root.versions;
@@ -103,19 +107,19 @@ export component TechnicWindow inherits Window {
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Name"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Name"; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> root.name; horizontal-stretch: 1; }
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Group"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Group"; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> root.group; horizontal-stretch: 1; }
                 }
             }
         }
         Text {
             text: root.busy && root.message == "" ? "Please wait…" : root.message;
-            color: #f0c674;
+            color: Theme.warning;
             wrap: word-wrap;
         }
         HorizontalLayout {

@@ -64,6 +64,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 for row in rows.iter_mut().filter(|r| r.kind == Kind::Account && r.text.is_empty()) {
                     row.text = first.as_str().into();
                 }
+                ui.set_settings_launcher(id.is_none());
                 ui.set_settings_title(title.into());
                 ui.set_settings_hint(hint.into());
                 ui.set_settings_rows(ModelRc::new(VecModel::from(shown(&rows, &accounts))));

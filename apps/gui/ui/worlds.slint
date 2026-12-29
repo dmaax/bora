@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ListView } from "std-widgets.slint";
 
 export enum WorldAction { refresh, import, copy, rename, back-up, delete }
@@ -23,7 +24,7 @@ export component WorldsPage inherits VerticalLayout {
         spacing: 4px;
         Text {
             text: "Worlds (" + root.worlds.length + ")";
-            color: #d8dce4;
+            color: Theme.text;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -37,29 +38,29 @@ export component WorldsPage inherits VerticalLayout {
     }
     if root.message != "": Text {
         text: root.message;
-        color: #7d8391;
+        color: Theme.faded;
     }
     ListView {
         vertical-stretch: 1;
         for w[i] in root.worlds: Rectangle {
             height: 40px;
-            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
             TouchArea { clicked => { root.selected = i; } }
             VerticalLayout {
                 alignment: center;
                 padding-left: 8px;
-                Text { text: w.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                Text { text: w.details; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                Text { text: w.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                Text { text: w.details; color: i == root.selected ? Theme.highlighted-muted : Theme.faded; font-size: 11px; overflow: elide; }
             }
         }
     }
     if root.has-world && root.worlds[root.selected].seed != "": HorizontalLayout {
         spacing: 8px;
-        Text { text: "Seed"; color: #9aa3b2; vertical-alignment: center; }
+        Text { text: "Seed"; color: Theme.muted; vertical-alignment: center; }
         seed := TextInput {
             text: root.worlds[root.selected].seed;
             read-only: true;
-            color: #d8dce4;
+            color: Theme.text;
             vertical-alignment: center;
             horizontal-stretch: 1;
         }

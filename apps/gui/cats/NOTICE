@@ -1,0 +1,20 @@
+Built-in cat pack images (the background cat), copied unchanged from Prism
+Launcher 12.0.0 (launcher/resources/backgrounds/, as listed in
+backgrounds.qrc). Prism's ThemeManager names them:
+
+- kitteh*.png  "Background Cat (from MultiMC)": part of MultiMC, Apache-2.0
+  (Copyright 2013-2021 MultiMC Contributors), as stated for the MultiMC work
+  in Prism Launcher's COPYING.md.
+- rory*.png, rory-flat*.png  "Rory ID 11 (drawn by Ashtaka)": Prism Launcher's
+  mascot; "The logo and related assets are under the CC BY-SA 4.0 license"
+  (Prism Launcher README.md). https://creativecommons.org/licenses/by-sa/4.0/
+- teawie*.png  "Teawie (drawn by SympathyTea)": copyright (c) SympathyTea 2023,
+  CC BY-SA 4.0, unmodified aside from downscaling (backgrounds.qrc), from
+  https://commons.wikimedia.org/wiki/File:Teawie.png, File:Teawie_Holiday.png,
+  File:Teawie_Party.png and File:Teawie_Halloween.png.
+  https://creativecommons.org/licenses/by-sa/4.0/
+
+The -xmas, -spooky and -bday files are the seasonal variants chosen by
+BasicCatPack::path. These images are shipped so that the cat a user chose in
+Prism looks the same here; they do not imply any endorsement by the Prism
+Launcher or MultiMC projects or by the artists.

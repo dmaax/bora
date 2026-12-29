@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, LineEdit, ListView, ScrollView } from "std-widgets.slint";
 
 // The components of an instance (Prism's version page, `VersionPage.cpp`).
@@ -54,15 +55,15 @@ export component ComponentsDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 680px);
         height: min(root.height - 40px, 620px);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: ComponentsState.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
@@ -74,7 +75,7 @@ export component ComponentsDialog inherits Rectangle {
                     horizontal-stretch: 1;
                     for c[i] in ComponentsState.rows: Rectangle {
                         height: 30px;
-                        background: i == ComponentsState.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                        background: i == ComponentsState.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                         TouchArea { clicked => { ComponentsState.selected = i; } }
                         HorizontalLayout {
                             padding-left: 6px;
@@ -87,20 +88,20 @@ export component ComponentsDialog inherits Rectangle {
                             }
                             Text {
                                 text: c.severity == 2 ? "✖" : (c.severity == 1 ? "⚠" : "");
-                                color: c.severity == 2 ? #e06c75 : #f0c674;
+                                color: c.severity == 2 ? Theme.error : Theme.warning;
                                 width: 14px;
                                 vertical-alignment: center;
                             }
                             Text {
                                 text: c.name;
-                                color: c.enabled ? #d8dce4 : #7d8391;
+                                color: c.enabled ? Theme.text : Theme.faded;
                                 vertical-alignment: center;
                                 overflow: elide;
                                 horizontal-stretch: 1;
                             }
                             Text {
                                 text: c.version;
-                                color: #9aa3b2;
+                                color: Theme.muted;
                                 vertical-alignment: center;
                                 overflow: elide;
                                 width: 160px;
@@ -136,20 +137,20 @@ export component ComponentsDialog inherits Rectangle {
                 }
             }
             if root.has-row && root.current.problem-title != "": VerticalLayout {
-                Text { text: root.current.problem-title; color: root.current.severity == 2 ? #e06c75 : #f0c674; font-weight: 700; }
-                Text { text: root.current.problems; color: #c8ccd4; wrap: word-wrap; }
+                Text { text: root.current.problem-title; color: root.current.severity == 2 ? Theme.error : Theme.warning; font-weight: 700; }
+                Text { text: root.current.problems; color: Theme.text; wrap: word-wrap; }
             }
             if ComponentsState.adding: VerticalLayout {
                 spacing: 4px;
                 HorizontalLayout {
-                    Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Name"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit {
                         text <=> ComponentsState.new-name;
                         edited(t) => { ComponentsState.name-edited(t); }
                     }
                 }
                 HorizontalLayout {
-                    Text { text: "uid"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "uid"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ComponentsState.new-uid; placeholder-text: ComponentsState.suggested-uid; }
                 }
                 HorizontalLayout {
@@ -161,13 +162,13 @@ export component ComponentsDialog inherits Rectangle {
             }
             if ComponentsState.question != "": HorizontalLayout {
                 spacing: 8px;
-                Text { text: ComponentsState.question; color: #f0c674; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+                Text { text: ComponentsState.question; color: Theme.warning; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
                 Button { text: "Yes"; clicked => { ComponentsState.action(ComponentAction.confirm); } }
                 Button { text: "No"; clicked => { ComponentsState.action(ComponentAction.cancel); } }
             }
             if ComponentsState.message != "": Text {
                 text: ComponentsState.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             // The form and the question have their own buttons; the dialog has no room for both.

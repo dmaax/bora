@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
 
 // The export dialog's state, set and read by `src/export.rs`.
@@ -29,21 +30,21 @@ export component ExportDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 480px);
         height: layout.preferred-height;
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: ExportState.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
             }
             HorizontalLayout {
-                Text { text: "Format"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Format"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                 ComboBox {
                     model: ["Prism Launcher (zip)", "Modrinth (mrpack)"];
                     current-index <=> ExportState.format;
@@ -54,15 +55,15 @@ export component ExportDialog inherits Rectangle {
             if ExportState.format == 1: VerticalLayout {
                 spacing: 8px;
                 HorizontalLayout {
-                    Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Name"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ExportState.name; placeholder-text: ExportState.instance-name; enabled: !ExportState.busy; }
                 }
                 HorizontalLayout {
-                    Text { text: "Version"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Version"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ExportState.version; enabled: !ExportState.busy; }
                 }
                 HorizontalLayout {
-                    Text { text: "Summary"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Summary"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ExportState.summary; enabled: !ExportState.busy; }
                 }
                 CheckBox {
@@ -73,7 +74,7 @@ export component ExportDialog inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 4px;
-                Text { text: "File"; width: 76px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "File"; width: 76px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> ExportState.path; enabled: !ExportState.busy; }
                 Button {
                     text: "Browse…";
@@ -83,12 +84,12 @@ export component ExportDialog inherits Rectangle {
             }
             Text {
                 text: "Files listed in the instance's .packignore are left out.";
-                color: #67718a;
+                color: Theme.faded;
                 wrap: word-wrap;
             }
             if ExportState.message != "": Text {
                 text: ExportState.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {

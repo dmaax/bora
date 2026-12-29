@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 // The console tab: port of ui/pages/instance/LogPage.ui + ui/widgets/LogView.cpp.
 import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
 
@@ -48,7 +49,7 @@ export component ConsolePage inherits VerticalLayout {
         scrolled => { root.follow = self.viewport-y <= root.bottom + 1px; }
         for l[i] in root.lines: Rectangle {
             height: t.preferred-height;
-            background: i == root.found ? #3d6ea5 : transparent;
+            background: i == root.found ? Theme.highlight : root.color-lines && l.level == 6 ? Theme.log-fatal-background : transparent;
             t := Text {
                 x: 4px;
                 width: parent.width - 8px;
@@ -57,12 +58,16 @@ export component ConsolePage inherits VerticalLayout {
                 font-size: root.font-size;
                 wrap: root.wrap ? word-wrap : no-wrap;
                 overflow: root.wrap ? clip : elide;
-                // LogFormatProxyModel's level colours; "Color lines" off = plain text
-                color: !root.color-lines || i == root.found ? #d8dce4
-                    : l.level == 5 || l.level == 6 ? #cc6666  // error, fatal
-                    : l.level == 4 ? #f0c674  // warning
-                    : l.level == 0 ? #8ab4f8  // launcher
-                    : #d8dce4;
+                // LogFormatProxyModel with the theme's LogColors; "Color lines" off = plain text
+                color: !root.color-lines ? Theme.text
+                    : i == root.found ? Theme.highlighted-text
+                    : l.level == 6 ? Theme.log-fatal
+                    : l.level == 5 ? Theme.log-error
+                    : l.level == 4 ? Theme.log-warning
+                    : l.level == 3 ? Theme.log-message
+                    : l.level == 1 ? Theme.log-debug
+                    : l.level == 0 ? Theme.log-launcher
+                    : Theme.text;
             }
         }
     }

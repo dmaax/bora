@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ListView } from "std-widgets.slint";
 
 export struct JavaRow {
@@ -23,15 +24,15 @@ export component JavaDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 620px);
         height: min(root.height - 40px, 440px);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
@@ -40,7 +41,7 @@ export component JavaDialog inherits Rectangle {
                 vertical-stretch: 1;
                 for java[i] in root.rows: Rectangle {
                     height: 42px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea { clicked => { root.pick(i); } }
                     VerticalLayout {
                         alignment: center;
@@ -48,13 +49,13 @@ export component JavaDialog inherits Rectangle {
                         padding-right: 8px;
                         Text {
                             text: java.name;
-                            color: #d8dce4;
+                            color: Theme.text;
                             font-weight: 700;
                             overflow: elide;
                         }
                         Text {
                             text: java.path;
-                            color: #9aa3b2;
+                            color: Theme.muted;
                             font-size: 11px;
                             overflow: elide;
                         }
@@ -68,7 +69,7 @@ export component JavaDialog inherits Rectangle {
             }
             Text {
                 text: root.busy ? "Looking for Java installations…" : root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {

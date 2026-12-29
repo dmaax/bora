@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
 
 // The "Create shortcut" dialog's state, set and read by `src/shortcut.rs`.
@@ -40,9 +41,9 @@ export component ShortcutDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 480px);
         height: layout.preferred-height;
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
@@ -51,7 +52,7 @@ export component ShortcutDialog inherits Rectangle {
                 Image { source: ShortcutState.icon; width: 32px; height: 32px; image-fit: contain; }
                 Text {
                     text: "Create Instance Shortcut";
-                    color: #d8dce4;
+                    color: Theme.text;
                     font-weight: 800;
                     font-size: 15px;
                     vertical-alignment: center;
@@ -59,11 +60,11 @@ export component ShortcutDialog inherits Rectangle {
                 }
             }
             HorizontalLayout {
-                Text { text: "Save To:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Save To:"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                 ComboBox { model: ShortcutState.places; current-index <=> ShortcutState.place; }
             }
             HorizontalLayout {
-                Text { text: "Name:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Name:"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> ShortcutState.name; placeholder-text: ShortcutState.placeholder(); }
             }
             CheckBox {
@@ -103,7 +104,7 @@ export component ShortcutDialog inherits Rectangle {
                         toggled => { ShortcutState.join-world = !self.checked; }
                         width: 100px;
                     }
-                    if ShortcutState.worlds.length == 0: Text { text: "Server Address:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    if ShortcutState.worlds.length == 0: Text { text: "Server Address:"; width: 100px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit {
                         text <=> ShortcutState.server;
                         placeholder-text: "Server Address";
@@ -113,13 +114,13 @@ export component ShortcutDialog inherits Rectangle {
             }
             Text {
                 text: "Note: If a shortcut is moved after creation, it won't be deleted when deleting the instance.\nYou'll need to delete them manually if that is the case.";
-                color: #7d8391;
+                color: Theme.faded;
                 font-size: 11px;
                 wrap: word-wrap;
             }
             if ShortcutState.message != "": Text {
                 text: ShortcutState.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {

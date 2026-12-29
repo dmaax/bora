@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ComboBox, LineEdit, ListView } from "std-widgets.slint";
 
 export enum ServerAction { refresh, add, edit, remove, up, down, join }
@@ -30,7 +31,7 @@ export component ServersPage inherits VerticalLayout {
         spacing: 4px;
         Text {
             text: "Servers (" + root.servers.length + ")";
-            color: #d8dce4;
+            color: Theme.text;
             font-weight: 700;
             vertical-alignment: center;
             horizontal-stretch: 1;
@@ -45,14 +46,14 @@ export component ServersPage inherits VerticalLayout {
     }
     if root.message != "": Text {
         text: root.message;
-        color: #7d8391;
+        color: Theme.faded;
         wrap: word-wrap;
     }
     ListView {
         vertical-stretch: 1;
         for s[i] in root.servers: Rectangle {
             height: 40px;
-            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
             TouchArea { clicked => { root.selected = i; } }
             HorizontalLayout {
                 padding-left: 4px;
@@ -63,20 +64,20 @@ export component ServersPage inherits VerticalLayout {
                 Rectangle {
                     width: 32px;
                     height: 32px;
-                    background: s.icon.width > 0 ? transparent : #3a4150;
+                    background: s.icon.width > 0 ? transparent : Theme.border;
                     Image { source: s.icon; width: 32px; height: 32px; image-rendering: pixelated; }
                 }
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
-                    Text { text: s.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                    Text { text: s.address; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                    Text { text: s.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                    Text { text: s.address; color: i == root.selected ? Theme.highlighted-muted : Theme.faded; font-size: 11px; overflow: elide; }
                 }
                 VerticalLayout {
                     alignment: center;
                     max-width: 260px;
-                    Text { text: s.players; color: s.failed ? #e07b7b : #d8dce4; horizontal-alignment: right; }
-                    Text { text: s.details; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; horizontal-alignment: right; overflow: elide; }
+                    Text { text: s.players; color: s.failed ? Theme.error : Theme.text; horizontal-alignment: right; }
+                    Text { text: s.details; color: i == root.selected ? Theme.highlighted-muted : Theme.faded; font-size: 11px; horizontal-alignment: right; overflow: elide; }
                 }
             }
         }
@@ -98,34 +99,34 @@ export component ServerDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 440px);
         height: layout.preferred-height;
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.action == ServerAction.add ? "Add server" : root.action == ServerAction.edit ? "Edit server" : "Remove " + root.name;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
             }
             if root.action != ServerAction.remove: HorizontalLayout {
-                Text { text: "Name"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Name"; width: 110px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.name; placeholder-text: "Minecraft Server"; }
             }
             if root.action != ServerAction.remove: HorizontalLayout {
-                Text { text: "Address"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Address"; width: 110px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.address; }
             }
             if root.action != ServerAction.remove: HorizontalLayout {
-                Text { text: "Resource packs"; width: 110px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Resource packs"; width: 110px; color: Theme.muted; vertical-alignment: center; }
                 ComboBox { model: ["Ask to download", "Always download", "Never download"]; current-index <=> root.textures; }
             }
             if root.message != "": Text {
                 text: root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {

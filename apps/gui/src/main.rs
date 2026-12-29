@@ -9,6 +9,7 @@
 slint::include_modules!();
 
 mod accounts;
+mod appearance;
 mod components;
 mod console;
 mod downloads;
@@ -194,6 +195,8 @@ fn main() -> anyhow::Result<()> {
         }
     };
     rebuild();
+    appearance::setup(&ui, &data);
+    appearance::watch_system(&ui);
     accounts::setup(&ui, &data);
     let selected = {
         let entries = entries.clone();

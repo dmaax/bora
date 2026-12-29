@@ -1,0 +1,206 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox, ComboBox, Slider } from "std-widgets.slint";
+
+export enum AppearanceField { theme, icon-theme, cat, cat-enabled, cat-opacity, cat-fit, cat-shown, status-bar }
+
+// The Appearance page (`ui/widgets/AppearanceWidget.cpp`) and the cat of the main
+// window (`InstanceView::setPaintCat`, `CatPainter`), set and read by
+// `src/appearance.rs`.
+export global AppearanceState {
+    in-out property <bool> shown: false;
+    // ThemeManager::getValidApplicationThemes, by id
+    in property <[string]> themes;
+    in-out property <int> theme;
+    // the theme's tooltip and what cannot be applied of it
+    in property <string> theme-note;
+    in property <[string]> icon-themes;
+    in-out property <int> icon-theme;
+    in property <[string]> cats;
+    in-out property <int> cat;
+    // EnableCat ("Enable cat"), TheCat ("Meow")
+    in-out property <bool> cat-enabled;
+    in-out property <bool> cat-shown;
+    // CatOpacity 0..100 and CatFit (fit, fill, strech)
+    in-out property <float> cat-opacity: 100;
+    in-out property <int> cat-fit;
+    in property <image> cat-image;
+    in property <string> message;
+    // StatusBarVisible
+    in-out property <bool> status-bar: true;
+    callback open();
+    callback changed(AppearanceField);
+    // 0 = widget themes, 1 = icon themes, 2 = cat packs
+    callback open-folder(int);
+    callback reload();
+}
+
+// `CatPainter::paint`: the cat at the bottom right corner of a view.
+export component Cat inherits Rectangle {
+    in property <image> source;
+    in property <float> opacity-percent: 100;
+    in property <int> fit;
+    property <length> iw: self.source.width * 1px;
+    property <length> ih: self.source.height * 1px;
+    // Fit: never larger than the image; Fill: the whole view, aspect kept.
+    property <length> bw: root.fit == 0 ? min(root.width, root.iw) : root.width;
+    property <length> bh: root.fit == 0 ? min(root.height, root.ih) : root.height;
+    property <float> scale: root.iw > 0 && root.ih > 0 ? min(root.bw / root.iw, root.bh / root.ih) : 0;
+    clip: true;
+    Image {
+        source: root.source;
+        width: root.fit == 2 ? root.width : root.iw * root.scale;
+        height: root.fit == 2 ? root.height : root.ih * root.scale;
+        x: root.width - self.width;
+        y: root.height - self.height;
+        image-fit: fill;
+        opacity: root.opacity-percent / 100;
+    }
+}
+
+export component AppearanceDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 620px);
+        height: min(root.height - 40px, layout.preferred-height);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: "Appearance";
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Theme:"; width: 90px; color: Theme.muted; vertical-alignment: center; }
+                ComboBox {
+                    model: AppearanceState.themes;
+                    current-index <=> AppearanceState.theme;
+                    selected => { AppearanceState.changed(AppearanceField.theme); }
+                }
+                Button { text: "Open Folder"; clicked => { AppearanceState.open-folder(0); } }
+            }
+            if AppearanceState.theme-note != "": Text {
+                text: AppearanceState.theme-note;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Icons:"; width: 90px; color: Theme.muted; vertical-alignment: center; }
+                ComboBox {
+                    model: AppearanceState.icon-themes;
+                    current-index <=> AppearanceState.icon-theme;
+                    selected => { AppearanceState.changed(AppearanceField.icon-theme); }
+                }
+                Button { text: "Open Folder"; clicked => { AppearanceState.open-folder(1); } }
+            }
+            Text {
+                text: "The icon theme is saved for Prism; this launcher has no toolbar icons yet.";
+                color: Theme.faded;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Text { text: "Cat Pack:"; width: 90px; color: Theme.muted; vertical-alignment: center; }
+                ComboBox {
+                    model: AppearanceState.cats;
+                    current-index <=> AppearanceState.cat;
+                    selected => { AppearanceState.changed(AppearanceField.cat); }
+                }
+                Button { text: "Open Folder"; clicked => { AppearanceState.open-folder(2); } }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                VerticalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    CheckBox {
+                        text: "Enable cat";
+                        checked <=> AppearanceState.cat-enabled;
+                        toggled => { AppearanceState.changed(AppearanceField.cat-enabled); }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: "Cat Opacity"; width: 90px; color: AppearanceState.cat-enabled ? Theme.muted : Theme.faded; vertical-alignment: center; }
+                        Text { text: "Transparent"; color: Theme.faded; font-size: 11px; vertical-alignment: center; }
+                        Slider {
+                            minimum: 0;
+                            maximum: 100;
+                            step: 1;
+                            enabled: AppearanceState.cat-enabled;
+                            value <=> AppearanceState.cat-opacity;
+                            released => { AppearanceState.changed(AppearanceField.cat-opacity); }
+                        }
+                        Text { text: "Opaque"; color: Theme.faded; font-size: 11px; vertical-alignment: center; }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text { text: "Cat Scaling"; width: 90px; color: AppearanceState.cat-enabled ? Theme.muted : Theme.faded; vertical-alignment: center; }
+                        ComboBox {
+                            model: ["Fit", "Fill", "Stretch"];
+                            enabled: AppearanceState.cat-enabled;
+                            current-index <=> AppearanceState.cat-fit;
+                            selected => { AppearanceState.changed(AppearanceField.cat-fit); }
+                        }
+                    }
+                }
+                // Preview: the theme's list and log colours with the cat behind them.
+                Rectangle {
+                    width: 220px;
+                    height: 150px;
+                    background: Theme.base;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    if AppearanceState.cat-enabled: Cat {
+                        width: parent.width - 2px;
+                        height: parent.height - 2px;
+                        x: 1px;
+                        y: 1px;
+                        source: AppearanceState.cat-image;
+                        opacity-percent: AppearanceState.cat-opacity;
+                        fit: AppearanceState.cat-fit;
+                    }
+                    VerticalLayout {
+                        padding: 6px;
+                        spacing: 1px;
+                        alignment: start;
+                        Text { text: "Preview"; color: Theme.text; font-weight: 700; }
+                        Rectangle {
+                            height: 18px;
+                            background: Theme.highlight;
+                            Text { x: 4px; text: "Selected instance"; color: Theme.highlighted-text; }
+                        }
+                        Text { text: "[launcher] Launcher"; color: Theme.log-launcher; font-family: "Monospace"; font-size: 11px; }
+                        Text { text: "Message"; color: Theme.log-message; font-family: "Monospace"; font-size: 11px; }
+                        Text { text: "Debug"; color: Theme.log-debug; font-family: "Monospace"; font-size: 11px; }
+                        Text { text: "Warning"; color: Theme.log-warning; font-family: "Monospace"; font-size: 11px; }
+                        Text { text: "Error"; color: Theme.log-error; font-family: "Monospace"; font-size: 11px; }
+                        Rectangle {
+                            height: 14px;
+                            background: Theme.log-fatal-background;
+                            Text { x: 0; text: "Fatal"; color: Theme.log-fatal; font-family: "Monospace"; font-size: 11px; }
+                        }
+                    }
+                }
+            }
+            if AppearanceState.message != "": Text {
+                text: AppearanceState.message;
+                color: Theme.warning;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button { text: "Reload All"; clicked => { AppearanceState.reload(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Button { text: "Close"; clicked => { AppearanceState.shown = false; } }
+            }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, LineEdit, ListView, TextEdit } from "std-widgets.slint";
 
 export struct ProjectRow {
@@ -28,15 +29,15 @@ export component DownloadDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 720px);
         height: min(root.height - 40px, 560px);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
@@ -58,7 +59,7 @@ export component DownloadDialog inherits Rectangle {
                 vertical-stretch: 1;
                 for p[i] in root.projects: Rectangle {
                     height: 48px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea { clicked => { if !root.busy { root.pick(i); } } }
                     VerticalLayout {
                         alignment: center;
@@ -68,20 +69,20 @@ export component DownloadDialog inherits Rectangle {
                             spacing: 8px;
                             Text {
                                 text: p.name;
-                                color: #d8dce4;
+                                color: Theme.text;
                                 font-weight: 700;
                                 overflow: elide;
                                 horizontal-stretch: 1;
                             }
                             Text {
                                 text: p.details;
-                                color: #9aa3b2;
+                                color: Theme.muted;
                                 font-size: 11px;
                             }
                         }
                         Text {
                             text: p.description;
-                            color: #9aa3b2;
+                            color: Theme.muted;
                             font-size: 11px;
                             overflow: elide;
                         }
@@ -90,7 +91,7 @@ export component DownloadDialog inherits Rectangle {
             }
             Text {
                 text: root.busy && root.message == "" ? "Please wait…" : root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -142,15 +143,15 @@ export component UpdateDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 720px);
         height: min(root.height - 40px, 560px);
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
@@ -159,7 +160,7 @@ export component UpdateDialog inherits Rectangle {
                 vertical-stretch: 2;
                 for u[i] in root.updates: Rectangle {
                     height: 32px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea { clicked => { root.selected = i; } }
                     HorizontalLayout {
                         padding-left: 8px;
@@ -173,7 +174,7 @@ export component UpdateDialog inherits Rectangle {
                         }
                         Text {
                             text: u.versions;
-                            color: #d8dce4;
+                            color: Theme.text;
                             font-size: 11px;
                             horizontal-alignment: right;
                             vertical-alignment: center;
@@ -190,7 +191,7 @@ export component UpdateDialog inherits Rectangle {
             }
             Text {
                 text: root.busy && root.message == "" ? "Please wait…" : root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
                 overflow: elide;
                 max-height: 64px;

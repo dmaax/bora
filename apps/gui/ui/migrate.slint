@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ListView, Palette } from "std-widgets.slint";
 
 export struct MigrateRow {
@@ -13,7 +14,10 @@ export component MigrateWindow inherits Window {
     preferred-height: 560px;
     min-width: 520px;
     min-height: 380px;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    // The std widgets' light or dark style follows the theme (Theme.dark).
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
 
     in property <string> current;    // our data folder
     in property <[MigrateRow]> installs;
@@ -32,19 +36,19 @@ export component MigrateWindow inherits Window {
     callback use-own();
     callback close();
 
-    background: #1d2026;
+    background: Theme.window;
     VerticalLayout {
         padding: 14px;
         spacing: 8px;
         Text {
             text: "Prism Launcher, PolyMC and MultiMC data found on this computer";
-            color: #d8dce4;
+            color: Theme.text;
             font-weight: 800;
             font-size: 15px;
         }
         Text {
             text: "Our data folder: " + root.current;
-            color: #9aa3b2;
+            color: Theme.muted;
             font-size: 11px;
             overflow: elide;
         }
@@ -55,7 +59,7 @@ export component MigrateWindow inherits Window {
                 horizontal-stretch: 1;
                 for install[i] in root.installs: Rectangle {
                     height: 42px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea {
                         enabled: !root.busy && root.confirming == "";
                         clicked => { root.pick(i); }
@@ -64,8 +68,8 @@ export component MigrateWindow inherits Window {
                         alignment: center;
                         padding-left: 8px;
                         padding-right: 8px;
-                        Text { text: install.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                        Text { text: install.path; color: #9aa3b2; font-size: 11px; overflow: elide; }
+                        Text { text: install.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                        Text { text: install.path; color: Theme.muted; font-size: 11px; overflow: elide; }
                     }
                 }
             }
@@ -74,7 +78,7 @@ export component MigrateWindow inherits Window {
                 spacing: 6px;
                 Text {
                     text: root.selected < 0 ? "Choose an install to see what it holds." : root.summary;
-                    color: #d8dce4;
+                    color: Theme.text;
                     wrap: word-wrap;
                 }
                 ListView {
@@ -82,8 +86,8 @@ export component MigrateWindow inherits Window {
                     for instance in root.instances: HorizontalLayout {
                         height: 20px;
                         spacing: 8px;
-                        Text { text: instance.name; color: #d8dce4; overflow: elide; horizontal-stretch: 1; }
-                        Text { text: instance.path; color: #9aa3b2; }
+                        Text { text: instance.name; color: Theme.text; overflow: elide; horizontal-stretch: 1; }
+                        Text { text: instance.path; color: Theme.muted; }
                     }
                 }
             }
@@ -92,12 +96,12 @@ export component MigrateWindow inherits Window {
             text: root.confirming == "migrate"
                 ? "Copy its settings, accounts, instances, icons, libraries and assets into our data folder? The other launcher's folder is only read."
                 : "Use this folder as our data folder from the next start? A copy of its settings and instance files is saved first (in our own folder's backups); the other launcher can keep using it, but do not run both at the same time.";
-            color: #f0c674;
+            color: Theme.warning;
             wrap: word-wrap;
         }
         Text {
             text: root.busy && root.message == "" ? "Please wait…" : root.message;
-            color: #f0c674;
+            color: Theme.warning;
             wrap: word-wrap;
         }
         HorizontalLayout {

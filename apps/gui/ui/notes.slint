@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, TextEdit } from "std-widgets.slint";
 
 // The Notes tab's state, set and read by `src/notes.rs`.
@@ -15,7 +16,7 @@ export component NotesPage inherits VerticalLayout {
     spacing: 4px;
     if !NotesState.has-instance: Text {
         text: "Select an instance to see its notes.";
-        color: #7d8391;
+        color: Theme.faded;
     }
     TextEdit {
         text <=> NotesState.text;

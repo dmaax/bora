@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ComboBox, LineEdit } from "std-widgets.slint";
 
 export struct FolderEntry {
@@ -39,9 +40,9 @@ export component FoldersButton inherits Rectangle {
         y: root.height;
         width: 220px;
         Rectangle {
-            background: #23262d;
+            background: Theme.window;
             border-width: 1px;
-            border-color: #3a4150;
+            border-color: Theme.border;
             VerticalLayout {
                 padding: 4px;
                 for f[i] in MenusState.folders: VerticalLayout {
@@ -49,17 +50,17 @@ export component FoldersButton inherits Rectangle {
                         height: 26px;
                         clicked => { MenusState.open-folder(i); }
                         Rectangle {
-                            background: item.has-hover ? #3d6ea5 : transparent;
+                            background: item.has-hover ? Theme.highlight : transparent;
                             Text {
                                 x: 8px;
                                 text: f.label;
-                                color: #d8dce4;
+                                color: Theme.text;
                                 vertical-alignment: center;
                                 height: 100%;
                             }
                         }
                     }
-                    if f.separator-after: Rectangle { height: 7px; Rectangle { height: 1px; background: #3a4150; } }
+                    if f.separator-after: Rectangle { height: 7px; Rectangle { height: 1px; background: Theme.border; } }
                 }
             }
         }
@@ -73,20 +74,20 @@ export component GroupDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 400px);
         height: layout.preferred-height;
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: MenusState.group-title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
             }
-            Text { text: "Enter a new group name."; color: #9aa3b2; }
+            Text { text: "Enter a new group name."; color: Theme.muted; }
             LineEdit {
                 text <=> MenusState.group;
                 placeholder-text: "(no group)";

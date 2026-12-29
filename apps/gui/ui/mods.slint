@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, ComboBox, ListView } from "std-widgets.slint";
 
 export enum ModAction { refresh, add, download, update, delete, open-folder }
@@ -43,14 +44,14 @@ export component ModsPage inherits VerticalLayout {
     }
     if root.message != "": Text {
         text: root.message;
-        color: #7d8391;
+        color: Theme.faded;
         wrap: word-wrap;
     }
     ListView {
         vertical-stretch: 1;
         for m[i] in root.mods: Rectangle {
             height: 40px;
-            background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+            background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
             TouchArea { clicked => { root.selected = i; } }
             HorizontalLayout {
                 padding-left: 8px;
@@ -64,18 +65,18 @@ export component ModsPage inherits VerticalLayout {
                 VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 1;
-                    Text { text: m.name; color: m.enabled ? #d8dce4 : #7d8391; font-weight: 700; overflow: elide; }
-                    Text { text: m.file-name; color: i == root.selected ? #c6d6ec : #7d8391; font-size: 11px; overflow: elide; }
+                    Text { text: m.name; color: m.enabled ? Theme.text : Theme.faded; font-weight: 700; overflow: elide; }
+                    Text { text: m.file-name; color: i == root.selected ? Theme.highlighted-muted : Theme.faded; font-size: 11px; overflow: elide; }
                 }
                 Text {
                     text: m.provider;
-                    color: #7d8391;
+                    color: Theme.faded;
                     width: 80px;
                     vertical-alignment: center;
                 }
                 Text {
                     text: m.version;
-                    color: #9aa3b2;
+                    color: Theme.muted;
                     width: 140px;
                     vertical-alignment: center;
                     overflow: elide;

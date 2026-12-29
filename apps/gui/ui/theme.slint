@@ -1,0 +1,36 @@
+// The colours of the current theme (`ui/themes/*`), set by src/appearance.rs from
+// the theme's QPalette; the defaults are the launcher's own dark look. The
+// std widgets only follow `dark` (Slint's light or dark style, D-041).
+export global Theme {
+    in-out property <bool> dark: true;
+    // QPalette::Window, the dialogs and the status bar
+    in-out property <color> window: #1d2026;
+    // QPalette::Base and AlternateBase: list rows
+    in-out property <color> base: #262930;
+    in-out property <color> alternate-base: #2a2d35;
+    // group headers of the instance list
+    in-out property <color> header: #343945;
+    in-out property <color> header-text: #9fb2cc;
+    // QPalette::Text and two fainter shades of it
+    in-out property <color> text: #d8dce4;
+    in-out property <color> muted: #9aa3b2;
+    in-out property <color> faded: #7d8391;
+    in-out property <color> border: #3a4150;
+    // QPalette::Highlight and HighlightedText (plus a fainter shade)
+    in-out property <color> highlight: #3d6ea5;
+    in-out property <color> highlighted-text: #ffffff;
+    in-out property <color> highlighted-muted: #c6d6ec;
+    // QPalette::Link
+    in-out property <color> link: #8ab4f8;
+    in-out property <color> warning: #f0c674;
+    in-out property <color> error: #cc6666;
+    in-out property <color> good: #7ec97e;
+    // LogColors (ThemeManager::getLogColors)
+    in-out property <color> log-launcher: #8ab4f8;
+    in-out property <color> log-debug: #d8dce4;
+    in-out property <color> log-message: #d8dce4;
+    in-out property <color> log-warning: #f0c674;
+    in-out property <color> log-error: #cc6666;
+    in-out property <color> log-fatal: #cc6666;
+    in-out property <color> log-fatal-background: transparent;
+}

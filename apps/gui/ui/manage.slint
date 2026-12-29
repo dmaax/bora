@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, LineEdit } from "std-widgets.slint";
 
 export enum ManageAction { copy, rename, delete }
@@ -25,25 +26,25 @@ export component ManageDialog inherits Rectangle {
     Rectangle {
         width: min(root.width - 40px, 440px);
         height: layout.preferred-height;
-        background: #1d2026;
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         layout := VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
                 text: root.title;
-                color: #d8dce4;
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
                 overflow: elide;
             }
             if root.action != ManageAction.delete: HorizontalLayout {
-                Text { text: "Name"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Name"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.name; enabled: !root.busy; }
             }
             if root.action == ManageAction.copy: HorizontalLayout {
-                Text { text: "Group"; width: 80px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Group"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.group; placeholder-text: "(none)"; enabled: !root.busy; }
             }
             for option in root.options: CheckBox {
@@ -54,7 +55,7 @@ export component ManageDialog inherits Rectangle {
             }
             if root.message != "": Text {
                 text: root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {
