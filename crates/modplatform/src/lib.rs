@@ -10,8 +10,11 @@
 //! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 //! * [`technic`] — Technic modpacks (`modplatform/technic/*`).
 //! * [`atlauncher`] — ATLauncher modpacks (`modplatform/atlauncher/*`).
+//! * [`ftb`] — FTB modpacks and FTB App instances (`modplatform/ftb/*`,
+//!   `modplatform/import_ftb/*`, `modplatform/legacy_ftb/*`).
 
 pub mod atlauncher;
+pub mod ftb;
 pub mod install;
 pub mod modrinth;
 pub mod mrpack;

@@ -36,6 +36,7 @@ pub mod components;
 pub mod create;
 pub mod export;
 pub mod folders;
+pub mod ftb;
 pub mod groups;
 pub mod icons;
 pub mod instances;
