@@ -36,6 +36,12 @@ fn open(ui: &MainWindow, dir: &Path, instance: &Selected, action: ManageAction) 
     let mut message = String::new();
     if action == ManageAction::Delete {
         message = "The instance will be moved to the trash, with its worlds.".into();
+        // on_actionDeleteInstance_triggered: " and its %n registered shortcut(s)"
+        match manage::shortcut_count(Some(dir), &instance.id)? {
+            0 => {}
+            1 => message += "\nIts registered shortcut goes too.",
+            n => message += &format!("\nIts {n} registered shortcuts go too."),
+        }
         let linked = manage::linked(Some(dir), &instance.id)?;
         if !linked.is_empty() {
             message += &format!("\nThese instances may use its files and could break: {}", linked.join(", "));

@@ -25,6 +25,8 @@ import { OtherLogsAction, OtherLogsPage, OtherLogsState } from "logs.slint";
 export { OtherLogsAction, OtherLogsState }
 import { PasteDialog, PasteState } from "paste.slint";
 export { PasteState }
+import { ShortcutDialog, ShortcutState } from "shortcut.slint";
+export { ShortcutState }
 
 export struct InstanceRow {
     label: string,
@@ -194,6 +196,7 @@ export component MainWindow inherits Window {
     in property <string> servers-message;
     in-out property <int> server-selected: -1;
     in-out property <string> join-server;  // for the next launch
+    in-out property <string> join-world;  // for the next launch (`--world`)
     in-out property <bool> show-server-dialog: false;
     in-out property <ServerAction> server-dialog-action;
     in property <string> server-dialog-message;
@@ -447,6 +450,17 @@ export component MainWindow inherits Window {
                     text: "Export…";
                     enabled: root.details-title != "";
                     clicked => { ExportState.open(); }
+                }
+            }
+            // The rest of the instance toolbar (`ui/MainWindow.ui`).
+            HorizontalLayout {
+                padding: 4px;
+                padding-bottom: 0px;
+                spacing: 4px;
+                Button {
+                    text: "Shortcut…";
+                    enabled: root.details-title != "";
+                    clicked => { ShortcutState.open(); }
                 }
             }
             HorizontalLayout {
@@ -910,6 +924,8 @@ export component MainWindow inherits Window {
 
     if ComponentsState.shown: ComponentsDialog { }
     if PasteState.shown: PasteDialog { }
+
+    if ShortcutState.show: ShortcutDialog { }
 
     // status bar
     if root.status-text != "": Rectangle {

@@ -27,6 +27,8 @@ mod screenshots;
 mod servers;
 mod settings;
 mod technic;
+mod shortcut;
+mod startup;
 mod worlds;
 mod list;
 
@@ -114,6 +116,7 @@ fn main() -> anyhow::Result<()> {
 
     // ---- console pump: drains lines pushed from the launch thread ----
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
+    let startup = startup::parse(&std::env::args().collect::<Vec<_>>()).map_err(anyhow::Error::msg)?;
     let data = data_dir_from_args()?;
     let icons: icons::Shared = Rc::new(RefCell::new(icons::Icons::load(&data)));
     let console = console::setup(&ui, &data);
@@ -277,6 +280,7 @@ fn main() -> anyhow::Result<()> {
             }
         });
     }
+    shortcut::setup(&ui, &data, selected.clone(), icons.clone());
     {
         let rebuild = rebuild.clone();
         let select = select.clone();
@@ -297,6 +301,9 @@ fn main() -> anyhow::Result<()> {
     {
         select(Some(&view.selected));
     }
+
+    // for --launch, at the end
+    let (startup_select, startup_data) = (select.clone(), data.clone());
 
     // ---- search box ----
     ui.on_filter_instances(refresh_view.clone());
@@ -389,6 +396,8 @@ fn main() -> anyhow::Result<()> {
         ui.on_launch_selected(move || {
             let join = ui_handle.get_join_server();
             ui_handle.set_join_server("".into());
+            let world = ui_handle.get_join_world();
+            ui_handle.set_join_world("".into());
             let id = entries.borrow().iter().find(|e| e.selected).map(|e| e.id.clone());
             let Some(id) = id else {
                 ui_handle.set_status_text(SharedString::from("No instance selected"));
@@ -414,6 +423,7 @@ fn main() -> anyhow::Result<()> {
                 net_offline: ui_handle.get_work_offline(),
                 jars: None,
                 join_server: (!join.is_empty()).then(|| join.into()),
+                join_world: (!world.is_empty()).then(|| world.into()),
             };
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();
@@ -436,6 +446,11 @@ fn main() -> anyhow::Result<()> {
                 let _ = done_tx.send(PumpMsg::Done { id, result });
             });
         });
+    }
+
+    // ---- --launch (shortcuts): Application::performMainStartupAction ----
+    if let Some(launch) = &startup {
+        startup::launch(&ui, &startup_data, launch, &*startup_select);
     }
 
     ui.run()?;

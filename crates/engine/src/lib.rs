@@ -49,6 +49,7 @@ pub mod screenshots;
 pub mod servers;
 pub mod settings;
 pub mod technic;
+pub mod shortcuts;
 pub mod worlds;
 
 const NAME: &str = "RustLauncher"; // working name, D-012
@@ -66,6 +67,8 @@ pub struct LaunchOptions {
     pub jars: Option<PathBuf>,
     /// The address of a server to join, instead of what the settings say.
     pub join_server: Option<String>,
+    /// A world to join (`--world`), when there is no server to join.
+    pub join_world: Option<String>,
 }
 
 /// Where the pipeline reports progress and console lines (CLI: stdout/stderr
@@ -448,6 +451,7 @@ pub async fn launch(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>) ->
     let settings = LaunchSettings::from_settings(&inst, &global)?;
     let c = LaunchContext { instance: &instance, settings: &settings, profile, runtime: &ctx, host: &host, branding: &branding };
     let chosen = opts.join_server.as_deref().map(|address| MinecraftTarget::parse(address, false));
+    let chosen = chosen.or_else(|| opts.join_world.as_deref().map(|world| MinecraftTarget::parse(world, true)));
     let target = chosen.or_else(|| settings.join_server_on_launch.then(|| {
         if !settings.join_server_on_launch_address.is_empty() {
             MinecraftTarget::parse(&settings.join_server_on_launch_address, false)

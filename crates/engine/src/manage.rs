@@ -180,22 +180,45 @@ pub struct Trashed {
     pub id: String,
     group: Option<String>,
     path: PathBuf,
+    /// Where its shortcuts were, that are in the trash too.
+    shortcuts: Vec<PathBuf>,
 }
 
+/// `trashInstance`: the instance, then its shortcuts (each deleted if it cannot
+/// go to the trash).
 pub fn trash(dir: Option<&Path>, id: &str) -> Result<Trashed> {
     let Found { data, path } = find(dir, id)?;
     let group = group(dir, id)?;
+    let shortcuts = crate::shortcuts::tracked(dir, id).unwrap_or_default();
     trash::delete(&path)?;
     // It is gone either way, and must stay restorable.
     let _ = regroup(&data.path, id, None);
-    Ok(Trashed { id: id.to_owned(), group, path })
+    let shortcuts = crate::shortcuts::remove_all(&shortcuts, true);
+    Ok(Trashed { id: id.to_owned(), group, path, shortcuts })
 }
 
-/// For when there is no trash.
+/// For when there is no trash (`deleteInstance`, which deletes the shortcuts too).
 pub fn delete(dir: Option<&Path>, id: &str) -> Result<()> {
     let Found { data, path } = find(dir, id)?;
+    let shortcuts = crate::shortcuts::tracked(dir, id).unwrap_or_default();
     remove(&path)?;
+    crate::shortcuts::remove_all(&shortcuts, false);
     regroup(&data.path, id, None)
+}
+
+/// The number of shortcuts deleting the instance also deletes.
+pub fn shortcut_count(dir: Option<&Path>, id: &str) -> Result<usize> {
+    Ok(crate::shortcuts::tracked(dir, id)?.len())
+}
+
+/// `FS::deletePath`: a file, a link or a folder.
+pub(crate) fn remove_any(path: &Path) -> Result<()> {
+    if path.is_dir() && !path.is_symlink() {
+        fs::remove_dir_all(path)?;
+    } else {
+        fs::remove_file(path)?;
+    }
+    Ok(())
 }
 
 /// Deletes a folder for good, or only the link to it.
@@ -220,6 +243,20 @@ pub fn restore(dir: Option<&Path>, trashed: &Trashed) -> Result<()> {
     if let Some(group) = &trashed.group {
         regroup(&crate::open_data(dir)?.path, &trashed.id, Some((&trashed.id, group)))?;
     }
+    // undoTrashInstance: a shortcut whose place is taken stays in the trash.
+    let mut lost = Vec::new();
+    for shortcut in &trashed.shortcuts {
+        let item = trash::os_limited::list()?.into_iter().filter(|i| i.original_path() == *shortcut).max_by_key(|i| i.time_deleted);
+        match item {
+            Some(item) if !shortcut.exists() => {
+                if trash::os_limited::restore_all([item]).is_err() {
+                    lost.push(shortcut.display().to_string());
+                }
+            }
+            _ => lost.push(shortcut.display().to_string()),
+        }
+    }
+    ensure!(lost.is_empty(), "restored, but these shortcuts are still in the trash: {}", lost.join(", "));
     Ok(())
 }
 

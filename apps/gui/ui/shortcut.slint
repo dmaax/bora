@@ -1,0 +1,138 @@
+import { Button, CheckBox, ComboBox, LineEdit } from "std-widgets.slint";
+
+// The "Create shortcut" dialog's state, set and read by `src/shortcut.rs`.
+export global ShortcutState {
+    in-out property <bool> show: false;
+    in property <string> instance-name;
+    in property <image> icon;
+    // "Desktop", "Applications", "Other..." as far as they exist.
+    in property <[string]> places;
+    in-out property <int> place;
+    in-out property <string> name;
+    in property <[string]> accounts;
+    in-out property <bool> override-account;
+    in-out property <int> account;
+    in-out property <bool> join;
+    // Worlds only with quick play for singleplayer and at least one world.
+    in property <[string]> worlds;
+    // Their names (`World::name`), what `--world` gets.
+    in property <[string]> world-names;
+    in-out property <bool> join-world;
+    in-out property <int> world: -1;
+    in-out property <string> server;
+    in property <string> message;
+    callback open();
+    callback accept();
+
+    // `ui/dialogs/CreateShortcutDialog.cpp`: `stateChanged`'s placeholder name.
+    public pure function placeholder() -> string {
+        if !self.join { return self.instance-name; }
+        if self.join-world && self.world >= 0 { return self.instance-name + " - " + self.world-names[self.world]; }
+        if self.join-world { return self.instance-name; }
+        return self.instance-name + " - Server " + self.server;
+    }
+}
+
+export component ShortcutDialog inherits Rectangle {
+    property <bool> can-accept: !ShortcutState.join || (ShortcutState.join-world && ShortcutState.world >= 0) || (!ShortcutState.join-world && ShortcutState.server != "");
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 480px);
+        height: layout.preferred-height;
+        background: #1d2026;
+        border-width: 1px;
+        border-color: #3a4150;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            HorizontalLayout {
+                spacing: 8px;
+                Image { source: ShortcutState.icon; width: 32px; height: 32px; image-fit: contain; }
+                Text {
+                    text: "Create Instance Shortcut";
+                    color: #d8dce4;
+                    font-weight: 800;
+                    font-size: 15px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+            HorizontalLayout {
+                Text { text: "Save To:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                ComboBox { model: ShortcutState.places; current-index <=> ShortcutState.place; }
+            }
+            HorizontalLayout {
+                Text { text: "Name:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                LineEdit { text <=> ShortcutState.name; placeholder-text: ShortcutState.placeholder(); }
+            }
+            CheckBox {
+                text: "Override the default account";
+                checked <=> ShortcutState.override-account;
+                enabled: ShortcutState.accounts.length > 0;
+            }
+            if ShortcutState.override-account: ComboBox {
+                model: ShortcutState.accounts;
+                current-index <=> ShortcutState.account;
+            }
+            CheckBox {
+                text: "Select a target to join on launch";
+                checked <=> ShortcutState.join;
+            }
+            if ShortcutState.join: VerticalLayout {
+                spacing: 6px;
+                if ShortcutState.worlds.length > 0: HorizontalLayout {
+                    spacing: 6px;
+                    CheckBox {
+                        text: "World:";
+                        checked: ShortcutState.join-world;
+                        toggled => { ShortcutState.join-world = self.checked; }
+                        width: 100px;
+                    }
+                    ComboBox {
+                        model: ShortcutState.worlds;
+                        current-index <=> ShortcutState.world;
+                        enabled: ShortcutState.join-world;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    if ShortcutState.worlds.length > 0: CheckBox {
+                        text: "Server Address:";
+                        checked: !ShortcutState.join-world;
+                        toggled => { ShortcutState.join-world = !self.checked; }
+                        width: 100px;
+                    }
+                    if ShortcutState.worlds.length == 0: Text { text: "Server Address:"; width: 100px; color: #9aa3b2; vertical-alignment: center; }
+                    LineEdit {
+                        text <=> ShortcutState.server;
+                        placeholder-text: "Server Address";
+                        enabled: !ShortcutState.join-world;
+                    }
+                }
+            }
+            Text {
+                text: "Note: If a shortcut is moved after creation, it won't be deleted when deleting the instance.\nYou'll need to delete them manually if that is the case.";
+                color: #7d8391;
+                font-size: 11px;
+                wrap: word-wrap;
+            }
+            if ShortcutState.message != "": Text {
+                text: ShortcutState.message;
+                color: #f0c674;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                Button { text: "Cancel"; clicked => { ShortcutState.show = false; } }
+                Button {
+                    text: "OK";
+                    primary: true;
+                    enabled: root.can-accept;
+                    clicked => { ShortcutState.accept(); }
+                }
+            }
+        }
+    }
+}
