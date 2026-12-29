@@ -128,9 +128,18 @@ pub fn played(dir: Option<&Path>, id: &str) -> Result<Played> {
     played_in(&data, &root)
 }
 
+/// `QVariant::toLongLong` (`Var::to_int` is `toInt`, 32 bits).
+fn to_long(value: &bora_config::Var) -> i64 {
+    match value {
+        bora_config::Var::Int(i) => *i,
+        other => other.to_qstring().trim().parse().unwrap_or(0),
+    }
+}
+
 fn played_in(data: &crate::Data, root: &Path) -> Result<Played> {
     let inst = InstanceSettings::new(SettingsFile::load(&root.join("instance.cfg"), Flavor::native())?);
     let get = |id: &str| inst.get(id, &data.global);
+    let long = |id: &str| get(id).map(|v| to_long(&v));
     // PackProfile::getComponentVersion: the component's cached version.
     let pack = std::fs::read(root.join("mmc-pack.json")).ok().and_then(|b| bora_instance::pack::PackProfileFile::parse(&b).ok());
     let minecraft = pack
@@ -141,9 +150,9 @@ fn played_in(data: &crate::Data, root: &Path) -> Result<Played> {
         minecraft,
         show_game_time: get("ShowGameTime")?.to_bool(),
         without_days: data.global.get("ShowGameTimeWithoutDays")?.to_bool(),
-        last_launch: get("lastLaunchTime")?.to_int(),
-        last_time_played: get("lastTimePlayed")?.to_int(),
-        total_time_played: get("totalTimePlayed")?.to_int(),
+        last_launch: long("lastLaunchTime")?,
+        last_time_played: long("lastTimePlayed")?,
+        total_time_played: long("totalTimePlayed")?,
         count_game_time: get("CountGameTime")?.to_bool(),
     })
 }
@@ -446,7 +455,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("instances/a");
         std::fs::create_dir_all(&root).unwrap();
-        std::fs::write(root.join("instance.cfg"), "name=A\n").unwrap();
+        std::fs::write(root.join("instance.cfg"), "name=A\nlastLaunchTime=1798568855373\nlastTimePlayed=21\n").unwrap();
         std::fs::write(root.join("mmc-pack.json"), r#"{"formatVersion":1,"components":[{"uid":"net.minecraft","version":"1.21.4"}]}"#).unwrap();
         std::fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nJVisualVMPath=\n").unwrap();
         let data = Some(dir.path());
@@ -457,7 +466,9 @@ mod tests {
         let menu = profiler_menu(data, "a").unwrap();
         assert_eq!(menu.iter().filter(|c| c.checked).map(|c| c.key).collect::<Vec<_>>(), ["generic"]);
         assert!(std::fs::read_to_string(root.join("instance.cfg")).unwrap().contains("Profiler=generic"));
-        assert_eq!(status_description(data, Some("a"), Live::default()), "Minecraft 1.21.4");
+        // lastLaunchTime does not fit in 32 bits (`value<qint64>()`).
+        let text = status_description(data, Some("a"), Live::default());
+        assert!(text.starts_with("Minecraft 1.21.4, last played on 2026-12-") && text.ends_with(" for 0min 21s"), "{text}");
         assert_eq!(status_description(data, None, Live::default()), "No instance selected");
         assert_eq!(status_center(data, &|_| None).unwrap().as_deref(), Some("Total playtime: 0s"));
         assert_eq!(status_center(data, &|_| Some(75)).unwrap().as_deref(), Some("Total playtime: 1min 15s"));
