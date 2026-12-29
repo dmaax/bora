@@ -39,6 +39,10 @@ anyhow.workspace = true
 tokio = { version = "1", features = ["rt", "process", "io-util", "sync", "time", "macros", "signal"] }
 tokio-util.workspace = true
 
+# Desktop and Start Menu folders as Qt finds them (`shortcuts.rs`); MIT/Apache-2.0.
+[target.'cfg(windows)'.dependencies]
+known-folders = "1"
+
 [dev-dependencies]
 tempfile.workspace = true
 

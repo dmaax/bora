@@ -9,14 +9,16 @@
 //!   at 64 pixels as `<instance>/icon.png`.
 //! * macOS: the `.app` bundle (`Contents/Info.plist`, `Contents/MacOS/Run.command`,
 //!   `Contents/Resources/Icon.icns`) — plain files, written like Prism's.
-//! * Windows: the arguments and paths are computed, and `icon.ico` is written;
-//!   the `.lnk` itself needs `IShellLink` (COM) and is not written yet.
+//! * Windows: the 64 px `icon.ico` and a `.lnk` file written by [`lnk`] from
+//!   the MS-SHLLINK spec, with what Prism gives `IShellLink` (D-042).
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result, anyhow, bail, ensure};
 use rl_config::{Flavor, InstanceSettings, SettingsFile};
 use serde_json::{Map, Value};
+
+pub mod lnk;
 
 /// `ShortcutTarget`: where the shortcut was saved (stored as its number).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -209,9 +211,11 @@ impl Locations {
                 Locations { desktop, applications: data.map(|d| d.join("applications")) }
             }
             Platform::MacOs => Locations { desktop: home_known.then(|| home.join("Desktop")), applications: home_known.then(|| home.join("Applications")) },
+            // qstandardpaths_win.cpp: FOLDERID_Desktop and FOLDERID_Programs
+            // (see `current`); these are their default places.
             Platform::Windows => Locations {
                 desktop: env("USERPROFILE").map(|p| Path::new(&p).join("Desktop")),
-                applications: env("APPDATA").map(|p| Path::new(&p).join("Microsoft/Windows/Start Menu/Programs")),
+                applications: env("APPDATA").map(|p| ["Microsoft", "Windows", "Start Menu", "Programs"].iter().fold(PathBuf::from(p), |d, c| d.join(c))),
             },
         }
     }
@@ -220,8 +224,23 @@ impl Locations {
     pub fn current() -> Locations {
         let env = |k: &str| std::env::var(k).ok();
         let home = PathBuf::from(env("HOME").unwrap_or_default());
-        Locations::of(Platform::current(), &env, &home, &|p| std::fs::read_to_string(p).ok())
+        with_known_folders(Locations::of(Platform::current(), &env, &home, &|p| std::fs::read_to_string(p).ok()))
     }
+}
+
+/// `SHGetKnownFolderPath`, as Qt asks: the folders may have been moved.
+#[cfg(windows)]
+fn with_known_folders(defaults: Locations) -> Locations {
+    use known_folders::{KnownFolder, get_known_folder_path};
+    Locations {
+        desktop: get_known_folder_path(KnownFolder::Desktop).or(defaults.desktop),
+        applications: get_known_folder_path(KnownFolder::Programs).or(defaults.applications),
+    }
+}
+
+#[cfg(not(windows))]
+fn with_known_folders(defaults: Locations) -> Locations {
+    defaults
 }
 
 /// `xdgUserDir`: `XDG_<key>_DIR=` of `user-dirs.dirs`, quotes removed and a
@@ -411,9 +430,14 @@ fn create_for(platform: Platform, dir: Option<&Path>, id: &str, request: &Reques
             let icon = inst.root.join("icon.ico");
             let image = crate::icons::render(&source, 64).context("Failed to create icon for shortcut.")?;
             image.save_with_format(&icon, image::ImageFormat::Ico).with_context(|| format!("Failed to create icon for shortcut: {}", icon.display()))?;
-            let _arguments = quote_args(&args, "\"", "\\\"", true);
-            let _ = std::fs::remove_file(&icon);
-            bail!("Windows shortcuts (.lnk) cannot be created yet");
+            // ShortcutUtils removes the icon when createShortcut fails.
+            match write_lnk(file, Path::new(app.as_ref()), &args, &icon) {
+                Ok(path) => path,
+                Err(e) => {
+                    let _ = std::fs::remove_file(&icon);
+                    return Err(e.context("Failed to create instance shortcut!"));
+                }
+            }
         }
     };
 
@@ -422,6 +446,44 @@ fn create_for(platform: Platform, dir: Option<&Path>, id: &str, request: &Reques
     list.push(Tracked { name: request.name.clone(), file_path: path.clone(), target: request.target });
     inst.settings.set("shortcuts", tracked_to_setting(&list), &mut inst.data.global)?;
     Ok(path)
+}
+
+/// `MAX_PATH`, the limit `createShortcut` checks every string against.
+const MAX_PATH: usize = 260;
+
+/// A path as Windows writes it.
+fn windows_path(path: &Path) -> String {
+    path.to_string_lossy().replace('/', "\\")
+}
+
+/// `FS::createShortcut`, Windows branch: `<file>.lnk` to `target` with
+/// `args`, started in the target's folder, with `icon`.
+fn write_lnk(file: &Path, target: &Path, args: &[String], icon: &Path) -> Result<PathBuf> {
+    let meta = std::fs::metadata(target).map_err(|_| anyhow!("Target file does not exist!"))?;
+    let absolute = std::path::absolute(target)?;
+    let target_text = windows_path(&absolute);
+    ensure!(target_text.encode_utf16().count() < MAX_PATH, "Target file path is too long!");
+    let icon_text = windows_path(icon);
+    ensure!(icon_text.encode_utf16().count() < MAX_PATH, "Icon path is too long!");
+    let mut destination = file.as_os_str().to_owned();
+    destination.push(".lnk");
+    let destination = PathBuf::from(destination);
+    ensure!(destination.to_string_lossy().encode_utf16().count() < MAX_PATH, "Destination path is too long!");
+    let arguments = quote_args(args, "\"", "\\\"", true);
+    ensure!(arguments.encode_utf16().count() < MAX_PATH, "Arguments string is too long!");
+    let link = lnk::ShellLink {
+        target: target_text,
+        arguments,
+        working_dir: absolute.parent().map(windows_path).unwrap_or_default(),
+        icon: icon_text,
+        attributes: lnk::FILE_ATTRIBUTE_ARCHIVE,
+        file_size: meta.len() as u32,
+        creation_time: meta.created().map(lnk::filetime).unwrap_or(0),
+        access_time: meta.accessed().map(lnk::filetime).unwrap_or(0),
+        write_time: meta.modified().map(lnk::filetime).unwrap_or(0),
+    };
+    std::fs::write(&destination, lnk::shell_link(&link)).with_context(|| format!("writing {}", destination.display()))?;
+    Ok(destination)
 }
 
 /// Writes a file and adds the executable bits (`setPermissions(… | ExeOwner |
@@ -628,10 +690,82 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
         assert_eq!(u32::from_be_bytes(icns[4..8].try_into().unwrap()) as usize, icns.len());
         // it exists already
         assert!(create_for(Platform::MacOs, data, "a", &request, &dir.path().join("Apps/A"), Path::new("/rl")).is_err());
-        // Windows: not yet, and nothing is left behind
-        assert!(create_for(Platform::Windows, data, "a", &request, &dir.path().join("W/A"), Path::new("C:/rl.exe")).is_err());
+        // Windows: no launcher there, and nothing is left behind
+        let error = create_for(Platform::Windows, data, "a", &request, &dir.path().join("W/A"), Path::new("C:/rl.exe")).unwrap_err();
+        assert!(format!("{error:#}").contains("Target file does not exist!"), "{error:#}");
         assert!(!root.join("icon.ico").exists());
         assert_eq!(tracked(data, "a").unwrap().len(), 1);
+    }
+
+    /// The fields of a `.lnk` (MS-SHLLINK): target, working dir, arguments, icon.
+    fn read_lnk(b: &[u8]) -> (u32, String, String, String, String) {
+        let u32_at = |at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        let u16_at = |at: usize| u16::from_le_bytes(b[at..at + 2].try_into().unwrap()) as usize;
+        let wide = |at: usize, n: usize| String::from_utf16(&(0..n).map(|i| u16_at(at + 2 * i) as u16).collect::<Vec<_>>()).unwrap();
+        let li = 76;
+        let base = li + u32_at(li + 28) as usize;
+        let len = (0..).find(|&i| u16_at(base + 2 * i) == 0).unwrap();
+        let target = wide(base, len);
+        let mut at = li + u32_at(li) as usize;
+        let mut strings = Vec::new();
+        for _ in 0..3 {
+            let n = u16_at(at);
+            strings.push(wide(at + 2, n));
+            at += 2 + 2 * n;
+        }
+        assert_eq!(&b[at..], &[0, 0, 0, 0]);
+        (u32_at(20), target, strings[0].clone(), strings[1].clone(), strings[2].clone())
+    }
+
+    #[test]
+    fn create_windows_shortcut() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = Some(dir.path());
+        let root = instance(dir.path(), "a", "name=A\nuuid=0123456789abcdef0123456789abcdef\n");
+        let app = dir.path().join("Program Files/rl/rl-gui.exe");
+        std::fs::create_dir_all(app.parent().unwrap()).unwrap();
+        std::fs::write(&app, b"MZ").unwrap();
+        let request = Request { name: "A - World".into(), icon_key: String::new(), extra_args: args(&["--world", "My World"]), target: Target::Desktop };
+        let path = create_for(Platform::Windows, data, "a", &request, &dir.path().join("Desktop/A - World"), &app).unwrap();
+        assert_eq!(path, dir.path().join("Desktop/A - World.lnk"));
+        let bytes = std::fs::read(&path).unwrap();
+        let (flags, target, working_dir, arguments, icon) = read_lnk(&bytes);
+        // HasLinkInfo | HasWorkingDir | HasArguments | HasIconLocation | IsUnicode
+        assert_eq!(flags, 0xF2);
+        assert_eq!(u32::from_le_bytes(bytes[52..56].try_into().unwrap()), 2); // FileSize of the target
+        let windows = |p: &Path| p.to_string_lossy().replace('/', "\\");
+        assert_eq!(target, windows(&app));
+        assert_eq!(working_dir, windows(app.parent().unwrap()));
+        // quoteArgs(args, "\"", "\\\"", true)
+        assert_eq!(arguments, r#"--launch 0123456789abcdef0123456789abcdef --world "My World""#);
+        assert_eq!(icon, windows(&root.join("icon.ico")));
+        let ico = std::fs::read(root.join("icon.ico")).unwrap();
+        assert_eq!(&ico[..4], &[0, 0, 1, 0]);
+        assert_eq!(tracked(data, "a").unwrap(), [Tracked { name: "A - World".into(), file_path: path, target: Target::Desktop }]);
+
+        // `MAX_PATH`: too long a destination fails and leaves no icon.
+        let long = dir.path().join("x".repeat(260));
+        let error = create_for(Platform::Windows, data, "a", &request, &long, &app).unwrap_err();
+        assert!(format!("{error:#}").contains("Destination path is too long!"), "{error:#}");
+        assert!(!root.join("icon.ico").exists());
+    }
+
+    #[test]
+    fn windows_locations() {
+        let env = |k: &str| match k {
+            "USERPROFILE" => Some(r"C:\Users\Zoë".to_owned()),
+            "APPDATA" => Some(r"C:\Users\Zoë\AppData\Roaming".to_owned()),
+            _ => None,
+        };
+        let l = Locations::of(Platform::Windows, &env, Path::new(""), &|_| None);
+        assert_eq!(l.desktop, Some(Path::new(r"C:\Users\Zoë").join("Desktop")));
+        assert_eq!(l.applications, Some(Path::new(r"C:\Users\Zoë\AppData\Roaming").join("Microsoft").join("Windows").join("Start Menu").join("Programs")));
+        // The applications menu gets a "<launcher> Instances" folder.
+        let file = file_path(Platform::Windows, &l, Target::Applications, "A:B").unwrap();
+        assert_eq!(file, l.applications.clone().unwrap().join(format!("{} Instances", crate::DISPLAY_NAME)).join("A-B"));
+        assert_eq!(suggested_other(Platform::Windows, &l, "A"), l.desktop.clone().unwrap().join("A.lnk"));
+        let none = Locations::of(Platform::Windows, &|_| None, Path::new(""), &|_| None);
+        assert!(file_path(Platform::Windows, &none, Target::Desktop, "A").is_err());
     }
 
     #[test]
