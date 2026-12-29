@@ -217,13 +217,20 @@ impl Modrinth {
     /// One page of results, best match first. Mods are filtered by loader; an
     /// empty `minecraft` means any version.
     pub async fn search(&self, kind: Kind, query: &str, minecraft: &str, loaders: &[&str], offset: usize) -> Result<Vec<Project>, Error> {
+        let minecraft: Vec<String> = Some(minecraft.to_owned()).filter(|m| !m.is_empty()).into_iter().collect();
+        self.search_any(kind, query, &minecraft, loaders, offset).await
+    }
+
+    /// [`Modrinth::search`] for projects made for any of the `minecraft` versions
+    /// (`createFacets`: one facet group with all of them); none = any version.
+    pub async fn search_any(&self, kind: Kind, query: &str, minecraft: &[String], loaders: &[&str], offset: usize) -> Result<Vec<Project>, Error> {
         let mut facets = Vec::new();
         let loaders = kind.loaders(loaders);
         if !loaders.is_empty() {
             facets.push(loaders.iter().map(|l| format!("categories:{l}")).collect());
         }
         if !minecraft.is_empty() {
-            facets.push(vec![format!("versions:{}", to_modrinth(minecraft))]);
+            facets.push(minecraft.iter().map(|m| format!("versions:{}", to_modrinth(m))).collect());
         }
         facets.push(vec![format!("project_type:{}", kind.project_type())]);
         let path = format!("/search?offset={offset}&limit={PAGE_SIZE}&query={}&index=relevance&facets={}", encode(query), encode(&json!(facets).to_string()));
@@ -237,9 +244,17 @@ impl Modrinth {
 
     /// Installable versions for the instance, newest first.
     pub async fn versions(&self, kind: Kind, project: &str, minecraft: &str, loaders: &[&str]) -> Result<Vec<Version>, Error> {
+        let minecraft: Vec<String> = Some(minecraft.to_owned()).filter(|m| !m.is_empty()).into_iter().collect();
+        self.versions_any(kind, project, &minecraft, loaders).await
+    }
+
+    /// [`Modrinth::versions`] made for any of the `minecraft` versions
+    /// (`getVersionsURL`: `game_versions=[…]`); none = any version.
+    pub async fn versions_any(&self, kind: Kind, project: &str, minecraft: &[String], loaders: &[&str]) -> Result<Vec<Version>, Error> {
         let mut path = format!("/project/{}/version?include_changelog=false", encode(project));
         if !minecraft.is_empty() {
-            path += &format!("&game_versions={}", encode(&json!([to_modrinth(minecraft)]).to_string()));
+            let names: Vec<String> = minecraft.iter().map(|m| to_modrinth(m)).collect();
+            path += &format!("&game_versions={}", encode(&json!(names).to_string()));
         }
         let loaders = kind.loaders(loaders);
         if kind == Kind::Mod || !loaders.is_empty() {

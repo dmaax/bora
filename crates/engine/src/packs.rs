@@ -67,6 +67,9 @@ pub struct Pack {
     pub enabled: bool,
     /// Folders cannot be disabled.
     pub is_folder: bool,
+    /// The bytes of `pack.png`, shown as the pack's icon; empty when there is
+    /// none. Shader packs have no icon (`ShaderPackFolderModel`).
+    pub icon: Vec<u8>,
 }
 
 /// What an instance has packs in, its worlds last.
@@ -122,6 +125,12 @@ pub fn list(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Vec<Pac
             },
             enabled: r.enabled,
             is_folder: r.kind == ResourceKind::Folder,
+            // `ResourcePackFolderModel`, `TexturePackFolderModel` and
+            // `DataPackFolderModel::data` (`Qt::DecorationRole`).
+            icon: match place.kind {
+                Kind::ShaderPack => Vec::new(),
+                _ => rl_resources::resourcepack::pack_png(&folder.dir().join(&r.file_name)).unwrap_or_default(),
+            },
         }
     };
     Ok(folder.resources().iter().filter(|r| is_pack(r)).map(pack).collect())
@@ -218,5 +227,15 @@ mod tests {
         let packs = list(data, "old", &Kind::TexturePack.into()).unwrap();
         let shown: Vec<_> = packs.iter().map(|p| (p.name.as_str(), p.description.as_str())).collect();
         assert_eq!(shown, [("Empty", "Not a texture pack: it has no pack.txt"), ("Folder", "line one\nline two")]);
+        assert!(packs.iter().all(|p| p.icon.is_empty()));
+        fs::write(game.join("texturepacks/Folder/pack.png"), b"png").unwrap();
+        let mut zip = zip::ZipWriter::new(fs::File::create(game.join("texturepacks/Zip.zip")).unwrap());
+        zip.start_file("pack.txt", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, b"zipped").unwrap();
+        zip.start_file("pack.png", zip::write::SimpleFileOptions::default()).unwrap();
+        std::io::Write::write_all(&mut zip, b"zipped png").unwrap();
+        zip.finish().unwrap();
+        let icons: Vec<_> = list(data, "old", &Kind::TexturePack.into()).unwrap().into_iter().map(|p| (p.name, p.icon)).collect();
+        assert_eq!(icons, [("Empty".into(), Vec::new()), ("Folder".into(), b"png".to_vec()), ("Zip".into(), b"zipped png".to_vec())]);
     }
 }

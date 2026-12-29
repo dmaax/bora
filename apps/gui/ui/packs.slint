@@ -7,6 +7,8 @@ export struct PackRow {
     description: string,
     enabled: bool,
     is-folder: bool,
+    // pack.png; empty when there is none.
+    icon: image,
 }
 
 // Resource packs, texture packs, shader packs and data packs of the selected instance.
@@ -15,7 +17,8 @@ export component PacksPage inherits VerticalLayout {
     in-out property <int> place;
     in property <[PackRow]> packs;
     in property <string> message;
-    in property <bool> downloadable: true;
+    // Shader packs have no pack.png.
+    in property <bool> with-icons;
     in-out property <int> selected: -1;
     callback action(PackAction);
     callback toggle(int);
@@ -31,8 +34,8 @@ export component PacksPage inherits VerticalLayout {
             horizontal-stretch: 1;
             selected => { root.action(PackAction.refresh); }
         }
-        Button { text: "Download…"; enabled: root.places.length > 0 && root.downloadable; clicked => { root.action(PackAction.download); } }
-        Button { text: "Check for updates"; enabled: root.places.length > 0 && root.downloadable; clicked => { root.action(PackAction.update); } }
+        Button { text: "Download…"; enabled: root.places.length > 0; clicked => { root.action(PackAction.download); } }
+        Button { text: "Check for updates"; enabled: root.places.length > 0; clicked => { root.action(PackAction.update); } }
         Button { text: "Delete…"; enabled: root.selected >= 0 && root.selected < root.packs.length; clicked => { root.action(PackAction.delete); } }
         Button { text: "Refresh"; enabled: root.places.length > 0; clicked => { root.action(PackAction.refresh); } }
     }
@@ -54,6 +57,14 @@ export component PacksPage inherits VerticalLayout {
                     checked: p.enabled;
                     enabled: !p.is-folder;
                     toggled => { root.toggle(i); }
+                }
+                if root.with-icons: Image {
+                    source: p.icon;
+                    width: 32px;
+                    height: 32px;
+                    y: (parent.height - self.height) / 2;
+                    image-fit: contain;
+                    opacity: p.enabled ? 1 : 0.5;
                 }
                 VerticalLayout {
                     alignment: center;

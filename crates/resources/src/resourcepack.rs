@@ -126,6 +126,28 @@ pub fn texture_pack(path: &Path) -> Option<String> {
     }
 }
 
+/// The `pack.png` of a resource, texture or data pack (`processPackPNG`,
+/// read at `ProcessingLevel::Full` for the icon of the pack lists): the file at
+/// the root of the folder or the first entry named exactly `pack.png` in the
+/// zip. `None` when there is none; whether it is a valid image is up to the caller.
+pub fn pack_png(path: &Path) -> Option<Vec<u8>> {
+    match classify(path) {
+        ResourceKind::Folder => {
+            let png = path.join("pack.png");
+            png.is_file().then(|| std::fs::read(&png).ok()).flatten()
+        }
+        ResourceKind::ZipFile => {
+            let file = std::fs::File::open(path).ok()?;
+            let mut zip = zip::ZipArchive::new(std::io::BufReader::new(file)).ok()?;
+            let mut entry = zip.by_name("pack.png").ok()?;
+            let mut data = Vec::new();
+            std::io::Read::read_to_end(&mut entry, &mut data).ok()?;
+            Some(data)
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -433,3 +433,20 @@ async fn export_looks_up_unknown_files() {
     assert_eq!(file["downloads"], serde_json::json!(["https://cdn.modrinth.com/data/mOgUt4GM/versions/7iGb2ltH/modmenu-13.0.3.jar"]));
     assert_eq!((file["fileSize"].as_i64(), file["hashes"]["sha1"].as_str()), (Some(1050777), Some("4cab0014a7223c6988fde70064579dc66ef8f000")));
 }
+
+#[tokio::test]
+async fn texture_packs_search_resource_packs_of_old_versions() {
+    // `TexturePackResourceModel`: Modrinth's resource packs, with one facet
+    // group of all the versions (`getGameVersionsArray`), and the same versions
+    // for the project's versions (`getVersionsURL`).
+    let (api, log) = server().await;
+    let old = ["1.5.2".to_owned(), "1.6 Pre-Release 1".to_owned(), "b1.7.3".to_owned()];
+    api.search_any(Kind::TexturePack, "", &old, &["fabric"], 25).await.unwrap();
+    let _ = api.versions_any(Kind::TexturePack, MOD_MENU, &old, &["fabric"]).await.unwrap();
+    let decode = |s: &str| s.replace("%22", "\"").replace("%5B", "[").replace("%5D", "]").replace("%3A", ":").replace("%2C", ",");
+    let log = log.lock().unwrap();
+    let search = decode(&log[0]);
+    assert!(search.starts_with("/search?offset=25&limit=25&query=&index=relevance&"), "{search}");
+    assert!(search.ends_with(r#"facets=[["versions:1.5.2","versions:1.6-pre1","versions:b1.7.3"],["project_type:resourcepack"]]"#), "{search}");
+    assert_eq!(decode(&log[1]), format!(r#"/project/{MOD_MENU}/version?include_changelog=false&game_versions=["1.5.2","1.6-pre1","b1.7.3"]"#));
+}

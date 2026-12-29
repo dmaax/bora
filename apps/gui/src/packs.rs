@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use rl_engine::packs::{self, Pack, Place};
 use rl_engine::resources::Kind;
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::downloads::Selected;
 use crate::{MainWindow, PackAction, PackRow};
@@ -31,6 +31,14 @@ pub fn place(state: &Shared) -> Place {
     state.borrow().place.clone().unwrap_or(Kind::ResourcePack.into())
 }
 
+/// `pack.png`, as Prism shows it: 32×32, keeping the aspect ratio. None when
+/// it is not a valid image.
+fn icon(png: &[u8]) -> Image {
+    let Ok(image) = image::load_from_memory(png) else { return Image::default() };
+    let image = image.thumbnail(32, 32).into_rgba8();
+    Image::from_rgba8(SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(image.as_raw(), image.width(), image.height()))
+}
+
 fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Selected>) {
     let id = instance.map(|i| i.id).unwrap_or_default();
     let chosen = usize::try_from(ui.get_pack_place()).ok().and_then(|i| state.places.get(i)).cloned().or(state.place.take());
@@ -47,7 +55,7 @@ fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Sele
     }
     ui.set_pack_place(index as i32);
     let place = places.get(index).cloned();
-    ui.set_packs_downloadable(place.as_ref().is_none_or(|p| p.kind != Kind::TexturePack));
+    ui.set_packs_with_icons(place.as_ref().is_some_and(|p| p.kind != Kind::ShaderPack));
     let found = place.as_ref().map_or(Ok(Vec::new()), |p| packs::list(Some(dir), &id, p));
     let found = found.unwrap_or_else(|e| {
         error = Some(e);
@@ -56,7 +64,7 @@ fn refresh(ui: &MainWindow, state: &mut State, dir: &Path, instance: Option<Sele
     if (&id, &place, &found) != (&state.instance, &state.place, &state.packs) {
         ui.set_pack_selected(-1);
     }
-    let row = |p: &Pack| PackRow { name: p.name.as_str().into(), description: p.description.as_str().into(), enabled: p.enabled, is_folder: p.is_folder };
+    let row = |p: &Pack| PackRow { name: p.name.as_str().into(), description: p.description.as_str().into(), enabled: p.enabled, is_folder: p.is_folder, icon: icon(&p.icon) };
     ui.set_packs(ModelRc::new(VecModel::from(found.iter().map(row).collect::<Vec<_>>())));
     let empty = if found.is_empty() && place.is_some() { "No packs" } else { "" };
     ui.set_packs_message(error.map_or_else(|| empty.into(), |e| format!("{e:#}").into()));
@@ -88,7 +96,6 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
             return;
         }
         match action {
-            PackAction::Download | PackAction::Update if place(&shared).kind == Kind::TexturePack => {}
             PackAction::Download => ui.invoke_open_download(false),
             PackAction::Update => ui.invoke_open_updates(false),
             _ => {

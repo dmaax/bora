@@ -22,6 +22,16 @@ pub struct Catalog {
     release_types: Vec<String>,
 }
 
+/// `TexturePackResourceModel::createSearchArguments`: texture packs are for
+/// every Minecraft version up to `maximumTexturePackVersion` (1.6), whatever
+/// the instance's version. Without the version list, any version (as Prism,
+/// which "falls back to showing all entries").
+async fn texture_pack_versions(data: &Path) -> Vec<String> {
+    let Ok(list) = crate::create::versions(Some(data), crate::create::MINECRAFT).await else { return Vec::new() };
+    let newest = rl_meta::version::Version::new("1.6");
+    list.versions.iter().filter(|v| rl_meta::version::Version::new(&v.version) <= newest).map(|v| v.version.clone()).collect()
+}
+
 impl Catalog {
     /// For modpacks, `instance` is the one to update, or empty.
     pub fn open(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Catalog> {
@@ -60,18 +70,23 @@ impl Catalog {
         Ok(Target { kind: place.kind, folder, minecraft, loaders })
     }
 
-    /// The version to filter by. Shaders rarely list all the versions they work with.
-    fn minecraft(&self) -> &str {
-        if self.target.kind == Kind::ShaderPack { "" } else { &self.target.minecraft }
+    /// The versions to filter by; none = any. Shaders rarely list all the
+    /// versions they work with.
+    async fn minecraft(&self) -> Vec<String> {
+        match self.target.kind {
+            Kind::ShaderPack => Vec::new(),
+            Kind::TexturePack => texture_pack_versions(&self.data).await,
+            _ => Some(self.target.minecraft.clone()).filter(|m| !m.is_empty()).into_iter().collect(),
+        }
     }
 
     pub async fn search(&self, query: &str, offset: usize) -> Result<Vec<Project>> {
-        Ok(self.api.search(self.target.kind, query, self.minecraft(), &self.target.loaders, offset).await?)
+        Ok(self.api.search_any(self.target.kind, query, &self.minecraft().await, &self.target.loaders, offset).await?)
     }
 
     /// Versions that fit the instance, newest first.
     pub async fn versions(&self, project: &str) -> Result<Vec<Version>> {
-        Ok(self.api.versions(self.target.kind, project, self.minecraft(), &self.target.loaders).await?)
+        Ok(self.api.versions_any(self.target.kind, project, &self.minecraft().await, &self.target.loaders).await?)
     }
 
     /// Creates an instance from a modpack. `progress` gets finished and total files.
@@ -135,5 +150,27 @@ impl Catalog {
             bail!("{} (installed: {installed})", problems.join("; "));
         }
         Ok(done.names)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[tokio::test]
+    async fn texture_packs_are_for_versions_up_to_1_6() {
+        let dir = tempfile::tempdir().unwrap();
+        // Nothing listens here: the version list of the last time is used.
+        std::fs::write(dir.path().join("prismlauncher.cfg"), "[General]\nConfigVersion=1.3\nMetaURLOverride=http://127.0.0.1:9/\nNetworkRetryLimit=0\n").unwrap();
+        assert!(super::texture_pack_versions(dir.path()).await.is_empty(), "no list: any version");
+        let meta = dir.path().join("meta/net.minecraft");
+        std::fs::create_dir_all(&meta).unwrap();
+        let versions = ["1.7.2", "13w16a", "1.6.1", "1.6", "1.5.2", "b1.7.3", "rd-132211"];
+        let entries: Vec<String> = versions.iter().map(|v| format!(r#"{{"version":"{v}","releaseTime":"2013-01-01T00:00:00+00:00"}}"#)).collect();
+        let list = format!(r#"{{"formatVersion":1,"uid":"net.minecraft","versions":[{}]}}"#, entries.join(","));
+        std::fs::write(meta.join("index.json"), &list).unwrap();
+        let sha = rl_net::checksum::digest_hex(rl_net::Algorithm::Sha256, list.as_bytes());
+        std::fs::write(dir.path().join("meta/index.json"), format!(r#"{{"formatVersion":1,"packages":[{{"uid":"net.minecraft","sha256":"{sha}"}}]}}"#)).unwrap();
+        // `Version`'s ordering puts the letters of "b1.7.3" and "rd-132211" after
+        // the digits of "1.6", so Prism leaves the betas and alphas out too.
+        assert_eq!(super::texture_pack_versions(dir.path()).await, ["1.6", "1.5.2"]);
     }
 }
