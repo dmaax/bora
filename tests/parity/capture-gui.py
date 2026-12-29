@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Turn a GUI oracle run (tests/parity/run-gui.sh) into golden fixtures:
+  python3 -I tests/parity/capture-gui.py <out> <dest> <scenario>
+dest/input     the files the scenario made for Prism (prepare.py)
+dest/before    the scenario's data template
+dest/after     instances/ (every file; .tmp staging left out), icons/, and home/
+               (desktop entries, applications menu) as Prism left them
+dest/tree.txt  those files with their sizes
+dest/errors/   the text of error boxes the scenario copied (<case>.error)"""
+import shutil, sys
+from pathlib import Path
+
+def copytree(src: Path, dst: Path, skip=()):
+    for p in sorted(src.rglob("*")):
+        rel = p.relative_to(src)
+        if rel.parts[0] in skip or p.is_dir():
+            continue
+        (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(p, dst / rel)
+
+def main(out: Path, dest: Path, scenario: Path):
+    for sub in ("input", "before", "after", "errors"):
+        if (dest / sub).exists():
+            shutil.rmtree(dest / sub)
+    dest.mkdir(parents=True, exist_ok=True)
+    copytree(out / "input", dest / "input")
+    copytree(scenario / "data", dest / "before")
+    data = out / "data"
+    copytree(data / "instances", dest / "after" / "instances", skip=(".tmp", ".keep"))
+    if (data / "icons").is_dir():
+        copytree(data / "icons", dest / "after" / "icons")
+    copytree(out / "home", dest / "after" / "home")
+    tree = []
+    for p in sorted((dest / "after").rglob("*")):
+        rel = p.relative_to(dest / "after")
+        tree.append(f"{rel}/" if p.is_dir() else f"{rel} {p.stat().st_size}")
+    (dest / "tree.txt").write_text("\n".join(tree) + "\n")
+    for e in sorted(out.glob("*.error")):
+        (dest / "errors").mkdir(exist_ok=True)
+        shutil.copyfile(e, dest / "errors" / e.name)
+    print(f"wrote {dest}: {len(tree)} entries, {len(list(out.glob('*.error')))} error(s)")
+
+if __name__ == "__main__":
+    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
