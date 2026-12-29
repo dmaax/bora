@@ -57,6 +57,43 @@ export component Cat inherits Rectangle {
     }
 }
 
+// The theme and icon rows of `ui/widgets/AppearanceWidget.ui`: all the setup
+// wizard's Appearance page shows (`AppearanceWidget(themesOnly = true)`).
+export component ThemeFields inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: @tr("AppearanceWidget" => "Theme:"); width: 90px; color: Theme.muted; vertical-alignment: center; }
+        ComboBox {
+            model: AppearanceState.themes;
+            current-index <=> AppearanceState.theme;
+            selected => { AppearanceState.changed(AppearanceField.theme); }
+        }
+        Button { text: @tr("AppearanceWidget" => "Open Folder"); clicked => { AppearanceState.open-folder(0); } }
+    }
+    if AppearanceState.theme-note != "": Text {
+        text: AppearanceState.theme-note;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: @tr("AppearanceWidget" => "&Icons:"); width: 90px; color: Theme.muted; vertical-alignment: center; }
+        ComboBox {
+            model: AppearanceState.icon-themes;
+            current-index <=> AppearanceState.icon-theme;
+            selected => { AppearanceState.changed(AppearanceField.icon-theme); }
+        }
+        Button { text: @tr("AppearanceWidget" => "Open Folder"); clicked => { AppearanceState.open-folder(1); } }
+    }
+    Text {
+        text: "The icon theme is saved for Prism; this launcher has no toolbar icons yet.";
+        color: Theme.faded;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+}
+
 export component AppearanceDialog inherits Rectangle {
     background: #000000aa;
     TouchArea { }
@@ -75,37 +112,7 @@ export component AppearanceDialog inherits Rectangle {
                 font-weight: 800;
                 font-size: 15px;
             }
-            HorizontalLayout {
-                spacing: 8px;
-                Text { text: "Theme:"; width: 90px; color: Theme.muted; vertical-alignment: center; }
-                ComboBox {
-                    model: AppearanceState.themes;
-                    current-index <=> AppearanceState.theme;
-                    selected => { AppearanceState.changed(AppearanceField.theme); }
-                }
-                Button { text: "Open Folder"; clicked => { AppearanceState.open-folder(0); } }
-            }
-            if AppearanceState.theme-note != "": Text {
-                text: AppearanceState.theme-note;
-                color: Theme.muted;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                Text { text: "Icons:"; width: 90px; color: Theme.muted; vertical-alignment: center; }
-                ComboBox {
-                    model: AppearanceState.icon-themes;
-                    current-index <=> AppearanceState.icon-theme;
-                    selected => { AppearanceState.changed(AppearanceField.icon-theme); }
-                }
-                Button { text: "Open Folder"; clicked => { AppearanceState.open-folder(1); } }
-            }
-            Text {
-                text: "The icon theme is saved for Prism; this launcher has no toolbar icons yet.";
-                color: Theme.faded;
-                font-size: 11px;
-                wrap: word-wrap;
-            }
+            ThemeFields { }
             HorizontalLayout {
                 spacing: 8px;
                 Text { text: "Cat Pack:"; width: 90px; color: Theme.muted; vertical-alignment: center; }

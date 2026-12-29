@@ -27,6 +27,83 @@ export global LanguageState {
     callback cancel();
 }
 
+// `ui/widgets/LanguageSelectionWidget.cpp`: the languages, the help link and
+// the regional standards box; on the Language page and the setup wizard's.
+export component LanguageSelection inherits VerticalLayout {
+    spacing: 8px;
+    HorizontalLayout {
+        padding-left: 6px;
+        padding-right: 6px;
+        Text {
+            text: @tr("TranslationsModel" => "Language");
+            color: Theme.header-text;
+            font-weight: 700;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: @tr("TranslationsModel" => "Completeness");
+            color: Theme.header-text;
+            font-weight: 700;
+        }
+    }
+    ListView {
+        vertical-stretch: 1;
+        for row[i] in LanguageState.rows: Rectangle {
+            height: 26px;
+            background: i == LanguageState.current ? Theme.highlight : mod(i, 2) == 1 ? Theme.alternate-base : Theme.base;
+            TouchArea {
+                clicked => { LanguageState.select(i); }
+            }
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                Text {
+                    text: row.name;
+                    color: i == LanguageState.current ? Theme.highlighted-text : Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    horizontal-stretch: 1;
+                }
+                Text {
+                    text: row.completeness;
+                    color: i == LanguageState.current ? Theme.highlighted-text : Theme.muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+    if LanguageState.current >= 0 && LanguageState.current < LanguageState.rows.length: Text {
+        text: LanguageState.rows[LanguageState.current].details;
+        color: Theme.muted;
+        font-size: 11px;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text {
+            text: "Don't see your language or the quality is poor?";
+            color: Theme.text;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        Button {
+            text: "Help us with translations!";
+            clicked => { LanguageState.open-help(); }
+        }
+    }
+    CheckBox {
+        text: @tr("LanguageSelectionWidget" => "Use system regional standards");
+        checked <=> LanguageState.use-system-locale;
+        toggled => { LanguageState.system-locale-toggled(self.checked); }
+    }
+    if LanguageState.message != "": Text {
+        text: LanguageState.message;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+}
+
 export component LanguageDialog inherits Rectangle {
     background: Theme.window.with-alpha(0.67);
     TouchArea { }
@@ -45,77 +122,7 @@ export component LanguageDialog inherits Rectangle {
                 font-weight: 800;
                 font-size: 15px;
             }
-            HorizontalLayout {
-                padding-left: 6px;
-                padding-right: 6px;
-                Text {
-                    text: @tr("TranslationsModel" => "Language");
-                    color: Theme.header-text;
-                    font-weight: 700;
-                    horizontal-stretch: 1;
-                }
-                Text {
-                    text: @tr("TranslationsModel" => "Completeness");
-                    color: Theme.header-text;
-                    font-weight: 700;
-                }
-            }
-            ListView {
-                vertical-stretch: 1;
-                for row[i] in LanguageState.rows: Rectangle {
-                    height: 26px;
-                    background: i == LanguageState.current ? Theme.highlight : mod(i, 2) == 1 ? Theme.alternate-base : Theme.base;
-                    TouchArea {
-                        clicked => { LanguageState.select(i); }
-                    }
-                    HorizontalLayout {
-                        padding-left: 6px;
-                        padding-right: 6px;
-                        Text {
-                            text: row.name;
-                            color: i == LanguageState.current ? Theme.highlighted-text : Theme.text;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        Text {
-                            text: row.completeness;
-                            color: i == LanguageState.current ? Theme.highlighted-text : Theme.muted;
-                            vertical-alignment: center;
-                        }
-                    }
-                }
-            }
-            if LanguageState.current >= 0 && LanguageState.current < LanguageState.rows.length: Text {
-                text: LanguageState.rows[LanguageState.current].details;
-                color: Theme.muted;
-                font-size: 11px;
-                wrap: word-wrap;
-            }
-            HorizontalLayout {
-                spacing: 8px;
-                Text {
-                    text: "Don't see your language or the quality is poor?";
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    wrap: word-wrap;
-                    horizontal-stretch: 1;
-                }
-                Button {
-                    text: "Help us with translations!";
-                    clicked => { LanguageState.open-help(); }
-                }
-            }
-            CheckBox {
-                text: @tr("LanguageSelectionWidget" => "Use system regional standards");
-                checked <=> LanguageState.use-system-locale;
-                toggled => { LanguageState.system-locale-toggled(self.checked); }
-            }
-            if LanguageState.message != "": Text {
-                text: LanguageState.message;
-                color: Theme.warning;
-                wrap: word-wrap;
-            }
+            LanguageSelection { vertical-stretch: 1; }
             HorizontalLayout {
                 spacing: 8px;
                 alignment: end;
