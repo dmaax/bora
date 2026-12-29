@@ -36,6 +36,12 @@ fn shown(rows: &[Row], accounts: &[SharedString]) -> Vec<SettingRow> {
     rows.iter().enumerate().map(row).collect()
 }
 
+fn show_notice(ui: &MainWindow, rows: &[Row]) {
+    let notice = settings::memory_notice(rows);
+    ui.set_settings_notice(notice.map(|n| n.0).unwrap_or_default().into());
+    ui.set_settings_notice_red(notice.is_some_and(|n| n.1));
+}
+
 pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selected> + 'static) {
     // The instance being edited (`None` = the launcher).
     let state: Rc<RefCell<(Option<String>, Vec<Row>)>> = Rc::default();
@@ -69,11 +75,23 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                 ui.set_settings_hint(hint.into());
                 ui.set_settings_rows(ModelRc::new(VecModel::from(shown(&rows, &accounts))));
                 ui.set_settings_message("".into());
+                show_notice(&ui, &rows);
                 ui.set_show_settings(true);
                 *shared.borrow_mut() = (id, rows);
             }
             Err(e) => ui.set_status_text(format!("{e:#}").into()),
         }
+    });
+
+    // JavaSettingsWidget: the thresholds follow the spin boxes.
+    let (weak, shared) = (ui.as_weak(), state.clone());
+    ui.on_settings_edited(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let mut rows = shared.borrow().1.clone();
+        for (row, edited) in rows.iter_mut().zip(ui.get_settings_rows().iter()) {
+            row.text = edited.text.into();
+        }
+        show_notice(&ui, &rows);
     });
 
     let (weak, dir) = (ui.as_weak(), data.to_owned());

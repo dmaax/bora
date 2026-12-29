@@ -22,6 +22,7 @@ mod ftb;
 mod i18n;
 mod icons;
 mod java;
+mod lifecycle;
 mod manage;
 mod menus;
 mod migrate;
@@ -52,10 +53,18 @@ use slint::{ComponentHandle, Model, SharedString, VecModel};
 
 use list::{build_rows, rebuild_rows, Row};
 
-#[derive(Clone)]
 enum PumpMsg {
-    Row(ConsoleRow),
+    Row { id: String, row: ConsoleRow },
     Done { id: String, result: Result<i32, String> },
+    /// The launch task failed (`LaunchTask::emitFailed`).
+    Crashed(String),
+    /// A message box of the launch.
+    Ask(bora_engine::Question, tokio::sync::oneshot::Sender<bora_engine::Answer>),
+    /// CloseAfterLaunch: hide the main window, show it again.
+    Close,
+    Show,
+    /// QuitAfterGameStop
+    Quit,
 }
 
 /// Default data-dir resolution for the GUI (`--dir` arg or portable/env).
@@ -135,37 +144,63 @@ fn main() -> anyhow::Result<()> {
     let data = data_dir_from_args()?;
     // createSetupWizard decides before the translations index can set Language.
     let wizard = setup_wizard::plan(&data);
-    let kill: menus::Kill = Rc::default();
+    // Application.cpp: the launcher's log, before anything else is done.
+    bora_engine::applog::init(&data)?;
+    bora_engine::applog::info(&format!("Bora {}", env!("CARGO_PKG_VERSION")));
+    bora_engine::applog::info(&format!("Data dir: {}", data.display()));
+    bora_engine::applog::info("<> Paths set.");
     let icons: icons::Shared = Rc::new(RefCell::new(icons::Icons::load(&data)));
     let console = console::setup(&ui, &data);
+    let life = {
+        let entries = entries.clone();
+        let selected = move || entries.borrow().iter().find(|e| e.selected).map(|e| downloads::Selected { id: e.id.clone(), name: e.label.clone(), running: e.status == Status::Running });
+        lifecycle::setup(&ui, &data, Rc::new(selected))
+    };
+    lifecycle::refresh(&ui, &life, None);
     {
         let console = console.clone();
         let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
         let icons = icons.clone();
+        let life = life.clone();
         let _pump = slint::Timer::default();
         _pump.start(slint::TimerMode::Repeated, Duration::from_millis(50), move || {
-            let mut done: Option<(String, Result<i32, String>)> = None;
-            let mut lines = Vec::new();
+            let Some(ui) = weak.upgrade() else { return };
+            let mut done = Vec::new();
+            let mut lines: Vec<(String, ConsoleRow)> = Vec::new();
             while let Ok(msg) = line_rx.try_recv() {
                 match msg {
-                    PumpMsg::Row(row) => lines.push(row),
-                    PumpMsg::Done { id, result } => done = Some((id, result)),
+                    PumpMsg::Row { id, row } => lines.push((id, row)),
+                    PumpMsg::Done { id, result } => done.push((id, result)),
+                    PumpMsg::Crashed(id) => lifecycle::crashed(&life, &id),
+                    PumpMsg::Ask(question, reply) => lifecycle::ask_for_launch(&ui, &life, question, reply),
+                    PumpMsg::Close => lifecycle::close_windows(&ui, &life),
+                    PumpMsg::Show => lifecycle::show_window(&ui, &life),
+                    PumpMsg::Quit => lifecycle::quit(),
                 }
             }
-            console::push(&console, lines);
-            if let (Some((id, result)), Some(ui)) = (done, weak.upgrade()) {
-                ui.set_busy(false);
-                console::finished(&ui, &console, result.is_ok());
+            for group in lines.chunk_by(|a, b| a.0 == b.0) {
+                console::push(&console, &group[0].0, group.iter().map(|(_, row)| row.clone()));
+            }
+            for (id, result) in done {
+                let crashed = lifecycle::has_crashed(&life, &id);
+                lifecycle::finished(&life, &id);
+                console::finished(&ui, &console, &id, result.is_ok());
+                match &result {
+                    Ok(code) => bora_engine::applog::info(&format!("Instance {id} exited with code {code}")),
+                    Err(e) => bora_engine::applog::warning(&format!("Instance {id}: {e}")),
+                }
                 {
                     let mut list = entries.borrow_mut();
                     if let Some(e) = list.iter_mut().find(|e| e.id == id) {
-                        e.status = if result.is_ok() { Status::Idle } else { Status::Crashed };
+                        e.status = if crashed { Status::Crashed } else { Status::Idle };
                     }
                     rebuild_rows(&mut rows.borrow_mut(), &list);
                     ui.set_row_count(rows.borrow().len() as i32);
                     list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
+                    let picked = list.iter().find(|e| e.selected).map(|e| e.id.clone());
+                    lifecycle::refresh(&ui, &life, picked.as_deref());
                 }
                 ui.set_status_text(SharedString::from(match result {
                     Ok(code) => format!("Instance {id} exited with code {code}"),
@@ -261,6 +296,7 @@ fn main() -> anyhow::Result<()> {
         let details = details.clone();
         let data = data.clone();
         let icons = icons.clone();
+        let (console, life) = (console.clone(), life.clone());
         Rc::new(move |picked| {
             // Only instances that exist can be selected.
             let picked = picked.filter(|id| entries.borrow().iter().any(|e| e.id == *id));
@@ -275,6 +311,8 @@ fn main() -> anyhow::Result<()> {
                 ui.set_status_text(format!("{e:#}").into());
             }
             notes.show(&ui, picked);
+            console::show(&ui, &console, picked);
+            lifecycle::refresh(&ui, &life, picked);
             if let Some(id) = picked {
                 show_details(&ui, &details, &data, id);
                 let key = entries.borrow().iter().find(|e| e.id == id).map(|e| e.icon_key.clone()).unwrap_or_default();
@@ -302,7 +340,15 @@ fn main() -> anyhow::Result<()> {
         });
     }
     shortcut::setup(&ui, &data, selected.clone(), icons.clone());
-    menus::setup(&ui, &data, selected.clone(), kill.clone(), Rc::new(rebuild.clone()));
+    let kill: menus::Kill = {
+        let (weak, life, picked) = (ui.as_weak(), life.clone(), selected.clone());
+        Rc::new(move || {
+            if let (Some(ui), Some(instance)) = (weak.upgrade(), picked()) {
+                lifecycle::kill(&ui, &life, &instance.id);
+            }
+        })
+    };
+    menus::setup(&ui, &data, selected.clone(), kill, Rc::new(rebuild.clone()));
     i18n::setup(&ui, &data);
     tools::setup(&ui, &data);
     updater::setup(&ui, &data);
@@ -434,7 +480,12 @@ fn main() -> anyhow::Result<()> {
                 ui_handle.set_status_text(SharedString::from("No instance selected"));
                 return;
             };
-            ui_handle.set_busy(true);
+            // Application::launch: a running instance shows its console.
+            let Some(kill) = lifecycle::launched(&life, &id) else {
+                ui_handle.set_current_tab(0);
+                return;
+            };
+            bora_engine::applog::info(&format!("Launching instance {id}"));
             console::start(&ui_handle, &console, &id);
             ui_handle.set_status_text(SharedString::from(format!("Launching {id}…")));
             {
@@ -445,6 +496,7 @@ fn main() -> anyhow::Result<()> {
                 rebuild_rows(&mut rows.borrow_mut(), &list);
             }
             list::show(&ui_handle, &rows.borrow(), &mut icons.borrow_mut());
+            lifecycle::refresh(&ui_handle, &life, Some(&id));
 
             let player = accounts::player(&ui_handle);
             let mut opts = bora_engine::LaunchOptions {
@@ -455,13 +507,13 @@ fn main() -> anyhow::Result<()> {
                 jars: None,
                 join_server: (!join.is_empty()).then(|| join.into()),
                 join_world: (!world.is_empty()).then(|| world.into()),
-                kill: Some(bora_engine::CancellationToken::new()),
+                kill: Some(kill),
             };
-            *kill.borrow_mut() = opts.kill.clone();
             let line_tx = line_tx.clone();
             let done_tx = line_tx.clone();
+            let sink_id = id.clone();
             std::thread::spawn(move || {
-                let sink: std::sync::Arc<dyn bora_engine::EventSink> = std::sync::Arc::new(ChannelSink { tx: line_tx });
+                let sink: std::sync::Arc<dyn bora_engine::EventSink> = std::sync::Arc::new(ChannelSink { tx: std::sync::Mutex::new(line_tx), id: sink_id });
                 let errors = sink.clone();
                 let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
                     bora_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
@@ -497,7 +549,11 @@ fn main() -> anyhow::Result<()> {
         }
     });
 
-    ui.run()?;
+    // The window may be hidden and shown again (CloseAfterLaunch); the
+    // launcher quits when it is closed with nothing running (lifecycle.rs).
+    ui.show()?;
+    slint::run_event_loop_until_quit()?;
+    bora_engine::applog::info("Bora quit.");
     Ok(())
 }
 
@@ -547,16 +603,22 @@ fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path,
     ui.set_details_title(SharedString::from(format!("Instance {id}")));
 }
 
-/// The GUI's `EventSink`: console lines go through a channel into the event loop.
+/// The GUI's `EventSink` for one launch: lines and events go through a
+/// channel into the event loop.
 struct ChannelSink {
-    tx: std::sync::mpsc::Sender<PumpMsg>,
+    tx: std::sync::Mutex<std::sync::mpsc::Sender<PumpMsg>>,
+    id: String,
 }
 
 impl ChannelSink {
+    fn send(&self, msg: PumpMsg) {
+        let _ = self.tx.lock().unwrap_or_else(|e| e.into_inner()).send(msg);
+    }
+
     /// Every row is one line high.
     fn rows(&self, text: &str, level: i32) {
         for text in text.split('\n') {
-            let _ = self.tx.send(PumpMsg::Row(ConsoleRow { text: text.into(), level }));
+            self.send(PumpMsg::Row { id: self.id.clone(), row: ConsoleRow { text: text.into(), level } });
         }
     }
 }
@@ -568,7 +630,23 @@ impl bora_engine::EventSink for ChannelSink {
     fn game_line(&self, _instance: &str, line: bora_api::LogLine) {
         self.rows(&line.text, api_level_index(line.level));
     }
-    fn crashed(&self, _instance: &str) {}
+    fn crashed(&self, instance: &str) {
+        self.send(PumpMsg::Crashed(instance.to_owned()));
+    }
+    fn ask(&self, question: bora_engine::Question) -> tokio::sync::oneshot::Receiver<bora_engine::Answer> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(PumpMsg::Ask(question, tx));
+        rx
+    }
+    fn close_windows(&self, _instance: &str) {
+        self.send(PumpMsg::Close);
+    }
+    fn show_main_window(&self, _instance: &str) {
+        self.send(PumpMsg::Show);
+    }
+    fn quit(&self, _instance: &str) {
+        self.send(PumpMsg::Quit);
+    }
 }
 
 pub(crate) fn api_level_index(l: bora_api::MessageLevel) -> i32 {

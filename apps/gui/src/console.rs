@@ -6,7 +6,7 @@
 //! window (D-032).
 
 use std::cell::RefCell;
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -169,16 +169,23 @@ pub fn find_next<'a>(lines: impl Iterator<Item = &'a str>, cursor: Cursor, what:
     find_from(&lines, &what, restart, reverse)
 }
 
-/// The console of the last launch.
+/// The log of one instance's last launch (`LaunchTask::getLogModel`).
+struct Log {
+    model: LogModel,
+    settings: bora_engine::settings::Console,
+    /// The tab shown when the game was launched, for `AutoCloseConsole`.
+    tab_before: Option<i32>,
+}
+
+/// The console tab: the log of the selected instance. Every instance that
+/// was launched keeps its own (Prism: one console per instance window, D-046b).
 pub struct State {
-    /// `None` before the first launch, like a page without a launch task.
-    model: Option<LogModel>,
+    logs: HashMap<String, Log>,
+    /// The instance whose log is shown.
+    shown: Option<String>,
     cursor: Cursor,
     view: Rc<VecModel<ConsoleRow>>,
     data: PathBuf,
-    settings: Option<bora_engine::settings::Console>,
-    /// The tab shown when the game was launched, for `AutoCloseConsole`.
-    tab_before: Option<i32>,
     /// The X11 clipboard only serves its text while this lives.
     clipboard: Option<copypasta::ClipboardContext>,
 }
@@ -196,19 +203,36 @@ fn show_settings(ui: &MainWindow, settings: &bora_engine::settings::Console) {
 }
 
 impl State {
+    fn model(&mut self) -> Option<&mut LogModel> {
+        let id = self.shown.as_ref()?;
+        self.logs.get_mut(id).map(|l| &mut l.model)
+    }
+
+    /// A line of the shown log.
     fn append(&mut self, level: i32, text: String) {
-        let Some(model) = &mut self.model else { return };
+        let Some(id) = self.shown.clone() else { return };
+        self.append_to(&id, level, text);
+    }
+
+    fn append_to(&mut self, id: &str, level: i32, text: String) {
+        let shown = self.shown.as_deref() == Some(id);
+        let Some(log) = self.logs.get_mut(id) else { return };
+        let model = &mut log.model;
         let row = ConsoleRow { text: text.as_str().into(), level };
         match model.append(level, text) {
             Change::Dropped => return,
             Change::Pushed => {}
-            Change::Rotated => {
+            Change::Rotated if shown => {
                 self.view.remove(0);
                 self.cursor = match self.cursor.row {
                     0 => Cursor::default(),
                     row => Cursor { row: row - 1, ..self.cursor },
                 };
             }
+            Change::Rotated => {}
+        }
+        if !shown {
+            return;
         }
         // The overflow line replaces the one given.
         let last = model.lines().last().cloned();
@@ -228,15 +252,7 @@ fn now() -> String {
 pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
     let view = Rc::new(VecModel::<ConsoleRow>::default());
     ui.set_console(view.clone().into());
-    let state = Rc::new(RefCell::new(State {
-        model: None,
-        cursor: Cursor::default(),
-        view,
-        data: data.to_owned(),
-        settings: None,
-        tab_before: None,
-        clipboard: None,
-    }));
+    let state = Rc::new(RefCell::new(State { logs: HashMap::new(), shown: None, cursor: Cursor::default(), view, data: data.to_owned(), clipboard: None }));
     // AppearanceWidget: the font is a launcher setting.
     if let Ok(settings) = bora_engine::settings::console(Some(data), None) {
         show_settings(ui, &settings);
@@ -249,17 +265,15 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
         let state = &mut *state;
         match action {
             ConsoleAction::KeepUpdating => {
-                if let Some(model) = &mut state.model {
+                if let Some(model) = state.model() {
                     model.suspend(!ui.get_console_keep_updating());
                 }
             }
             ConsoleAction::Upload => {
                 // `LogPage::on_btnPaste_clicked`: the upload is noted in the log, then the log is uploaded.
-                if state.model.is_none() {
-                    return;
-                }
+                let Some(id) = state.shown.clone().filter(|id| state.logs.contains_key(id)) else { return };
                 state.append(LAUNCHER, format!("Log upload triggered at: {}", now()));
-                let text = state.model.as_ref().map(LogModel::to_plain_text).unwrap_or_default();
+                let text = state.model().map(|m| m.to_plain_text()).unwrap_or_default();
                 let shared = shared.clone();
                 let data = state.data.clone();
                 // The answer may come at once; the state is borrowed until this returns.
@@ -269,19 +283,19 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
                     crate::paste::upload(&ui, &data, "Minecraft Log", text, move |_, outcome| {
                         let mut state = shared.borrow_mut();
                         match outcome {
-                            crate::paste::Outcome::Uploaded(link) => state.append(LAUNCHER, format!("Log uploaded to: {link}")),
-                            crate::paste::Outcome::Failed(e) => state.append(ERROR, format!("Log upload failed: {e}")),
-                            crate::paste::Outcome::Canceled => state.append(ERROR, "Log upload canceled".into()),
+                            crate::paste::Outcome::Uploaded(link) => state.append_to(&id, LAUNCHER, format!("Log uploaded to: {link}")),
+                            crate::paste::Outcome::Failed(e) => state.append_to(&id, ERROR, format!("Log upload failed: {e}")),
+                            crate::paste::Outcome::Canceled => state.append_to(&id, ERROR, "Log upload canceled".into()),
                         }
                     });
                 });
             }
             ConsoleAction::Copy => {
-                if state.model.is_none() {
+                if state.model().is_none() {
                     return;
                 }
                 state.append(LAUNCHER, format!("Clipboard copy at: {}", now()));
-                let text = state.model.as_ref().map(LogModel::to_plain_text).unwrap_or_default();
+                let text = state.model().map(|m| m.to_plain_text()).unwrap_or_default();
                 if state.clipboard.is_none() {
                     state.clipboard = copypasta::ClipboardContext::new().ok();
                 }
@@ -294,14 +308,14 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
                 });
             }
             ConsoleAction::Clear => {
-                if let Some(model) = &mut state.model {
+                if let Some(model) = state.model() {
                     model.clear();
                     state.view.set_vec(Vec::new());
                     state.cursor = Cursor::default();
                 }
             }
             ConsoleAction::Find | ConsoleAction::FindPrevious => {
-                let Some(model) = &state.model else { return };
+                let Some(model) = state.shown.as_ref().and_then(|id| state.logs.get(id)).map(|l| &l.model) else { return };
                 let what = ui.get_console_search().to_string();
                 let reverse = action == ConsoleAction::FindPrevious;
                 let Some(found) = find_next(model.lines().map(|(_, l)| l.as_str()), state.cursor, &what, reverse) else { return };
@@ -317,55 +331,72 @@ pub fn setup(ui: &MainWindow, data: &Path) -> Shared {
 /// A launch starts: a new launch task has a new log (`LaunchTask::getLogModel`),
 /// which takes the page's "Keep updating" (`LogPage::UIToModelState`).
 pub fn start(ui: &MainWindow, state: &Shared, instance: &str) {
-    let mut state = state.borrow_mut();
-    let settings = bora_engine::settings::console(Some(&state.data), Some(instance)).ok();
-    let defaults = || bora_engine::settings::Console {
-        max_lines: 100_000,
-        overflow_stop: true,
-        show: false,
-        show_on_error: true,
-        auto_close: false,
-        font: "Monospace".into(),
-        font_size: 11,
-    };
-    let settings = settings.unwrap_or_else(defaults);
-    let mut model = LogModel::new(settings.max_lines, settings.overflow_stop);
-    model.suspend(!ui.get_console_keep_updating());
-    state.model = Some(model);
-    state.view.set_vec(Vec::new());
-    state.cursor = Cursor::default();
-    ui.set_console_found(-1);
-    ui.set_console_has_log(true);
-    show_settings(ui, &settings);
-    // LaunchController::launchInstance: ShowConsole opens the console.
-    let tab = ui.get_current_tab();
-    state.tab_before = (tab != 0).then_some(tab);
-    if settings.show {
-        ui.set_current_tab(0);
+    {
+        let mut state = state.borrow_mut();
+        let settings = bora_engine::settings::console(Some(&state.data), Some(instance)).ok();
+        let defaults = || bora_engine::settings::Console {
+            max_lines: 100_000,
+            overflow_stop: true,
+            show: false,
+            show_on_error: true,
+            auto_close: false,
+            font: "Monospace".into(),
+            font_size: 11,
+        };
+        let settings = settings.unwrap_or_else(defaults);
+        let mut model = LogModel::new(settings.max_lines, settings.overflow_stop);
+        model.suspend(!ui.get_console_keep_updating());
+        // LaunchController::launchInstance: ShowConsole opens the console.
+        let tab = ui.get_current_tab();
+        let tab_before = (tab != 0).then_some(tab);
+        if settings.show {
+            ui.set_current_tab(0);
+        }
+        state.logs.insert(instance.to_owned(), Log { model, settings, tab_before });
     }
-    state.settings = Some(settings);
+    show(ui, state, Some(instance));
 }
 
-/// Lines from the launch.
-pub fn push(state: &Shared, rows: impl IntoIterator<Item = ConsoleRow>) {
+/// The selected instance changed: its log is shown (none if it was not launched).
+pub fn show(ui: &MainWindow, state: &Shared, instance: Option<&str>) {
+    let mut state = state.borrow_mut();
+    let state = &mut *state;
+    state.shown = instance.map(str::to_owned);
+    state.cursor = Cursor::default();
+    let log = instance.and_then(|id| state.logs.get(id));
+    let rows: Vec<ConsoleRow> = log.map(|l| l.model.lines().map(|(level, text)| ConsoleRow { text: text.as_str().into(), level: *level }).collect()).unwrap_or_default();
+    state.view.set_vec(rows);
+    ui.set_console_found(-1);
+    ui.set_console_has_log(log.is_some());
+    if let Some(log) = log {
+        show_settings(ui, &log.settings);
+    }
+}
+
+/// Lines from the launch of `instance`.
+pub fn push(state: &Shared, instance: &str, rows: impl IntoIterator<Item = ConsoleRow>) {
     let mut state = state.borrow_mut();
     for row in rows {
-        state.append(row.level, row.text.into());
+        state.append_to(instance, row.level, row.text.into());
     }
 }
 
 /// The launch ended: `LaunchController::onFailed` shows the console
 /// (`ShowConsoleOnError`), `Application::controllerFinished` closes it after a
-/// success (`AutoCloseConsole`) — here, back to the tab shown at launch.
-pub fn finished(ui: &MainWindow, state: &Shared, succeeded: bool) {
+/// success (`AutoCloseConsole`) — here, back to the tab shown at launch. Only
+/// for the instance whose log is shown.
+pub fn finished(ui: &MainWindow, state: &Shared, instance: &str, succeeded: bool) {
     let state = state.borrow();
-    let Some(settings) = &state.settings else { return };
-    if !succeeded && settings.show_on_error {
+    if state.shown.as_deref() != Some(instance) {
+        return;
+    }
+    let Some(log) = state.logs.get(instance) else { return };
+    if !succeeded && log.settings.show_on_error {
         ui.set_current_tab(0);
     } else if succeeded
-        && settings.auto_close
+        && log.settings.auto_close
         && ui.get_current_tab() == 0
-        && let Some(tab) = state.tab_before
+        && let Some(tab) = log.tab_before
     {
         ui.set_current_tab(tab);
     }

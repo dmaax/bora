@@ -20,6 +20,11 @@ export component SettingsDialog inherits Rectangle {
     in property <[SettingRow]> rows;
     in property <string> hint;
     in property <string> message;
+    // The memory notice (`JavaSettingsWidget::updateThresholds`).
+    in property <string> notice;
+    in property <bool> notice-red;
+    // A number was typed.
+    callback edited();
     // ui/pages/global/AppearancePage: a page of the launcher's settings
     in property <bool> appearance;
     callback open-appearance();
@@ -88,7 +93,10 @@ export component SettingsDialog inherits Rectangle {
                             text: row.text;
                             enabled: on;
                             input-type: row.kind == SettingKind.number ? InputType.number : row.kind == SettingKind.secret ? InputType.password : InputType.text;
-                            edited(text) => { row.text = text; }
+                            edited(text) => {
+                                row.text = text;
+                                if row.kind == SettingKind.number { root.edited(); }
+                            }
                         }
                         if row.kind == SettingKind.lines: TextEdit {
                             text: row.text;
@@ -104,6 +112,11 @@ export component SettingsDialog inherits Rectangle {
                         }
                     }
                 }
+            }
+            if root.notice != "": Text {
+                text: root.notice;
+                color: root.notice-red ? Theme.error : Theme.warning;
+                wrap: word-wrap;
             }
             if root.message != "": Text {
                 text: root.message;

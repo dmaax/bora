@@ -1,0 +1,140 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox } from "std-widgets.slint";
+
+// 0 Yes/No, 1 "&Launch", 2 OK (bora_engine::Buttons)
+export enum QuestionButtons { yes-no, launch, ok }
+
+export struct ProfilerItem {
+    name: string,
+    enabled: bool,
+    checked: bool,
+}
+
+// The launch's message boxes (`EnsureAvailableMemory`, the profiler's
+// "Waiting.", `LaunchController::abort`'s "Kill Minecraft?"), one at a time,
+// and the profilers of the launch menu. Set and read by `src/lifecycle.rs`.
+export global LifecycleState {
+    in-out property <bool> question-shown: false;
+    in property <string> question-title;
+    in property <string> question-text;
+    in property <QuestionButtons> question-buttons;
+    in property <bool> question-default-yes;
+    // "" = no check box
+    in property <string> question-checkbox;
+    in-out property <bool> question-checked;
+    callback answer(/* yes */ bool);
+    // `MinecraftInstance::populateLaunchMenu`'s "Profilers"
+    in property <[ProfilerItem]> profilers;
+    callback open-launch-menu();
+    callback pick-profiler(int);
+}
+
+export component QuestionDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 520px);
+        height: min(root.height - 40px, layout.preferred-height);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        layout := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: LifecycleState.question-title;
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+                overflow: elide;
+            }
+            Text {
+                text: LifecycleState.question-text;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if LifecycleState.question-checkbox != "": CheckBox {
+                text: LifecycleState.question-checkbox;
+                checked <=> LifecycleState.question-checked;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: end;
+                if LifecycleState.question-buttons == QuestionButtons.yes-no: Button {
+                    text: "Yes";
+                    primary: LifecycleState.question-default-yes;
+                    clicked => { LifecycleState.answer(true); }
+                }
+                if LifecycleState.question-buttons == QuestionButtons.yes-no: Button {
+                    text: "No";
+                    primary: !LifecycleState.question-default-yes;
+                    clicked => { LifecycleState.answer(false); }
+                }
+                if LifecycleState.question-buttons == QuestionButtons.launch: Button {
+                    text: @tr("LaunchController" => "&Launch");
+                    primary: true;
+                    clicked => { LifecycleState.answer(true); }
+                }
+                if LifecycleState.question-buttons == QuestionButtons.ok: Button {
+                    text: "OK";
+                    primary: true;
+                    clicked => { LifecycleState.answer(true); }
+                }
+            }
+        }
+    }
+}
+
+// The launch button's menu (`actionLaunchInstance`'s QMenu): its "Profilers" section.
+export component LaunchMenuButton inherits Rectangle {
+    in property <bool> enabled: true;
+    min-width: button.min-width;
+    preferred-width: button.preferred-width;
+    min-height: button.min-height;
+    button := Button {
+        width: 100%;
+        height: 100%;
+        text: "▾";
+        enabled: root.enabled;
+        clicked => {
+            LifecycleState.open-launch-menu();
+            popup.show();
+        }
+    }
+    popup := PopupWindow {
+        x: root.width - 200px;
+        y: root.height;
+        width: 200px;
+        Rectangle {
+            background: Theme.window;
+            border-width: 1px;
+            border-color: Theme.border;
+            VerticalLayout {
+                padding: 4px;
+                Text {
+                    text: @tr("MinecraftInstance" => "Profilers");
+                    color: Theme.muted;
+                    font-size: 11px;
+                    height: 20px;
+                    x: 8px;
+                    vertical-alignment: center;
+                }
+                for p[i] in LifecycleState.profilers: item := TouchArea {
+                    height: 26px;
+                    enabled: p.enabled;
+                    clicked => { LifecycleState.pick-profiler(i); }
+                    Rectangle {
+                        background: item.has-hover && p.enabled ? Theme.highlight : transparent;
+                        Text {
+                            x: 8px;
+                            text: (p.checked ? "● " : "○ ") + p.name;
+                            color: p.enabled ? Theme.text : Theme.faded;
+                            vertical-alignment: center;
+                            height: 100%;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

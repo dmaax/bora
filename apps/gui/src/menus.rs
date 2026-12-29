@@ -6,15 +6,14 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
-use bora_engine::CancellationToken;
 use bora_engine::folders::Folder;
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
 use crate::downloads::Selected;
 use crate::{FolderEntry, MainWindow, MenusState};
 
-/// The running game's kill switch, set by the launch.
-pub type Kill = Rc<RefCell<Option<CancellationToken>>>;
+/// Kills the selected instance (`Application::kill`, after "Kill Minecraft?").
+pub type Kill = Rc<dyn Fn()>;
 
 /// The Folders entries' source texts in `ui/MainWindow.ui` (with mnemonics),
 /// for the translations.
@@ -65,16 +64,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         }
     });
 
-    let weak = ui.as_weak();
-    menus.on_kill(move || {
-        // Application::kill: the launch task is aborted.
-        if let Some(token) = kill.borrow().as_ref() {
-            token.cancel();
-            if let Some(ui) = weak.upgrade() {
-                ui.set_status_text("Killing the game…".into());
-            }
-        }
-    });
+    menus.on_kill(move || kill());
 
     // The instance "Change Group…" is about.
     let current: Rc<RefCell<String>> = Rc::default();

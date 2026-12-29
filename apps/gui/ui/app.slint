@@ -45,6 +45,8 @@ import { FolderEntry, FoldersButton, GroupDialog, MenusState } from "menus.slint
 export { FolderEntry, MenusState, ShortcutState }
 import { SetupWizard, SetupWizardState, WizardPage } from "setup-wizard.slint";
 export { SetupWizardState, WizardPage }
+import { LaunchMenuButton, LifecycleState, ProfilerItem, QuestionButtons, QuestionDialog } from "lifecycle.slint";
+export { LifecycleState, ProfilerItem, QuestionButtons }
 
 export struct InstanceRow {
     label: string,
@@ -92,6 +94,9 @@ export component MainWindow inherits Window {
     in property <int> row-count: 0;
     in property <bool> busy: false;
     in property <string> status-text: "";
+    // The status bar's permanent labels (MainWindow: m_statusLeft, m_statusCenter).
+    in property <string> status-instance: "No instance selected";
+    in property <string> status-center;
     in property <string> data-dir: "";
     in property <string> details-title: "";
     in property <[DetailRow]> details;
@@ -287,6 +292,10 @@ export component MainWindow inherits Window {
     in property <string> settings-hint;
     in property <[SettingRow]> settings-rows;
     in property <string> settings-message;
+    // JavaSettingsWidget's labelMaxMemNotice, red or the warning colour
+    in property <string> settings-notice;
+    in property <bool> settings-notice-red;
+    callback settings-edited();
     // the launcher's settings, not an instance's: they have an Appearance page
     in property <bool> settings-launcher;
     callback open-settings(/* of the selected instance, else the launcher */ bool);
@@ -688,10 +697,13 @@ export component MainWindow inherits Window {
                 padding: 4px;
                 spacing: 4px;
                 Button {
-                    text: root.busy ? "Launching…" : @tr("MainWindow" => "&Launch");
-                    enabled: !root.busy && (!root.plays-offline || root.offline-name != "");
+                    text: @tr("MainWindow" => "&Launch");
+                    enabled: root.has-instance && !root.busy && (!root.plays-offline || root.offline-name != "");
                     clicked => { root.launch-selected(); }
                     horizontal-stretch: 1;
+                }
+                LaunchMenuButton {
+                    enabled: root.has-instance;
                 }
                 Button {
                     text: @tr("MainWindow" => "&Kill");
@@ -1101,6 +1113,9 @@ export component MainWindow inherits Window {
         rows: root.settings-rows;
         hint: root.settings-hint;
         message: root.settings-message;
+        notice: root.settings-notice;
+        notice-red: root.settings-notice-red;
+        edited => { root.settings-edited(); }
         save => { root.save-settings(); }
         close => { root.show-settings = false; }
     }
@@ -1142,21 +1157,39 @@ export component MainWindow inherits Window {
     if UpdaterState.offer-shown: UpdateAvailableDialog { }
     if UpdaterState.message-shown: UpdaterMessage { }
 
-    // status bar (actionToggleStatusBar)
-    property <bool> status-shown: root.status-text != "" && AppearanceState.status-bar;
+    // status bar (actionToggleStatusBar): a message, then the selected
+    // instance's description and the total playtime (permanent widgets).
+    property <bool> status-shown: AppearanceState.status-bar;
     if root.status-shown: Rectangle {
         y: root.height - self.height;
         height: 22px;
         background: Theme.window;
         clip: true;  // only the first line of a long error
-        Text {
-            text: root.status-text;
-            color: Theme.muted;
-            font-size: 11px;
+        HorizontalLayout {
             x: 6px;
             y: 4px;
+            height: 14px;
             width: parent.width - 12px - (root.can-undo-delete ? 100px : 0px);
-            overflow: elide;
+            spacing: 12px;
+            if root.status-text != "": Text {
+                text: root.status-text;
+                color: Theme.muted;
+                font-size: 11px;
+                overflow: elide;
+                max-width: parent.width * 0.45;
+            }
+            Text {
+                text: root.status-instance;
+                color: Theme.muted;
+                font-size: 11px;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if root.status-center != "": Text {
+                text: root.status-center;
+                color: Theme.muted;
+                font-size: 11px;
+            }
         }
         if root.can-undo-delete: TouchArea {
             x: parent.width - self.width;
@@ -1170,4 +1203,6 @@ export component MainWindow inherits Window {
             }
         }
     }
+    // Over everything, the status bar included.
+    if LifecycleState.question-shown: QuestionDialog { }
 }
