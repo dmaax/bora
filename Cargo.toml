@@ -28,6 +28,7 @@ bora-resources = { path = "crates/resources" }
 bora-serverping = { path = "crates/serverping" }
 bora-migration = { path = "crates/migration" }
 bora-qm = { path = "crates/qm" }
+bora-update = { path = "crates/update" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"

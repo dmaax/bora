@@ -1,0 +1,33 @@
+[package]
+name = "bora-update"
+description = "Updater logic: GitHub-format releases, asset selection, minisign signatures, update lock and markers, install with backup and rollback (Prism's prismupdater)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+bora-meta.workspace = true
+bora-net.workspace = true
+bora-qsettings.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64.workspace = true
+jiff = "1"
+url = "2"
+tokio = { version = "1", features = ["rt", "macros"] }
+tokio-util.workspace = true
+# Signature checks (D-047a): Ed25519 (BSD-3-Clause) and BLAKE2b for minisign's pre-hashed mode (MIT/Apache-2.0).
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+blake2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util"] }
+
+[lints]
+workspace = true
