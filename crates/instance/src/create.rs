@@ -140,6 +140,9 @@ fn build_staged(staging: &Path, create: &VanillaCreate) -> Result<(), CreateErro
     let cfg_path = staging.join("instance.cfg");
     let mut inst = InstanceSettings::new(SettingsFile::load(&cfg_path, Flavor::native())?);
     let mut global = default_global(staging)?;
+    // `std::make_unique<MinecraftInstance>(…)` in `VanillaCreationTask::executeTask`:
+    // uuid and InstanceType, as for imports (oracle technic-import).
+    construct_minecraft_instance(&mut inst, &mut global)?;
 
     inst.set("name", create.name.as_str(), &mut global)?;
     inst.set("iconKey", create.icon_key.as_str(), &mut global)?;
@@ -239,6 +242,11 @@ mod tests {
         let path = create_vanilla(dir.path(), "test", &create).unwrap();
         assert!(path.join("instance.cfg").exists());
         assert!(path.join("mmc-pack.json").exists());
+        // MinecraftInstance's constructor: a uuid and InstanceType=OneSix
+        let cfg = std::fs::read_to_string(path.join("instance.cfg")).unwrap();
+        assert!(cfg.contains("InstanceType=OneSix\n"), "{cfg}");
+        let uuid = cfg.lines().find_map(|l| l.strip_prefix("uuid=")).expect("uuid");
+        assert_eq!(uuid.len(), 32, "{cfg}");
         let pack = crate::pack::PackProfileFile::parse(&std::fs::read(path.join("mmc-pack.json")).unwrap()).unwrap();
         assert_eq!(pack.components.len(), 1);
         assert_eq!(pack.components[0].uid, "net.minecraft");
