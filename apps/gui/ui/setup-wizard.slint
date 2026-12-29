@@ -1,0 +1,460 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox, LineEdit, ListView, SpinBox } from "std-widgets.slint";
+import { LanguageSelection } from "settings-language.slint";
+import { ThemeFields, AppearanceState } from "appearance.slint";
+import { JavaRow } from "java.slint";
+
+// The pages of `ui/setupwizard/*` (bora_engine::setup_wizard::Page).
+export enum WizardPage { language, java, auto-java, paste, theme, login }
+
+// The first-run setup wizard (`ui/setupwizard/SetupWizard.cpp`), set and read by
+// `src/setup_wizard.rs`; it covers the main window until it is finished (D-045).
+export global SetupWizardState {
+    in-out property <bool> shown: false;
+    in property <[WizardPage]> pages;
+    in property <int> current;
+    // the QWizardPage title and subtitle of the current page ("" = no header),
+    // and the rich-text headings of the forms, set from Rust (translated there)
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> auto-java-heading;
+    in property <string> login-heading;
+    // AutoJavaWizardPage and PasteWizardPage: the first radio button is checked
+    in-out property <bool> auto-java-enable: true;
+    in-out property <bool> paste-use-default: true;
+
+    // JavaWizardPage (`ui/widgets/JavaWizardWidget.cpp`)
+    in-out property <bool> java-auto-detect: true;
+    in-out property <bool> java-auto-download: true;
+    in-out property <int> java-min-mem: 512;
+    in-out property <int> java-max-mem: 4096;
+    in-out property <int> java-perm-gen: 128;
+    in property <bool> java-perm-gen-visible;
+    // updateThresholds: 0 good, 1 yellow, 2 bad, with its tool tip
+    in property <int> java-memory-level;
+    in property <string> java-memory-tip;
+    in property <[JavaRow]> java-rows;
+    in property <int> java-selected: -1;
+    in property <bool> java-loading;
+    // why the list is empty (no JavaCheck.jar…)
+    in property <string> java-list-error;
+    in-out property <string> java-path;
+    // setJavaStatus: 0 yellow (not set, pending), 1 good, 2 bad
+    in property <int> java-status;
+    in property <string> java-message;
+
+    // a message box over the wizard: 0 = OK, 1 = Yes / No / Help
+    in property <bool> box-shown;
+    in property <int> box-kind;
+    in property <string> box-title;
+    in property <string> box-text;
+
+    callback next();
+    callback back();
+    callback finish();
+    // the Escape key or closing the wizard: QDialog::reject
+    callback skip();
+    // QWizard::CustomButton1 on the Language and Java pages
+    callback refresh();
+    callback java-auto-changed();
+    callback java-memory-changed();
+    callback java-pick(int);
+    callback java-browse();
+    callback java-path-edited();
+    callback java-status-clicked();
+    // 0 = OK / Yes, 1 = No, 2 = Help
+    callback box-answer(int);
+    // LoginWizardPage: "Add Microsoft account"
+    callback login();
+}
+
+component Heading inherits Text {
+    color: Theme.text;
+    font-size: 18px;
+    font-weight: 600;
+    wrap: word-wrap;
+}
+
+component Line inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// A radio button (QRadioButton), drawn with the theme's colours.
+component Radio inherits HorizontalLayout {
+    in property <string> text;
+    in property <bool> checked;
+    spacing: 8px;
+    alignment: start;
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.muted;
+        background: Theme.base;
+        if root.checked: Rectangle {
+            width: 8px;
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.highlight;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+}
+
+component RadioRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> checked;
+    callback clicked();
+    height: 26px;
+    Radio {
+        text: root.text;
+        checked: root.checked;
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component StatusDot inherits Rectangle {
+    in property <int> level;
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background: root.level == 1 ? Theme.good : root.level == 2 ? Theme.error : Theme.warning;
+}
+
+component JavaPageView inherits VerticalLayout {
+    spacing: 8px;
+    // m_memoryGroupBox
+    Text { text: @tr("JavaWizardWidget" => "Memory"); color: Theme.text; font-weight: 700; }
+    GridLayout {
+        spacing: 6px;
+        Row {
+            Text { text: @tr("JavaWizardWidget" => "Minimum memory allocation:"); color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            SpinBox {
+                width: 160px;
+                minimum: 8;
+                maximum: 1048576;
+                step-size: 128;
+                value <=> SetupWizardState.java-min-mem;
+                edited => { SetupWizardState.java-memory-changed(); }
+            }
+            Text { text: "MiB"; color: Theme.muted; vertical-alignment: center; }
+        }
+        Row {
+            Text { text: @tr("JavaWizardWidget" => "Maximum memory allocation:"); color: Theme.text; vertical-alignment: center; }
+            SpinBox {
+                width: 160px;
+                minimum: 8;
+                maximum: 1048576;
+                step-size: 128;
+                value <=> SetupWizardState.java-max-mem;
+                edited => { SetupWizardState.java-memory-changed(); }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Text { text: "MiB"; color: Theme.muted; vertical-alignment: center; }
+                VerticalLayout { alignment: center; StatusDot { level: SetupWizardState.java-memory-level == 0 ? 1 : SetupWizardState.java-memory-level == 1 ? 0 : 2; } }
+            }
+        }
+        if SetupWizardState.java-perm-gen-visible: Row {
+            Text { text: "PermGen:"; color: Theme.text; vertical-alignment: center; }
+            SpinBox {
+                width: 160px;
+                minimum: 4;
+                maximum: 1048576;
+                step-size: 8;
+                value <=> SetupWizardState.java-perm-gen;
+            }
+            Text { text: "MiB"; color: Theme.muted; vertical-alignment: center; }
+        }
+    }
+    if SetupWizardState.java-memory-tip != "": Text {
+        text: SetupWizardState.java-memory-tip;
+        color: SetupWizardState.java-memory-level == 2 ? Theme.error : Theme.warning;
+        wrap: word-wrap;
+    }
+    // m_autoJavaGroupBox
+    Text { text: @tr("JavaWizardWidget" => "Autodetect Java"); color: Theme.text; font-weight: 700; }
+    CheckBox {
+        text: @tr("JavaWizardWidget" => "Auto-detect Java version");
+        checked <=> SetupWizardState.java-auto-detect;
+        toggled => {
+            if !self.checked { SetupWizardState.java-auto-download = false; }
+            SetupWizardState.java-auto-changed();
+        }
+    }
+    CheckBox {
+        text: @tr("JavaWizardWidget" => "Auto-download Mojang Java");
+        enabled: SetupWizardState.java-auto-detect;
+        checked <=> SetupWizardState.java-auto-download;
+        toggled => { SetupWizardState.java-auto-changed(); }
+    }
+    // With automatic downloads, the version list and the path are hidden.
+    if !SetupWizardState.java-auto-download: VerticalLayout {
+        spacing: 8px;
+        vertical-stretch: 1;
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 120px;
+            border-width: 1px;
+            border-color: Theme.border;
+            background: Theme.base;
+            ListView {
+                for java[i] in SetupWizardState.java-rows: Rectangle {
+                    height: 40px;
+                    background: i == SetupWizardState.java-selected ? Theme.highlight : (Math.mod(i, 2) == 1 ? Theme.alternate-base : Theme.base);
+                    TouchArea { clicked => { SetupWizardState.java-pick(i); } }
+                    VerticalLayout {
+                        alignment: center;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text {
+                            text: java.name;
+                            color: i == SetupWizardState.java-selected ? Theme.highlighted-text : Theme.text;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: java.path;
+                            color: i == SetupWizardState.java-selected ? Theme.highlighted-muted : Theme.muted;
+                            font-size: 11px;
+                            overflow: elide;
+                        }
+                    }
+                }
+            }
+            if SetupWizardState.java-loading || SetupWizardState.java-rows.length == 0: Text {
+                text: SetupWizardState.java-loading ? "…" : SetupWizardState.java-list-error != "" ? SetupWizardState.java-list-error : @tr("VersionListView" => "No versions are currently available.");
+                color: SetupWizardState.java-list-error != "" ? Theme.warning : Theme.muted;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                width: parent.width - 20px;
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            LineEdit {
+                text <=> SetupWizardState.java-path;
+                edited => { SetupWizardState.java-path-edited(); }
+            }
+            Button {
+                text: @tr("JavaWizardWidget" => "Browse");
+                clicked => { SetupWizardState.java-browse(); }
+            }
+            Rectangle {
+                width: 28px;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 3px;
+                StatusDot { level: SetupWizardState.java-status; }
+                TouchArea { clicked => { SetupWizardState.java-status-clicked(); } }
+            }
+        }
+    }
+    if SetupWizardState.java-auto-download: Rectangle { vertical-stretch: 1; }
+    if SetupWizardState.java-message != "": Text {
+        text: SetupWizardState.java-message;
+        color: Theme.warning;
+        wrap: word-wrap;
+    }
+}
+
+export component SetupWizard inherits Rectangle {
+    property <WizardPage> page: SetupWizardState.pages[SetupWizardState.current];
+    property <bool> last: SetupWizardState.current >= SetupWizardState.pages.length - 1;
+    background: Theme.window;
+    TouchArea { }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                SetupWizardState.skip();
+                return accept;
+            }
+            reject
+        }
+    }
+    VerticalLayout {
+        padding: 12px;
+        spacing: 10px;
+        // QWizard::ClassicStyle: the title and subtitle above the page
+        if SetupWizardState.title != "": VerticalLayout {
+            spacing: 4px;
+            Text {
+                text: SetupWizardState.title;
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 15px;
+            }
+            Text {
+                text: SetupWizardState.subtitle;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        if SetupWizardState.title != "": Line { }
+        VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 8px;
+            if root.page == WizardPage.language: LanguageSelection { vertical-stretch: 1; }
+            if root.page == WizardPage.java: JavaPageView { vertical-stretch: 1; }
+            // AutoJavaWizardPage.ui
+            if root.page == WizardPage.auto-java: VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                Heading { text: SetupWizardState.auto-java-heading; }
+                Text {
+                    text: @tr("AutoJavaWizardPage" => "We've added a feature to automatically download the correct Java version for each version of Minecraft (this can be changed in the Java Settings). Would you like to enable or disable this feature?");
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Line { }
+                RadioRow {
+                    text: @tr("AutoJavaWizardPage" => "Enable Auto-Download");
+                    checked: SetupWizardState.auto-java-enable;
+                    clicked => { SetupWizardState.auto-java-enable = true; }
+                }
+                RadioRow {
+                    text: @tr("AutoJavaWizardPage" => "Disable Auto-Download");
+                    checked: !SetupWizardState.auto-java-enable;
+                    clicked => { SetupWizardState.auto-java-enable = false; }
+                }
+            }
+            // PasteWizardPage.ui
+            if root.page == WizardPage.paste: VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    text: @tr("PasteWizardPage" => "The default paste service has changed to mclo.gs, please choose what you want to do with your settings.");
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Line { }
+                RadioRow {
+                    text: @tr("PasteWizardPage" => "Use new default service");
+                    checked: SetupWizardState.paste-use-default;
+                    clicked => { SetupWizardState.paste-use-default = true; }
+                }
+                RadioRow {
+                    text: @tr("PasteWizardPage" => "Keep previous settings");
+                    checked: !SetupWizardState.paste-use-default;
+                    clicked => { SetupWizardState.paste-use-default = false; }
+                }
+            }
+            // ThemeWizardPage: AppearanceWidget(themesOnly)
+            if root.page == WizardPage.theme: VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                ThemeFields { }
+                HorizontalLayout {
+                    alignment: start;
+                    Button { text: @tr("AppearanceWidget" => "Reload All"); clicked => { AppearanceState.reload(); } }
+                }
+                if AppearanceState.message != "": Text {
+                    text: AppearanceState.message;
+                    color: Theme.warning;
+                    wrap: word-wrap;
+                }
+            }
+            // LoginWizardPage.ui
+            if root.page == WizardPage.login: VerticalLayout {
+                spacing: 8px;
+                alignment: start;
+                Heading { text: SetupWizardState.login-heading; }
+                Text {
+                    text: @tr("LoginWizardPage" => "In order to play Minecraft, you must have at least one Microsoft account logged in. Do you want to log in now?");
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+                Line { }
+                Button {
+                    text: @tr("LoginWizardPage" => "Add Microsoft account");
+                    clicked => { SetupWizardState.login(); }
+                }
+            }
+        }
+        Line { }
+        // setButtonLayout: Refresh (Language and Java pages), stretch, Back, Next, Finish
+        HorizontalLayout {
+            spacing: 8px;
+            if root.page == WizardPage.language || root.page == WizardPage.java: Button {
+                text: @tr("SetupWizard" => "&Refresh");
+                clicked => { SetupWizardState.refresh(); }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Button {
+                text: @tr("SetupWizard" => "< &Back");
+                enabled: SetupWizardState.current > 0;
+                clicked => { SetupWizardState.back(); }
+            }
+            if !root.last: Button {
+                text: @tr("SetupWizard" => "&Next >");
+                primary: true;
+                clicked => { SetupWizardState.next(); }
+            }
+            if root.last: Button {
+                text: @tr("SetupWizard" => "&Finish");
+                primary: true;
+                clicked => { SetupWizardState.finish(); }
+            }
+        }
+    }
+
+    // CustomMessageBox::selectable over the wizard
+    if SetupWizardState.box-shown: Rectangle {
+        background: #000000aa;
+        TouchArea { }
+        Rectangle {
+            width: min(root.width - 40px, 480px);
+            height: box.preferred-height;
+            background: Theme.window;
+            border-width: 1px;
+            border-color: Theme.border;
+            box := VerticalLayout {
+                padding: 14px;
+                spacing: 10px;
+                Text {
+                    text: SetupWizardState.box-title;
+                    color: Theme.text;
+                    font-weight: 800;
+                    font-size: 15px;
+                }
+                TextInput {
+                    text: SetupWizardState.box-text;
+                    read-only: true;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    single-line: false;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: end;
+                    if SetupWizardState.box-kind == 0: Button {
+                        text: @tr("QPlatformTheme" => "OK");
+                        primary: true;
+                        clicked => { SetupWizardState.box-answer(0); }
+                    }
+                    if SetupWizardState.box-kind == 1: Button {
+                        text: @tr("QPlatformTheme" => "&Yes");
+                        clicked => { SetupWizardState.box-answer(0); }
+                    }
+                    if SetupWizardState.box-kind == 1: Button {
+                        text: @tr("QPlatformTheme" => "&No");
+                        primary: true;
+                        clicked => { SetupWizardState.box-answer(1); }
+                    }
+                    if SetupWizardState.box-kind == 1: Button {
+                        text: @tr("QPlatformTheme" => "Help");
+                        clicked => { SetupWizardState.box-answer(2); }
+                    }
+                }
+            }
+        }
+    }
+}

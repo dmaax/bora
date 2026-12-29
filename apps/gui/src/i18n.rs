@@ -160,6 +160,27 @@ fn install(ui: &MainWindow, data: &Path, key: &str) {
         eprintln!("Could not install the translations: {e}");
     }
     crate::menus::relabel(ui);
+    crate::setup_wizard::relabel(ui);
+}
+
+/// Lists the languages with the one in use selected (`LanguageSelectionWidget`);
+/// returns that language.
+pub fn show_languages(ui: &MainWindow, data: &Path) -> anyhow::Result<String> {
+    let state = ui.global::<LanguageState>();
+    let languages = translations::languages(Some(data))?;
+    let current = languages.list.iter().position(|l| l.key == languages.selected).map_or(-1, |i| i as i32);
+    state.set_rows(ModelRc::new(VecModel::from(rows(&languages))));
+    state.set_current(current);
+    state.set_use_system_locale(languages.use_system_locale);
+    let note = if languages.has_index { "" } else { "The list of languages has not been downloaded yet." };
+    state.set_message(note.into());
+    Ok(languages.selected)
+}
+
+/// The key of the selected row.
+pub fn selected_language(ui: &MainWindow) -> Option<String> {
+    let state = ui.global::<LanguageState>();
+    state.get_rows().iter().nth(usize::try_from(state.get_current()).ok()?).map(|r| r.key.to_string())
 }
 
 fn rows(languages: &Languages) -> Vec<LanguageRow> {
@@ -196,14 +217,20 @@ pub fn setup(ui: &MainWindow, data: &Path) {
         let (weak, dir) = (ui.as_weak(), data.to_owned());
         std::thread::spawn(move || {
             let result = crate::accounts::block_on(translations::refresh(Some(&dir), FILES_URL));
-            let _ = weak.upgrade_in_event_loop(move |ui| match result {
-                Ok(true) => {
-                    if let Ok(languages) = translations::languages(Some(&dir)) {
-                        install(&ui, &dir, &languages.selected);
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                match result {
+                    Ok(changed) => {
+                        // The file changed, or the index chose the system's language.
+                        if let Ok(languages) = translations::languages(Some(&dir))
+                            && (changed || languages.selected != saved)
+                        {
+                            install(&ui, &dir, &languages.selected);
+                        }
                     }
+                    Err(e) => eprintln!("Translations Index Download Failed: {e:#}"),
                 }
-                Ok(false) => {}
-                Err(e) => eprintln!("Translations Index Download Failed: {e:#}"),
+                // languageSettingChanged: the index may have chosen the system's language.
+                crate::setup_wizard::languages_changed(&ui, &dir);
             });
         });
     }
@@ -215,17 +242,10 @@ pub fn setup(ui: &MainWindow, data: &Path) {
     let (weak, dir, was) = (ui.as_weak(), data.to_owned(), opened.clone());
     state.on_open(move || {
         let Some(ui) = weak.upgrade() else { return };
-        let state = ui.global::<LanguageState>();
-        match translations::languages(Some(&dir)) {
-            Ok(languages) => {
-                let current = languages.list.iter().position(|l| l.key == languages.selected).map_or(-1, |i| i as i32);
-                state.set_rows(ModelRc::new(VecModel::from(rows(&languages))));
-                state.set_current(current);
-                state.set_use_system_locale(languages.use_system_locale);
-                let note = if languages.has_index { "" } else { "The list of languages has not been downloaded yet." };
-                state.set_message(note.into());
-                *was.borrow_mut() = languages.selected;
-                state.set_shown(true);
+        match show_languages(&ui, &dir) {
+            Ok(selected) => {
+                *was.borrow_mut() = selected;
+                ui.global::<LanguageState>().set_shown(true);
             }
             Err(e) => ui.set_status_text(format!("{e:#}").into()),
         }
@@ -263,8 +283,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
     state.on_save(move || {
         let Some(ui) = weak.upgrade() else { return };
         let state = ui.global::<LanguageState>();
-        let key = state.get_rows().iter().nth(state.get_current() as usize).map(|r| r.key.to_string());
-        let Some(key) = key else {
+        let Some(key) = selected_language(&ui) else {
             state.set_shown(false);
             return;
         };

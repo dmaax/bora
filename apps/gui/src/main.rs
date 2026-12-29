@@ -36,6 +36,7 @@ mod technic;
 mod tools;
 mod atlauncher;
 mod shortcut;
+mod setup_wizard;
 mod startup;
 mod worlds;
 mod list;
@@ -124,6 +125,8 @@ fn main() -> anyhow::Result<()> {
     let (line_tx, line_rx) = std::sync::mpsc::channel::<PumpMsg>();
     let startup = startup::parse(&std::env::args().collect::<Vec<_>>()).map_err(anyhow::Error::msg)?;
     let data = data_dir_from_args()?;
+    // createSetupWizard decides before the translations index can set Language.
+    let wizard = setup_wizard::plan(&data);
     let kill: menus::Kill = Rc::default();
     let icons: icons::Shared = Rc::new(RefCell::new(icons::Icons::load(&data)));
     let console = console::setup(&ui, &data);
@@ -469,10 +472,13 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
-    // ---- --launch (shortcuts): Application::performMainStartupAction ----
-    if let Some(launch) = &startup {
-        startup::launch(&ui, &startup_data, launch, &*startup_select);
-    }
+    // ---- the setup wizard, then --launch (shortcuts): Application::performMainStartupAction ----
+    let weak = ui.as_weak();
+    setup_wizard::setup(&ui, &startup_data.clone(), wizard, move || {
+        if let (Some(launch), Some(ui)) = (&startup, weak.upgrade()) {
+            startup::launch(&ui, &startup_data, launch, &*startup_select);
+        }
+    });
 
     ui.run()?;
     Ok(())

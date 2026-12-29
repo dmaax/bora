@@ -41,6 +41,8 @@ export { PasteState }
 import { ShortcutDialog, ShortcutState } from "shortcut.slint";
 import { FolderEntry, FoldersButton, GroupDialog, MenusState } from "menus.slint";
 export { FolderEntry, MenusState, ShortcutState }
+import { SetupWizard, SetupWizardState, WizardPage } from "setup-wizard.slint";
+export { SetupWizardState, WizardPage }
 
 export struct InstanceRow {
     label: string,
@@ -59,7 +61,8 @@ export struct DetailRow {
 }
 
 export component MainWindow inherits Window {
-    title: "Bora"; // product name, D-012
+    // product name, D-012; SetupWizard::retranslate while the wizard covers the window
+    title: SetupWizardState.shown ? @tr("SetupWizard" => "{} Quick Setup", "Bora") : "Bora";
     preferred-width: 1100px;
     preferred-height: 700px;
     min-width: 700px;
@@ -332,7 +335,7 @@ export component MainWindow inherits Window {
     property <bool> has-instance: root.details-title != "";
 
     // The menu bar of `ui/MainWindow.ui` (fileMenu … helpMenu).
-    if root.menu-bar-setting || root.menu-bar-alt: MenuBar {
+    if (root.menu-bar-setting || root.menu-bar-alt) && !SetupWizardState.shown: MenuBar {
         Menu {
             title: @tr("MainWindow" => "&File");
             MenuItem { title: @tr("MainWindow" => "Add Instanc&e..."); activated => { root.open-create(true); } }
@@ -870,6 +873,9 @@ export component MainWindow inherits Window {
         import => { root.show-create = false; root.open-import(); }
         close => { root.show-create = false; }
     }
+
+    // ---- setup wizard (src/setup_wizard.rs), below the accounts dialog it opens ----
+    if SetupWizardState.shown: SetupWizard { }
 
     // ---- accounts dialog ----
     if root.show-accounts: Rectangle {

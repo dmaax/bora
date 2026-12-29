@@ -88,6 +88,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
                     Ok(Some(name)) => {
                         refresh(&ui, &dir, Some(&name), false);
                         ui.set_status_text(format!("Logged in as {name}").into());
+                        crate::setup_wizard::logged_in(&ui, &dir, &name);
                     }
                     Ok(None) => {}
                     Err(e) => ui.set_account_error(format!("{e:#}").into()),

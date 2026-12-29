@@ -7,7 +7,7 @@
 //! The GUI (`apps/gui/src/setup_wizard.rs`) shows the pages; everything that
 //! decides or writes something is here.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use bora_config::GlobalSettings;
@@ -151,15 +151,20 @@ pub fn host_name() -> String {
 /// `FS::ResolveExecutable`: a name without `/` is looked up in `PATH`, anything
 /// else relative to the data directory (Prism's working directory); it must be an
 /// executable file.
-pub fn resolves(data: &Path, path: &str) -> bool {
+pub fn resolve_executable(data: &Path, path: &str) -> Option<PathBuf> {
     if path.is_empty() {
-        return false;
+        return None;
     }
     if !path.contains('/') && !Path::new(path).is_absolute() {
-        return crate::tools::find_executable(path, std::env::var_os("PATH").as_deref()).is_some();
+        return crate::tools::find_executable(path, std::env::var_os("PATH").as_deref());
     }
     let full = data.join(path);
-    full.is_file() && crate::tools::is_executable(&full)
+    (full.is_file() && crate::tools::is_executable(&full)).then_some(full)
+}
+
+/// `!FS::ResolveExecutable(path).isNull()`
+pub fn resolves(data: &Path, path: &str) -> bool {
+    resolve_executable(data, path).is_some()
 }
 
 /// `createSetupWizard` on this data directory: which pages are needed. Run it
