@@ -93,6 +93,8 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "", "Instances"),
     (Kind::Choice(&[("Name", "By name"), ("LastLaunch", "By last launched"), ("Playtime", "By total time played")]), "InstSortMode", "Sort"),
     (Kind::Check, "EditInstanceOnDoubleClick", "Double-click opens the instance's page instead of launching it"),
+    // LauncherPage.ui `preferMenuBarCheckBox`
+    (Kind::Check, "MenuBarInsteadOfToolBar", "Replace toolbar with menubar"),
     (Kind::Text, "IconsDir", "Instance icons folder"),
     (Kind::Group, "", "Java"),
     (Kind::Text, "JavaPath", "Java executable"),

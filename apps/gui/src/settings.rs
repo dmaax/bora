@@ -87,6 +87,7 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         match settings::save(Some(&dir), id.as_deref(), rows) {
             Ok(()) => {
                 ui.set_show_settings(false);
+                crate::appearance::settings_saved(&ui);
                 ui.invoke_refresh();
                 ui.set_status_text("Settings saved".into());
             }

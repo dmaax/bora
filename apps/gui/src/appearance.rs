@@ -10,7 +10,7 @@ use rl_engine::folders::Folder;
 use rl_engine::themes::{self, Appearance, CatFit, CatImage, CatPack, Change, Color, IconTheme, LogLevel, Palette, ThemeKind};
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
-use crate::{AppearanceField, AppearanceState, MainWindow, Theme};
+use crate::{AboutState, AppearanceField, AppearanceState, MainWindow, Theme};
 
 /// The built-in cats (`apps/gui/cats`, see its NOTICE), by `:/backgrounds/` name.
 const CATS: [(&str, &[u8]); 16] = [
@@ -244,6 +244,7 @@ fn show(ui: &MainWindow, s: &State, warnings: &[String]) {
     a.set_cat_fit(CatFit::ALL.iter().position(|f| *f == s.settings.cat_fit).unwrap_or(0) as i32);
     a.set_cat_image(cat_image(s));
     a.set_status_bar(s.settings.status_bar);
+    ui.set_menu_bar_setting(s.settings.menu_bar);
     a.set_message(warnings.join("\n").into());
 }
 
@@ -285,6 +286,15 @@ pub fn setup(ui: &MainWindow, data: &Path) {
     show(ui, &state, &warnings);
     STATE.with(|s| *s.borrow_mut() = Some(state));
     follow(ui);
+    ui.global::<AboutState>().set_version(env!("CARGO_PKG_VERSION").into());
+    // MainWindow::on_actionCloseWindow_triggered: the main window closes, and the launcher with it.
+    let weak = ui.as_weak();
+    ui.on_close_window(move || {
+        if let Some(ui) = weak.upgrade() {
+            let _ = ui.hide();
+        }
+        let _ = slint::quit_event_loop();
+    });
 
     let weak = ui.as_weak();
     let a = ui.global::<AppearanceState>();
@@ -351,6 +361,17 @@ pub fn setup(ui: &MainWindow, data: &Path) {
         if let Some(Err(e)) = result {
             ui.global::<AppearanceState>().set_message(format!("Not saved: {e:#}").into());
         }
+    });
+}
+
+/// The launcher settings were saved: `MenuBarInsteadOfToolBar` may have changed
+/// (`MainWindow::updateMainToolBar`).
+pub fn settings_saved(ui: &MainWindow) {
+    with(|s| {
+        if let Ok(settings) = themes::load(Some(&s.data)) {
+            s.settings = settings;
+        }
+        show(ui, s, &[]);
     });
 }
 

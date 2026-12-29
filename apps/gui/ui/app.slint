@@ -2,6 +2,8 @@ import { Theme } from "theme.slint";
 export { Theme }
 import { AppearanceDialog, AppearanceField, AppearanceState, Cat } from "appearance.slint";
 export { AppearanceField, AppearanceState }
+import { AboutDialog, AboutState } from "about.slint";
+export { AboutState }
 import { Button, CheckBox, ComboBox, LineEdit, ListView, Palette, TabWidget } from "std-widgets.slint";
 import { SettingKind, SettingRow, SettingsDialog } from "settings.slint";
 import { CreateDialog, VersionRow } from "create.slint";
@@ -316,10 +318,116 @@ export component MainWindow inherits Window {
     in property <int> selected-row: -1;
     public function focus-list() { list-keys.focus(); }
     callback create-instance();
+    // MenuBarInsteadOfToolBar; Alt shows or hides the menu bar while it is off
+    // (MainWindow::keyReleaseEvent).
+    in property <bool> menu-bar-setting;
+    in-out property <bool> menu-bar-alt;
+    // "Close Window"
+    callback close-window();
+    property <bool> has-instance: root.details-title != "";
+
+    // The menu bar of `ui/MainWindow.ui` (fileMenu … helpMenu).
+    if root.menu-bar-setting || root.menu-bar-alt: MenuBar {
+        Menu {
+            title: "File";
+            MenuItem { title: "Add Instance..."; activated => { root.open-create(true); } }
+            MenuSeparator { }
+            MenuItem { title: "Launch"; enabled: root.has-instance && !root.busy && (!root.plays-offline || root.offline-name != ""); activated => { root.launch-selected(); } }
+            MenuItem { title: "Kill"; enabled: root.busy; activated => { MenusState.kill(); } }
+            MenuSeparator { }
+            MenuItem { title: "Edit..."; enabled: root.has-instance; activated => { root.current-tab = 6; } }
+            MenuItem { title: "Change Group..."; enabled: root.has-instance; activated => { MenusState.open-group(); } }
+            MenuItem { title: "Folder"; enabled: root.has-instance; activated => { MenusState.open-instance-folder(); } }
+            MenuItem { title: "Export..."; enabled: root.has-instance; activated => { ExportState.open(); } }
+            MenuItem { title: "Copy..."; enabled: root.has-instance; activated => { root.open-manage(ManageAction.copy); } }
+            MenuItem { title: "Delete"; enabled: root.has-instance; activated => { root.open-manage(ManageAction.delete); } }
+            MenuItem { title: "Create Shortcut"; enabled: root.has-instance; activated => { ShortcutState.open(); } }
+            MenuSeparator { }
+            MenuItem { title: "Settings..."; activated => { root.open-settings(false); } }
+            MenuItem { title: "Close Window"; activated => { root.close-window(); } }
+        }
+        Menu {
+            title: "Edit";
+            MenuItem { title: "Undo Last Instance Deletion"; enabled: root.can-undo-delete; activated => { root.undo-delete(); } }
+        }
+        Menu {
+            title: "View";
+            // MainWindow::updateThemeMenu
+            Menu {
+                title: "Themes";
+                for name[i] in AppearanceState.themes: MenuItem {
+                    title: name;
+                    checkable: true;
+                    checked: i == AppearanceState.theme;
+                    activated => {
+                        AppearanceState.theme = i;
+                        AppearanceState.changed(AppearanceField.theme);
+                    }
+                }
+            }
+            MenuSeparator { }
+            // actionCAT, visible with EnableCat
+            if AppearanceState.cat-enabled: MenuItem {
+                title: "Meow";
+                checkable: true;
+                checked: AppearanceState.cat-shown;
+                activated => {
+                    AppearanceState.cat-shown = !AppearanceState.cat-shown;
+                    AppearanceState.changed(AppearanceField.cat-shown);
+                }
+            }
+            MenuItem {
+                title: "Status Bar";
+                checkable: true;
+                checked: AppearanceState.status-bar;
+                activated => {
+                    AppearanceState.status-bar = !AppearanceState.status-bar;
+                    AppearanceState.changed(AppearanceField.status-bar);
+                }
+            }
+        }
+        // foldersMenu: the entries of the Folders button, separators after Logs and Java.
+        Menu {
+            title: "Folders";
+            // the eleven entries of rl_engine::folders::Folder::ALL
+            MenuItem { title: MenusState.folders[0].label; activated => { MenusState.open-folder(0); } }
+            MenuItem { title: MenusState.folders[1].label; activated => { MenusState.open-folder(1); } }
+            MenuSeparator { }
+            MenuItem { title: MenusState.folders[2].label; activated => { MenusState.open-folder(2); } }
+            MenuItem { title: MenusState.folders[3].label; activated => { MenusState.open-folder(3); } }
+            MenuItem { title: MenusState.folders[4].label; activated => { MenusState.open-folder(4); } }
+            MenuItem { title: MenusState.folders[5].label; activated => { MenusState.open-folder(5); } }
+            MenuItem { title: MenusState.folders[6].label; activated => { MenusState.open-folder(6); } }
+            MenuItem { title: MenusState.folders[7].label; activated => { MenusState.open-folder(7); } }
+            MenuSeparator { }
+            MenuItem { title: MenusState.folders[8].label; activated => { MenusState.open-folder(8); } }
+            MenuItem { title: MenusState.folders[9].label; activated => { MenusState.open-folder(9); } }
+            MenuItem { title: MenusState.folders[10].label; activated => { MenusState.open-folder(10); } }
+        }
+        // MainWindow::repopulateAccountsMenu: the accounts (the checked one is used),
+        // here with the offline player, then the accounts page.
+        Menu {
+            title: "Accounts";
+            for name[i] in root.players: MenuItem {
+                title: name;
+                checkable: true;
+                checked: i == root.player-index;
+                enabled: !root.busy;
+                activated => { root.player-index = i; }
+            }
+            MenuSeparator { }
+            MenuItem { title: "Manage Accounts..."; activated => { root.show-accounts = true; } }
+        }
+        // helpMenu: the links are hidden as Prism hides them when its build has no URL.
+        Menu {
+            title: "Help";
+            MenuItem { title: "About Rust Launcher"; activated => { AboutState.shown = true; } }
+        }
+    }
 
     HorizontalLayout {
         y: 0px;
-        height: root.height - (root.status-text != "" ? 22px : 0px);
+        height: root.height - (root.status-shown ? 22px : 0px);
         // ---- instance list ----
         VerticalLayout {
             preferred-width: 320px;
@@ -333,7 +441,8 @@ export component MainWindow inherits Window {
                     overflow: elide;
                     horizontal-stretch: 1;
                 }
-                Button {
+                // mainToolBar, hidden when the menu bar replaces it (updateMainToolBar)
+                if !root.menu-bar-setting: Button {
                     text: "New…";
                     clicked => { root.open-create(true); }
                 }
@@ -341,11 +450,15 @@ export component MainWindow inherits Window {
                     text: "Refresh";
                     clicked => { root.refresh(); }
                 }
-                Button {
+                if !root.menu-bar-setting: Button {
                     text: "Settings…";
                     clicked => { root.open-settings(false); }
                 }
-                FoldersButton { }
+                if !root.menu-bar-setting: FoldersButton { }
+                if !root.menu-bar-setting: Button {
+                    text: "About…";
+                    clicked => { AboutState.shown = true; }
+                }
             }
             HorizontalLayout {
                 padding: 4px;
@@ -376,6 +489,13 @@ export component MainWindow inherits Window {
                     if (event.text == Key.Delete || event.text == Key.Backspace) { root.open-manage(ManageAction.delete); return accept; }
                     if (event.text == Key.F2) { root.open-manage(ManageAction.rename); return accept; }
                     if (event.text == Key.Return) { root.activate(-1); return accept; }
+                    reject
+                }
+                key-released(event) => {
+                    if (event.text == Key.Alt && !root.menu-bar-setting) {
+                        root.menu-bar-alt = !root.menu-bar-alt;
+                        return accept;
+                    }
                     reject
                 }
             Rectangle {
@@ -983,9 +1103,11 @@ export component MainWindow inherits Window {
     if MenusState.show-group: GroupDialog { }
 
     if AppearanceState.shown: AppearanceDialog { }
+    if AboutState.shown: AboutDialog { }
 
-    // status bar
-    if root.status-text != "": Rectangle {
+    // status bar (actionToggleStatusBar)
+    property <bool> status-shown: root.status-text != "" && AppearanceState.status-bar;
+    if root.status-shown: Rectangle {
         y: root.height - self.height;
         height: 22px;
         background: Theme.window;

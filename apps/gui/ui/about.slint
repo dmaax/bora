@@ -1,0 +1,61 @@
+import { Theme } from "theme.slint";
+import { Button, ScrollView } from "std-widgets.slint";
+
+// Help → About (`ui/dialogs/AboutDialog.cpp`: about, credits and license). This
+// launcher is its own project (D-006, D-012), so the text is ours, not Prism's.
+export global AboutState {
+    in-out property <bool> shown: false;
+    in property <string> version;
+}
+
+export component AboutDialog inherits Rectangle {
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 560px);
+        height: min(root.height - 40px, 520px);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Text {
+                text: "Rust Launcher " + AboutState.version;  // working name, D-012
+                color: Theme.text;
+                font-weight: 800;
+                font-size: 17px;
+            }
+            ScrollView {
+                vertical-stretch: 1;
+                horizontal-scrollbar-policy: always-off;
+                VerticalLayout {
+                    alignment: start;
+                    spacing: 10px;
+                    padding-right: 14px;
+                    Text {
+                        text: "A Minecraft launcher written from scratch in Rust that follows the behaviour of Prism Launcher 12.0.0 and keeps its data compatible. \"Rust Launcher\" is a working name.\n\nThis is not Prism Launcher, and it is not endorsed by or affiliated with the Prism Launcher project (prismlauncher.org).";
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    Text { text: "Credits"; color: Theme.text; font-weight: 700; }
+                    Text {
+                        text: "Much of the code ports Prism Launcher's (GPL-3.0-only), which incorporates work of the PolyMC and MultiMC contributors (MultiMC: Apache-2.0).\nBackground cats: kitteh from MultiMC; Rory ID 11 drawn by Ashtaka; Teawie drawn by SympathyTea (CC BY-SA 4.0). Instance icons: see their notice.\nBuilt with Slint.";
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+                    Text { text: "License"; color: Theme.text; font-weight: 700; }
+                    Text {
+                        text: "This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 (GPL-3.0-only).\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nYou should have received a copy of the GNU General Public License along with this program. If not, see <https://www.gnu.org/licenses/>.";
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                Button { text: "Close"; clicked => { AboutState.shown = false; } }
+            }
+        }
+    }
+}
