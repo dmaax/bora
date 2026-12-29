@@ -341,7 +341,7 @@ impl Technic {
 }
 
 /// Runs the downloads, reporting how many are done; the first error fails.
-async fn run_counted(job: &NetJob, downloads: Vec<Download>, progress: &dyn Fn(usize, usize)) -> Result<(), Error> {
+pub(crate) async fn run_counted(job: &NetJob, downloads: Vec<Download>, progress: &dyn Fn(usize, usize)) -> Result<(), Error> {
     let total = downloads.len();
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
     let count = async {

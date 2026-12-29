@@ -21,7 +21,8 @@ fn load(instance: &Path) -> Result<InstanceSettings, CreateError> {
     Ok(InstanceSettings::new(SettingsFile::load(&instance.join("instance.cfg"), Flavor::native())?))
 }
 
-pub(crate) fn set(inst: &mut InstanceSettings, pack: &ManagedPack, global: &mut GlobalSettings) -> Result<(), CreateError> {
+/// `BaseInstance::setManagedPack` on settings being written.
+pub fn set(inst: &mut InstanceSettings, pack: &ManagedPack, global: &mut GlobalSettings) -> Result<(), CreateError> {
     inst.set("ManagedPack", true, global)?;
     let values = [("Type", &pack.kind), ("ID", &pack.id), ("Name", &pack.name), ("VersionID", &pack.version_id), ("VersionName", &pack.version_name)];
     for (key, value) in values {

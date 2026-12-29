@@ -26,12 +26,12 @@ fn section(text: &str, sep: char, start: usize, only: bool) -> String {
 }
 
 /// The component list being built (`buildingFromScratch`).
-struct Components(PackProfileFile);
+pub(crate) struct Components(pub(crate) PackProfileFile);
 
 impl Components {
     /// `PackProfile::setComponentVersion`: changes the component if it is
     /// there, otherwise appends it.
-    fn set(&mut self, uid: &str, version: &str, important: bool) {
+    pub(crate) fn set(&mut self, uid: &str, version: &str, important: bool) {
         if let Some(c) = self.0.components.iter_mut().find(|c| c.uid == uid) {
             c.version = version.to_owned();
             c.important = important;
@@ -42,7 +42,7 @@ impl Components {
 }
 
 /// `QUuid::createUuid().toString(QUuid::WithoutBraces)`
-fn uuid() -> Result<String, Error> {
+pub(crate) fn uuid() -> Result<String, Error> {
     let hex = rl_config::create_instance_uuid().map_err(std::io::Error::other)?;
     Ok(format!("{}-{}-{}-{}-{}", &hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]))
 }
@@ -50,7 +50,7 @@ fn uuid() -> Result<String, Error> {
 /// `PackProfile::installJarMods_internal` for one file: copied to
 /// `jarmods/<uuid>.jar`, described by `patches/custom.jarmod.<uuid>.json`.
 /// The same files as `engine::components::add_jar_mods` writes.
-fn install_jar_mod(root: &Path, components: &mut Components, file: &Path) -> Result<(), Error> {
+pub(crate) fn install_jar_mod(root: &Path, components: &mut Components, file: &Path) -> Result<(), Error> {
     let id = uuid()?;
     let jarmods = root.join("jarmods");
     let patches = root.join("patches");

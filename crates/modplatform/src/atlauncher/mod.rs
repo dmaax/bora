@@ -9,6 +9,7 @@
 //! (`BuildConfig.ATL_DOWNLOAD_SERVER_URL`); share codes come from its API
 //! (`BuildConfig.ATL_API_BASE_URL`). Neither needs a credential.
 
+pub mod install;
 pub mod optional;
 
 use std::cmp::Ordering;
