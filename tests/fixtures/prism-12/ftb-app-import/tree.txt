@@ -1,0 +1,22 @@
+icons/
+icons/ftb_FTB Synthetic Neo_125.jpg 98
+instances/
+instances/FTB Synthetic Fabric/
+instances/FTB Synthetic Fabric/instance.cfg 147
+instances/FTB Synthetic Fabric/minecraft/
+instances/FTB Synthetic Fabric/minecraft/.ftbapp/
+instances/FTB Synthetic Fabric/minecraft/.ftbapp/version.json 123
+instances/FTB Synthetic Fabric/minecraft/config/
+instances/FTB Synthetic Fabric/minecraft/config/c.toml 6
+instances/FTB Synthetic Fabric/minecraft/instance.json 152
+instances/FTB Synthetic Fabric/mmc-pack.json 768
+instances/FTB Synthetic Neo/
+instances/FTB Synthetic Neo/instance.cfg 213
+instances/FTB Synthetic Neo/minecraft/
+instances/FTB Synthetic Neo/minecraft/.ftbapp/
+instances/FTB Synthetic Neo/minecraft/.ftbapp/logo 76
+instances/FTB Synthetic Neo/minecraft/instance.json 222
+instances/FTB Synthetic Neo/minecraft/mods/
+instances/FTB Synthetic Neo/minecraft/mods/a.jar 3
+instances/FTB Synthetic Neo/minecraft/options.txt 11
+instances/FTB Synthetic Neo/mmc-pack.json 295

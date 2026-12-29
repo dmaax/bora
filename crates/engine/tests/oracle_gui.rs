@@ -136,3 +136,59 @@ fn shortcuts_are_created_like_prism() {
         assert_eq!((w, h), (64, 64), "{}", icon.display());
     }
 }
+
+/// The components of an `mmc-pack.json` (uid, version, important).
+fn components(bytes: &[u8]) -> Vec<(String, String, bool)> {
+    let pack: serde_json::Value = serde_json::from_slice(bytes).unwrap();
+    let list = pack["components"].as_array().unwrap();
+    list.iter().map(|c| (c["uid"].as_str().unwrap().into(), c["version"].as_str().unwrap().into(), c["important"].as_bool().unwrap_or(false))).collect()
+}
+
+/// `ftb-app-import`: two FTB App instances picked on the FTB App Import page.
+/// Prism re-saves the `mmc-pack.json` of an instance it has resolved since
+/// (the `cached*` fields of the components): such a file is compared by its
+/// components, one without them byte for byte.
+#[test]
+fn ftb_app_instances_import_like_prism() {
+    let golden = fixture("ftb-app-import");
+    let tmp = tempfile::tempdir().unwrap();
+    let (data, ftb) = (tmp.path().join("data"), tmp.path().join("ftb"));
+    for (rel, bytes) in files(&golden.join("input/ftb")) {
+        std::fs::create_dir_all(ftb.join(&rel).parent().unwrap()).unwrap();
+        std::fs::write(ftb.join(&rel), bytes).unwrap();
+    }
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("prismlauncher.cfg"), format!("[General]\nFTBAppInstancesPath={}\n", ftb.display())).unwrap();
+    let client = rl_engine::ftb::Client::open(Some(&data)).unwrap().with_home(&tmp.path().join("home"));
+    let packs = client.app_instances();
+    assert_eq!(packs.len(), 2);
+    for pack in &packs {
+        client.import_app(pack, "", None, &mut |_| {}).unwrap();
+    }
+    let prism = golden.join("after/instances");
+    let mut names: Vec<String> = std::fs::read_dir(&prism).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["FTB Synthetic Fabric", "FTB Synthetic Neo"]);
+    for name in &names {
+        let (ours, theirs) = (files(&data.join("instances").join(name)), files(&prism.join(name)));
+        assert_eq!(ours.keys().collect::<Vec<_>>(), theirs.keys().collect::<Vec<_>>(), "{name}: file list");
+        for (rel, expected) in &theirs {
+            let got = &ours[rel];
+            match rel.as_str() {
+                "instance.cfg" => assert_eq!(without_uuid(got), without_uuid(expected), "{name}: {rel}"),
+                "mmc-pack.json" if String::from_utf8_lossy(expected).contains("\"cachedName\"") => {
+                    assert_eq!(components(got), components(expected), "{name}: {rel}")
+                }
+                _ => assert_eq!(String::from_utf8_lossy(got), String::from_utf8_lossy(expected), "{name}: {rel}"),
+            }
+        }
+    }
+    // The pack's picture became the icon `ftb_<name>_<id>` (a PNG under the .jpg name).
+    let ours = files(&data.join("icons"));
+    let theirs = files(&golden.join("after/icons"));
+    assert_eq!(ours.keys().collect::<Vec<_>>(), theirs.keys().collect::<Vec<_>>());
+    for (rel, expected) in &theirs {
+        let pixels = |b: &[u8]| image::load_from_memory(b).unwrap().to_rgba8();
+        assert_eq!(pixels(&ours[rel]), pixels(expected), "{rel}");
+    }
+}
