@@ -1,0 +1,37 @@
+instances/
+instances/technic-fabric/
+instances/technic-fabric/instance.cfg 106
+instances/technic-fabric/minecraft/
+instances/technic-fabric/minecraft/bin/
+instances/technic-fabric/minecraft/bin/version.json 159
+instances/technic-fabric/minecraft/options.txt 11
+instances/technic-fabric/mmc-pack.json 275
+instances/technic-forge/
+instances/technic-forge/instance.cfg 105
+instances/technic-forge/minecraft/
+instances/technic-forge/minecraft/bin/
+instances/technic-forge/minecraft/bin/version.json 159
+instances/technic-forge/minecraft/config/
+instances/technic-forge/minecraft/config/forge.cfg 12
+instances/technic-forge/minecraft/mods/
+instances/technic-forge/minecraft/mods/example.jar 16
+instances/technic-forge/mmc-pack.json 273
+instances/technic-jar-json/
+instances/technic-jar-json/instance.cfg 108
+instances/technic-jar-json/minecraft/
+instances/technic-jar-json/minecraft/bin/
+instances/technic-jar-json/minecraft/bin/modpack.jar 360
+instances/technic-jar-json/mmc-pack.json 270
+instances/technic-neoforge/
+instances/technic-neoforge/instance.cfg 108
+instances/technic-neoforge/minecraft/
+instances/technic-neoforge/minecraft/bin/
+instances/technic-neoforge/minecraft/bin/version.json 192
+instances/technic-neoforge/mmc-pack.json 264
+instances/technic-vanilla/
+instances/technic-vanilla/instance.cfg 107
+instances/technic-vanilla/minecraft/
+instances/technic-vanilla/minecraft/bin/
+instances/technic-vanilla/minecraft/bin/version.json 40
+instances/technic-vanilla/minecraft/servers.dat 4
+instances/technic-vanilla/mmc-pack.json 173
