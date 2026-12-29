@@ -3,15 +3,18 @@
 //! suggested icon `ftb_<safeName>`), of `ui/dialogs/BlockedModsDialog.cpp`'s
 //! folders (the downloads folder and the central mods folder), of
 //! `ui/pages/modplatform/import_ftb/*` (the FTB App's instances,
-//! `FTBAppInstancesPath`, the icon `ftb_<name>_<id>`) and of
-//! `NewInstanceDialog::importIconNow`.
+//! `FTBAppInstancesPath`, the icon `ftb_<name>_<id>`), of
+//! `ui/pages/modplatform/legacy_ftb/Page.cpp` (public, third-party and
+//! private packs, `private_packs.txt`) and of `NewInstanceDialog::importIconNow`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
 use rl_modplatform::ftb::app::{self, AppPack, Icon};
+use rl_modplatform::ftb::legacy::{self, CDN, LegacyFtb, PrivatePacks};
 use rl_modplatform::ftb::{API, Ftb, Request};
+pub use rl_modplatform::ftb::legacy::{LegacyPack, PackType, matches as matches_legacy, sort as sort_legacy, versions as legacy_versions};
 use rl_modplatform::mrpack::Created;
 pub use rl_modplatform::ftb::app::{AppPack as AppInstance, Sorting as AppSorting, sort as sort_app};
 pub use rl_modplatform::ftb::{Blocked, Modpack, Plan, Sorting, matches, sort};
@@ -25,6 +28,7 @@ pub struct Client {
     watched: Vec<(PathBuf, bool)>,
     app_path: String,
     api: Ftb,
+    legacy: LegacyFtb,
 }
 
 fn group(group: Option<&str>) -> Option<String> {
@@ -44,12 +48,19 @@ impl Client {
         ];
         let app_path = setting("FTBAppInstancesPath")?;
         let home = PathBuf::from(std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).unwrap_or_default());
-        Ok(Client { api: Ftb { job, base: API.into() }, icons, home, watched, app_path, data: data.path })
+        let legacy = LegacyFtb { job: job.clone(), base: CDN.into() };
+        Ok(Client { api: Ftb { job, base: API.into() }, legacy, icons, home, watched, app_path, data: data.path })
     }
 
     /// For tests: another API server.
     pub fn with_base(mut self, base: &str) -> Client {
         self.api.base = base.to_owned();
+        self
+    }
+
+    /// For tests: another legacy CDN (with its trailing `/`).
+    pub fn with_legacy_base(mut self, base: &str) -> Client {
+        self.legacy.base = base.to_owned();
         self
     }
 
@@ -169,6 +180,55 @@ impl Client {
     }
 }
 
+impl Client {
+    /// The public and third-party packs of the old FTB launcher.
+    pub async fn legacy_packs(&self) -> Result<(Vec<LegacyPack>, Vec<LegacyPack>)> {
+        Ok(self.legacy.fetch().await?)
+    }
+
+    /// The codes in `private_packs.txt`.
+    pub fn private_codes(&self) -> Vec<String> {
+        PrivatePacks::load(&self.data).codes
+    }
+
+    pub fn add_private_code(&self, code: &str) -> Result<()> {
+        Ok(PrivatePacks::load(&self.data).add(code.trim())?)
+    }
+
+    pub fn remove_private_code(&self, code: &str) -> Result<()> {
+        Ok(PrivatePacks::load(&self.data).remove(code)?)
+    }
+
+    pub async fn private_packs(&self, code: &str) -> Result<Vec<LegacyPack>> {
+        Ok(self.legacy.fetch_private(code).await?)
+    }
+
+    pub async fn legacy_logo(&self, pack: &LegacyPack) -> Option<PathBuf> {
+        self.legacy.logo(pack, &self.data.join("cache/FTBPacks/logos")).await
+    }
+
+    /// Installs `version`; the logo becomes the icon (`Page::suggestCurrent`).
+    pub async fn legacy_install(&self, pack: &LegacyPack, version: &str, name: &str, group_name: Option<&str>) -> Result<Created> {
+        let mut icon = "default".to_owned();
+        if let Some(logo) = self.legacy_logo(pack).await {
+            let file = legacy::icon_file(pack);
+            let suffix = file.rsplit_once('.').map(|(_, s)| s.to_lowercase()).unwrap_or_default();
+            // `IconList::installIcon` copies only icon files; the key is set anyway.
+            if rl_instance::import::ICON_SUFFIXES.contains(&suffix.as_str()) {
+                std::fs::create_dir_all(&self.icons)?;
+                std::fs::copy(&logo, self.icons.join(&file))?;
+            }
+            icon = file.rsplit_once('.').map_or(file.as_str(), |(base, _)| base).to_owned();
+        }
+        let name = match name.trim() {
+            "" => pack.name.clone(),
+            name => name.to_owned(),
+        };
+        let request = legacy::Request { name, icon, group: group(group_name) };
+        Ok(self.legacy.install(&self.data, pack, version, &request).await?)
+    }
+}
+
 /// `loadFTBIcon` + `QPixmap::save(…, "PNG")`; `None` if it is no image.
 fn png(icon: &Icon) -> Option<Vec<u8>> {
     let Icon::Logo { format, data } = icon else { return None };
@@ -228,6 +288,17 @@ mod tests {
                     )
                     .into_bytes(),
                     "/a.jar" => b"a".to_vec(),
+                    "/cdn/static/modpacks.xml" => br#"<modpacks><modpack name="Direwolf20" version="1.0" logo="dw20.png" url="dw.zip" dir="dw" mcVersion="1.6.4"/></modpacks>"#.to_vec(),
+                    "/cdn/static/thirdparty.xml" => b"<modpacks/>".to_vec(),
+                    "/cdn/static/code1.xml" => br#"<modpacks><modpack name="Mine" version="2" url="m.zip" dir="m" mcVersion="1.6.4"/></modpacks>"#.to_vec(),
+                    "/cdn/static/dw20.png" => b"png".to_vec(),
+                    "/cdn/modpacks/dw/1_0/dw.zip" => {
+                        use std::io::Write;
+                        let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+                        zip.start_file("instMods/forge.zip", zip::write::SimpleFileOptions::default()).unwrap();
+                        zip.write_all(b"jar").unwrap();
+                        zip.finish().unwrap().into_inner()
+                    }
                     "/logo" => b"png".to_vec(),
                     _ => Vec::new(),
                 };
@@ -263,6 +334,23 @@ mod tests {
         assert_eq!(std::fs::read(tmp.path().join("icons/ftb_ftbskies2.png")).unwrap(), b"png");
         assert_eq!(std::fs::read(root.join(".minecraft/mods/cf.jar")).unwrap(), b"cf");
         assert!(tmp.path().join("cache/FTBPacks/logos/ftbskies2.png").is_file());
+    }
+
+    #[tokio::test]
+    async fn legacy_packs_and_private_codes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = serve().await;
+        let client = Client::open(Some(tmp.path())).unwrap().with_legacy_base(&format!("{base}/cdn/"));
+        let (public, _) = client.legacy_packs().await.unwrap();
+        client.add_private_code(" code1 ").unwrap();
+        assert_eq!(client.private_codes(), ["code1"]);
+        assert_eq!(client.private_packs("code1").await.unwrap()[0].name, "Mine");
+        client.remove_private_code("code1").unwrap();
+        assert!(client.private_codes().is_empty());
+        let created = client.legacy_install(&public[0], "1.0", "", None).await.unwrap();
+        let cfg = std::fs::read_to_string(tmp.path().join("instances").join(&created.id).join("instance.cfg")).unwrap();
+        assert!(cfg.contains("iconKey=ftb_dw20\n") && cfg.contains("name=Direwolf20\n"), "{cfg}");
+        assert_eq!(std::fs::read(tmp.path().join("icons/ftb_dw20.png")).unwrap(), b"png");
     }
 
     #[test]

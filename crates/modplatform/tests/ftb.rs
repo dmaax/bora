@@ -208,3 +208,99 @@ fn ftb_app_links_outside_are_refused() {
     assert!(app::import(data.path(), &pack, &request, &mut |_| {}).is_err());
     assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
 }
+
+fn zip(entries: &[(&str, &[u8])]) -> Vec<u8> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, data) in entries {
+        zip.start_file(*name, zip::write::SimpleFileOptions::default()).unwrap();
+        zip.write_all(data).unwrap();
+    }
+    zip.finish().unwrap().into_inner()
+}
+
+/// Serves raw bodies (zips are not text).
+async fn raw_server(routes: HashMap<String, Vec<u8>>) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        loop {
+            let (socket, _) = listener.accept().await.unwrap();
+            let mut socket = BufReader::new(socket);
+            let mut line = String::new();
+            socket.read_line(&mut line).await.unwrap();
+            let target = line.split(' ').nth(1).unwrap().to_owned();
+            let mut header = String::new();
+            while socket.read_line(&mut header).await.unwrap() > 2 {
+                header.clear();
+            }
+            let (status, body) = routes.get(&target).map_or(("404 Not Found", Vec::new()), |b| ("200 OK", b.clone()));
+            let head = format!("HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len());
+            let _ = socket.write_all(&[head.as_bytes(), &body].concat()).await;
+        }
+    });
+    base
+}
+
+#[tokio::test]
+async fn legacy_ftb_packs() {
+    use rl_modplatform::ftb::legacy::{LegacyFtb, PackType, Request};
+    let public = br#"<modpacks><modpack name="Infinity" author="FTB" version="3.1.0" logo="FTBInfinityLogo.png" url="FTBInfinity.zip" dir="FTBInfinity" mcVersion="1.7.10" oldVersions="3.1.0;3.0.2" description="d" mods="a;b"/></modpacks>"#;
+    let forge = zip(&[
+        ("minecraft/pack.json", br#"{"libraries":[{"name":"net.minecraft:launchwrapper:1.12"},{"name":"net.minecraftforge:forge:1.7.10-10.13.4.1614-1.7.10"}]}"#),
+        ("minecraft/mods/m.jar", b"m"),
+    ]);
+    let jarmods = zip(&[("instMods/b.zip", b"b"), ("instMods/a.zip", b"a"), ("minecraft/config/c.cfg", b"c")]);
+    let routes: HashMap<String, Vec<u8>> = [
+        ("/cdn/static/modpacks.xml", public.to_vec()),
+        ("/cdn/static/thirdparty.xml", b"<modpacks/>".to_vec()),
+        ("/cdn/static/secret.xml", br#"<modpacks><modpack name="Mine" version="1" mcVersion="1.4.7" dir="mine" url="mine.zip"/></modpacks>"#.to_vec()),
+        ("/cdn/static/FTBInfinityLogo.png", b"logo".to_vec()),
+        ("/cdn/modpacks/FTBInfinity/3_0_2/FTBInfinity.zip", forge),
+        ("/cdn/privatepacks/mine/1/mine.zip", jarmods),
+        ("/cdn/modpacks/empty/1/e.zip", zip(&[("readme.txt", b"x")])),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_owned(), v))
+    .collect();
+    let base = raw_server(routes).await;
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let job = Arc::new(NetJob::new(http, JobConfig { retry_limit: 0, ..JobConfig::default() }, None));
+    let ftb = LegacyFtb { job, base: format!("{base}/cdn/") };
+    let (public, third) = ftb.fetch().await.unwrap();
+    assert_eq!((public.len(), third.len()), (1, 0));
+    let private = ftb.fetch_private("secret").await.unwrap();
+    assert_eq!((private[0].kind, private[0].pack_code.as_str()), (PackType::Private, "secret"));
+    assert!(ftb.fetch_private("missing").await.is_err());
+    assert!(ftb.fetch_private("../x").await.is_err());
+    let cache = tempfile::tempdir().unwrap();
+    assert_eq!(std::fs::read(ftb.logo(&public[0], cache.path()).await.unwrap()).unwrap(), b"logo");
+
+    let data = tempfile::tempdir().unwrap();
+    // Forge from pack.json, which is removed.
+    let request = Request { name: "Infinity".into(), icon: "FTBInfinityLogo".into(), group: None };
+    let created = ftb.install(data.path(), &public[0], "3.0.2", &request).await.unwrap();
+    let root = data.path().join("instances").join(&created.id);
+    assert_eq!(components(&root), [("net.minecraft".into(), "1.7.10".into(), true), ("net.minecraftforge".into(), "10.13.4.1614".into(), false)]);
+    assert!(root.join("minecraft/mods/m.jar").is_file() && !root.join("minecraft/pack.json").exists() && !root.join("unzip").exists());
+    let cfg = std::fs::read_to_string(root.join("instance.cfg")).unwrap();
+    assert!(cfg.contains("iconKey=FTBInfinityLogo\n") && cfg.contains("name=Infinity\n"), "{cfg}");
+
+    // Jar mods from instMods, in name order.
+    let request = Request { name: "Mine".into(), icon: "default".into(), group: Some("Old".into()) };
+    let created = ftb.install(data.path(), &private[0], "1", &request).await.unwrap();
+    let root = data.path().join("instances").join(&created.id);
+    let found = components(&root);
+    assert_eq!(found.len(), 3);
+    assert!(found[1].0.starts_with("custom.jarmod.") && found[2].0.starts_with("custom.jarmod."));
+    let pack = std::fs::read_to_string(root.join("mmc-pack.json")).unwrap();
+    assert!(pack.find("a (jar mod)").unwrap() < pack.find("b (jar mod)").unwrap(), "{pack}");
+    assert!(std::fs::read_to_string(root.join("instance.cfg")).unwrap().contains("iconKey=ftb_logo\n"));
+
+    // Neither Forge nor jar mods: Prism's error, nothing created.
+    let empty = rl_modplatform::ftb::legacy::LegacyPack { name: "E".into(), dir: "empty".into(), file: "e.zip".into(), mc_version: "1.6.4".into(), ..Default::default() };
+    let err = ftb.install(data.path(), &empty, "1", &Request { name: "E".into(), ..Default::default() }).await.unwrap_err();
+    assert!(err.to_string().contains("No installation method found!"), "{err}");
+    assert_eq!(std::fs::read_dir(data.path().join("instances")).unwrap().count(), 2);
+    assert_eq!(std::fs::read_dir(data.path().join(".staging")).unwrap().count(), 0);
+}

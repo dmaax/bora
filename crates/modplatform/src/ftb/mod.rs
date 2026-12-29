@@ -2,7 +2,8 @@
 //! (`FTBPackManifest.cpp`, `FTBPackInstallTask.cpp`) and of the network and
 //! model side of `ui/pages/modplatform/ftb/*` (`FtbListModel.cpp`,
 //! `FtbFilterModel.cpp`, `FtbPage.cpp`). [`app`] imports FTB App instances
-//! (`modplatform/import_ftb/*`).
+//! (`modplatform/import_ftb/*`), [`legacy`] installs the old FTB launcher's
+//! packs (`modplatform/legacy_ftb/*`).
 //!
 //! The API is `BuildConfig.FTB_API_BASE_URL` (`modpack/all`, `modpack/<id>`,
 //! `modpack/<id>/<version>`); it needs no credential. Files that FTB does not
@@ -13,6 +14,7 @@
 //! (D-040).
 
 pub mod app;
+pub mod legacy;
 
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};

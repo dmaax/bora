@@ -102,6 +102,25 @@ export component FtbWindow inherits Window {
     callback app-refresh();
     callback app-import();
 
+    // Packs of the old FTB launcher (legacy_ftb/Page.ui)
+    in property <[FtbRow]> legacy;
+    in property <int> legacy-selected: -1;
+    in-out property <int> legacy-list;  // public, third party, private
+    in property <string> legacy-details;
+    in property <[string]> legacy-versions;
+    in-out property <int> legacy-version;
+    in-out property <int> legacy-sorting;
+    in-out property <string> legacy-name;
+    in-out property <string> legacy-group;
+    in-out property <string> legacy-code;
+    callback legacy-open();
+    callback legacy-filter(string);
+    callback legacy-changed();
+    callback legacy-pick(int);
+    callback legacy-add-code();
+    callback legacy-remove-code();
+    callback legacy-install();
+
     in property <bool> busy;
     in property <string> message;
     callback close();
@@ -112,6 +131,9 @@ export component FtbWindow inherits Window {
         spacing: 8px;
         TabWidget {
             vertical-stretch: 1;
+            changed current-index => {
+                if (self.current-index == 2) { root.legacy-open(); }
+            }
             Tab {
                 title: "FTB";
                 VerticalLayout {
@@ -222,6 +244,82 @@ export component FtbWindow inherits Window {
                             text: "Import";
                             enabled: !root.busy && root.app-selected >= 0;
                             clicked => { root.app-import(); }
+                        }
+                    }
+                }
+            }
+            Tab {
+                title: "FTB Legacy";
+                VerticalLayout {
+                    padding: 6px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        spacing: 8px;
+                        ComboBox {
+                            model: ["Public", "3rd Party", "Private"];
+                            current-index <=> root.legacy-list;
+                            selected => { root.legacy-changed(); }
+                        }
+                        LineEdit {
+                            placeholder-text: "Search and filter...";
+                            horizontal-stretch: 1;
+                            edited(text) => { root.legacy-filter(text); }
+                        }
+                        ComboBox {
+                            model: root.app-sortings;
+                            current-index <=> root.legacy-sorting;
+                            selected => { root.legacy-changed(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        vertical-stretch: 1;
+                        PackList {
+                            horizontal-stretch: 1;
+                            rows: root.legacy;
+                            selected: root.legacy-selected;
+                            busy: root.busy;
+                            pick(i) => { root.legacy-pick(i); }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            ScrollView {
+                                vertical-stretch: 1;
+                                VerticalLayout {
+                                    Text {
+                                        text: root.legacy-selected < 0 ? "Choose a pack to see what it is." : root.legacy-details;
+                                        color: #d8dce4;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                            if root.legacy-list == 2: HorizontalLayout {
+                                spacing: 6px;
+                                LineEdit { placeholder-text: "Pack code"; text <=> root.legacy-code; horizontal-stretch: 1; }
+                                Button { text: "Add pack"; enabled: !root.busy && root.legacy-code != ""; clicked => { root.legacy-add-code(); } }
+                                Button { text: "Remove"; enabled: !root.busy && root.legacy-selected >= 0; clicked => { root.legacy-remove-code(); } }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text { text: "Version selected:"; color: #9aa3b2; vertical-alignment: center; }
+                                ComboBox {
+                                    horizontal-stretch: 1;
+                                    model: root.legacy-versions;
+                                    enabled: !root.busy && root.legacy-versions.length > 1;
+                                    current-index <=> root.legacy-version;
+                                }
+                            }
+                            Field { label: "Name"; text <=> root.legacy-name; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Field { label: "Group"; text <=> root.legacy-group; horizontal-stretch: 1; }
+                                Button {
+                                    text: "Install";
+                                    enabled: !root.busy && root.legacy-selected >= 0 && root.legacy-versions.length > 0;
+                                    clicked => { root.legacy-install(); }
+                                }
+                            }
                         }
                     }
                 }

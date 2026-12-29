@@ -1,7 +1,8 @@
 //! The "FTB…" window (PACK-10, PACK-12, `rl_engine::ftb`): Prism's FTB page
 //! (`ui/pages/modplatform/ftb/FtbPage.cpp`, its list and filter models),
 //! `BlockedModsDialog` for files only CurseForge has, and the FTB App import
-//! page (`ui/pages/modplatform/import_ftb/ImportFTBPage.cpp`) as tabs of a
+//! page (`ui/pages/modplatform/import_ftb/ImportFTBPage.cpp`) and the legacy
+//! FTB page (PACK-11, `ui/pages/modplatform/legacy_ftb/Page.cpp`) as tabs of a
 //! window of their own.
 
 use std::cell::RefCell;
@@ -11,7 +12,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use rl_engine::ftb::{AppInstance, AppSorting, Client, Modpack, Plan, Sorting};
+use rl_engine::ftb::{AppInstance, AppSorting, Client, LegacyPack, Modpack, PackType, Plan, Sorting};
 use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 
 use crate::accounts::block_on;
@@ -41,6 +42,15 @@ struct State {
     app_filter: String,
     app_sorting: AppSorting,
     app_current: Option<PathBuf>,
+
+    /// Public, third-party and private packs; loaded when the tab is first opened.
+    legacy: [Vec<LegacyPack>; 3],
+    legacy_loaded: bool,
+    legacy_logos: HashMap<String, Image>,
+    legacy_shown: Vec<usize>,
+    legacy_rows: Rc<VecModel<FtbRow>>,
+    legacy_filter: String,
+    legacy_current: Option<LegacyPack>,
 }
 
 thread_local! {
@@ -311,6 +321,166 @@ fn app_import(window: &FtbWindow, main: &MainWindow, data: &Path) {
     });
 }
 
+// ---- legacy FTB ------------------------------------------------------------
+
+fn list_index(kind: PackType) -> usize {
+    match kind {
+        PackType::Public => 0,
+        PackType::ThirdParty => 1,
+        PackType::Private => 2,
+    }
+}
+
+fn legacy_show(window: &FtbWindow) {
+    let list = window.get_legacy_list().clamp(0, 2) as usize;
+    let sorting = AppSorting::ALL.get(window.get_legacy_sorting() as usize).copied().unwrap_or_default();
+    let selected = with(|s| {
+        let mut order: Vec<LegacyPack> = s.legacy[list].iter().filter(|p| rl_engine::ftb::matches_legacy(p, &s.legacy_filter)).cloned().collect();
+        rl_engine::ftb::sort_legacy(&mut order, sorting);
+        s.legacy_shown = order.iter().filter_map(|p| s.legacy[list].iter().position(|a| a == p)).collect();
+        let rows: Vec<FtbRow> = order
+            .iter()
+            .map(|p| FtbRow { name: p.name.as_str().into(), note: format!("Minecraft {}", p.mc_version).into(), logo: s.legacy_logos.get(&p.logo).cloned().unwrap_or_default() })
+            .collect();
+        s.legacy_rows.set_vec(rows);
+        s.legacy_current.as_ref().and_then(|c| order.iter().position(|p| p == c)).map_or(-1, |i| i as i32)
+    });
+    window.set_legacy_selected(selected);
+    if selected < 0 {
+        window.set_legacy_versions(ModelRc::default());
+    }
+}
+
+/// Adds packs to their list and loads their logos.
+fn legacy_add(window: &FtbWindow, data: &Path, packs: Vec<LegacyPack>) {
+    with(|s| {
+        for pack in &packs {
+            s.legacy[list_index(pack.kind)].push(pack.clone());
+        }
+    });
+    legacy_show(window);
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    std::thread::spawn(move || {
+        let Ok(client) = Client::open(Some(&dir)) else { return };
+        for pack in packs {
+            let Some(png) = block_on(async { Ok(client.legacy_logo(&pack).await) }).ok().flatten().and_then(|p| std::fs::read(p).ok()) else { continue };
+            let _ = weak.upgrade_in_event_loop(move |w| {
+                with(|s| s.legacy_logos.insert(pack.logo.clone(), image(&png)));
+                legacy_show(&w);
+            });
+        }
+    });
+}
+
+/// `Page::openedImpl`: the lists and the private packs, once.
+fn legacy_open(window: &FtbWindow, data: &Path) {
+    if with(|s| std::mem::replace(&mut s.legacy_loaded, true)) {
+        return;
+    }
+    window.set_busy(true);
+    window.set_message("Loading the legacy FTB packs…".into());
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    std::thread::spawn(move || {
+        let loaded = block_on(async {
+            let client = Client::open(Some(&dir))?;
+            let lists = client.legacy_packs().await;
+            let mut private = Vec::new();
+            let mut failed = Vec::new();
+            for code in client.private_codes() {
+                match client.private_packs(&code).await {
+                    Ok(packs) => private.extend(packs),
+                    Err(_) => failed.push(code),
+                }
+            }
+            Ok((lists, private, failed))
+        });
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            let (lists, private, failed) = match loaded {
+                Ok(l) => l,
+                Err(e) => return report(&w, format!("{e:#}")),
+            };
+            let mut text = String::new();
+            let mut packs = private;
+            match lists {
+                Ok((public, third)) => packs.extend(public.into_iter().chain(third)),
+                Err(e) => text = format!("{e:#}"),
+            }
+            for code in failed {
+                text += &format!("\nFailed to download pack information for code {code}.");
+            }
+            report(&w, text.trim().to_owned());
+            legacy_add(&w, &dir, packs);
+        });
+    });
+}
+
+fn legacy_pick(window: &FtbWindow, index: i32) {
+    let list = window.get_legacy_list().clamp(0, 2) as usize;
+    let Some(pack) = usize::try_from(index).ok().and_then(|i| with(|s| s.legacy_shown.get(i).and_then(|&a| s.legacy[list].get(a)).cloned())) else { return };
+    window.set_legacy_selected(index);
+    let mods: String = pack.mods.split(';').map(|m| format!("\n• {}", m.trim())).collect();
+    window.set_legacy_details(format!("{}\nPack by {}\nMinecraft {}\n\n{}\n{mods}", pack.name, pack.author, pack.mc_version, pack.description).into());
+    let versions: Vec<SharedString> = if pack.broken { Vec::new() } else { rl_engine::ftb::legacy_versions(&pack).iter().map(|v| v.as_str().into()).collect() };
+    window.set_legacy_versions(ModelRc::new(VecModel::from(versions)));
+    window.set_legacy_version(0);
+    window.set_legacy_name(pack.name.as_str().into());
+    with(|s| s.legacy_current = Some(pack));
+}
+
+fn legacy_add_code(window: &FtbWindow, data: &Path) {
+    let code = window.get_legacy_code().trim().to_owned();
+    if code.is_empty() {
+        return;
+    }
+    window.set_busy(true);
+    window.set_message(format!("Looking for the pack {code}…").into());
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    std::thread::spawn(move || {
+        let found = block_on(async {
+            let client = Client::open(Some(&dir))?;
+            client.add_private_code(&code)?;
+            client.private_packs(&code).await
+        });
+        let _ = weak.upgrade_in_event_loop(move |w| match found {
+            Ok(packs) => {
+                w.set_legacy_code("".into());
+                report(&w, if packs.is_empty() { format!("No pack has the code {code}.") } else { String::new() });
+                legacy_add(&w, &dir, packs);
+            }
+            Err(e) => report(&w, format!("Failed to download pack information for code {code}: {e:#}")),
+        });
+    });
+}
+
+fn legacy_remove_code(window: &FtbWindow, data: &Path) {
+    let Some(pack) = with(|s| s.legacy_current.clone()).filter(|p| p.kind == PackType::Private) else { return };
+    let result = Client::open(Some(data)).and_then(|c| c.remove_private_code(&pack.pack_code));
+    with(|s| {
+        s.legacy[2].retain(|p| p.pack_code != pack.pack_code);
+        s.legacy_current = None;
+    });
+    window.set_message(result.err().map(|e| format!("{e:#}")).unwrap_or_default().into());
+    legacy_show(window);
+}
+
+fn legacy_install(window: &FtbWindow, main: &MainWindow, data: &Path) {
+    let Some(pack) = with(|s| s.legacy_current.clone()) else { return };
+    let versions = rl_engine::ftb::legacy_versions(&pack);
+    let Some(version) = usize::try_from(window.get_legacy_version()).ok().and_then(|i| versions.get(i).cloned()) else { return };
+    let (name, group) = (window.get_legacy_name().to_string(), window.get_legacy_group().to_string());
+    window.set_busy(true);
+    window.set_message(format!("Downloading {} {version}…", pack.name).into());
+    let (weak, main_weak, dir) = (window.as_weak(), main.as_weak(), data.to_owned());
+    std::thread::spawn(move || {
+        let result = block_on(async { Client::open(Some(&dir))?.legacy_install(&pack, &version, &name, Some(&group)).await });
+        let _ = weak.upgrade_in_event_loop(move |w| match result {
+            Ok(created) => report(&w, format!("Created the instance {}.", created.name)),
+            Err(e) => report(&w, format!("{e:#}")),
+        });
+        let _ = main_weak.upgrade_in_event_loop(|main| main.invoke_refresh());
+    });
+}
+
 pub fn setup(ui: &MainWindow, data: &Path) {
     let (main, data) = (ui.as_weak(), data.to_owned());
     ui.on_open_ftb(move || {
@@ -322,6 +492,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
                 Ok(window) => {
                     window.set_packs(ModelRc::from(with(|s| s.rows.clone())));
                     window.set_apps(ModelRc::from(with(|s| s.app_rows.clone())));
+                    window.set_legacy(ModelRc::from(with(|s| s.legacy_rows.clone())));
                     let labels = |l: Vec<&str>| ModelRc::new(VecModel::from(l.into_iter().map(SharedString::from).collect::<Vec<_>>()));
                     window.set_sortings(labels(Sorting::ALL.iter().map(|s| s.label()).collect()));
                     window.set_sorting(Sorting::ALL.iter().position(|s| *s == Sorting::default()).unwrap_or(0) as i32);
@@ -454,6 +625,50 @@ fn wire(window: &FtbWindow, main: &MainWindow, data: &Path) {
     window.on_app_import(move || {
         if let (Some(w), Some(main)) = (weak.upgrade(), main_weak.upgrade()) {
             app_import(&w, &main, &dir);
+        }
+    });
+
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    window.on_legacy_open(move || {
+        if let Some(w) = weak.upgrade() {
+            legacy_open(&w, &dir);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_legacy_filter(move |term| {
+        with(|s| s.legacy_filter = term.to_string());
+        if let Some(w) = weak.upgrade() {
+            legacy_show(&w);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_legacy_changed(move || {
+        if let Some(w) = weak.upgrade() {
+            legacy_show(&w);
+        }
+    });
+    let weak = window.as_weak();
+    window.on_legacy_pick(move |i| {
+        if let Some(w) = weak.upgrade() {
+            legacy_pick(&w, i);
+        }
+    });
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    window.on_legacy_add_code(move || {
+        if let Some(w) = weak.upgrade() {
+            legacy_add_code(&w, &dir);
+        }
+    });
+    let (weak, dir) = (window.as_weak(), data.to_owned());
+    window.on_legacy_remove_code(move || {
+        if let Some(w) = weak.upgrade() {
+            legacy_remove_code(&w, &dir);
+        }
+    });
+    let (weak, main_weak, dir) = (window.as_weak(), main.as_weak(), data.to_owned());
+    window.on_legacy_install(move || {
+        if let (Some(w), Some(main)) = (weak.upgrade(), main_weak.upgrade()) {
+            legacy_install(&w, &main, &dir);
         }
     });
 
