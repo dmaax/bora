@@ -34,7 +34,6 @@ mod worlds;
 mod list;
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
@@ -112,7 +111,6 @@ fn main() -> anyhow::Result<()> {
 
     let entries: Rc<RefCell<Vec<Entry>>> = Rc::new(RefCell::new(Vec::new()));
     let rows: Rc<RefCell<Vec<Row>>> = Rc::new(RefCell::new(Vec::new()));
-    let collapsed: Rc<RefCell<HashSet<String>>> = Rc::new(RefCell::new(HashSet::new()));
     let groups_cache: Rc<RefCell<rl_instance::groups::GroupList>> = Rc::new(RefCell::new(Default::default()));
 
     // ---- console pump: drains lines pushed from the launch thread ----
@@ -171,7 +169,6 @@ fn main() -> anyhow::Result<()> {
         let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
-        let collapsed = collapsed.clone();
         let groups_cache = groups_cache.clone();
         let data = data.clone();
         let icons = icons.clone();
@@ -188,7 +185,7 @@ fn main() -> anyhow::Result<()> {
                 .unwrap_or_default();
             *groups_cache.borrow_mut() = groups;
             let Some(ui) = weak.upgrade() else { return };
-            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow(), &ui.get_instance_filter());
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &ui.get_instance_filter());
             ui.set_row_count(rows.borrow().len() as i32);
             list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
             ui.set_data_dir(SharedString::from(data.display().to_string()));
@@ -221,12 +218,11 @@ fn main() -> anyhow::Result<()> {
         let weak = ui.as_weak();
         let entries = entries.clone();
         let rows = rows.clone();
-        let collapsed = collapsed.clone();
         let groups_cache = groups_cache.clone();
         let icons = icons.clone();
         move || {
             let Some(ui) = weak.upgrade() else { return };
-            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &collapsed.borrow(), &ui.get_instance_filter());
+            *rows.borrow_mut() = build_rows(&entries.borrow(), &groups_cache.borrow(), &ui.get_instance_filter());
             ui.set_row_count(rows.borrow().len() as i32);
             list::show(&ui, &rows.borrow(), &mut icons.borrow_mut());
         }
@@ -371,22 +367,28 @@ fn main() -> anyhow::Result<()> {
         });
     }
 
-    // ---- group collapse (header click) ----
+    // ---- group collapse (header click): InstanceList::on_GroupStateChanged ----
     {
-        let collapsed = collapsed.clone();
         let refresh_view = refresh_view.clone();
-        let weak = ui.as_weak();
+        let (weak, groups_cache, data) = (ui.as_weak(), groups_cache.clone(), data.clone());
         ui.on_toggle_group(move |group| {
             let group = group.to_string();
-            {
-                let mut set = collapsed.borrow_mut();
-                if set.contains(&group) { set.remove(&group); } else { set.insert(group.clone()); }
-            }
+            let collapsed = {
+                let mut groups = groups_cache.borrow_mut();
+                let hidden = match groups.groups.get_mut(&group) {
+                    Some(g) => &mut g.hidden,
+                    None => &mut groups.ungrouped_hidden,
+                };
+                *hidden = !*hidden;
+                *hidden
+            };
             refresh_view();
-            if let Some(ui) = weak.upgrade() {
-                let state = if collapsed.borrow().contains(&group) { "collapsed" } else { "expanded" };
-                ui.set_status_text(SharedString::from(format!("Group {group} {state}")));
+            let Some(ui) = weak.upgrade() else { return };
+            if let Err(e) = rl_engine::groups::set_collapsed(Some(&data), &group, collapsed) {
+                return ui.set_status_text(format!("{e:#}").into());
             }
+            let name = if group.is_empty() { "Ungrouped" } else { &group };
+            ui.set_status_text(SharedString::from(format!("Group {name} {}", if collapsed { "collapsed" } else { "expanded" })));
         });
     }
 

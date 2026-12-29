@@ -35,6 +35,9 @@ export struct InstanceRow {
     status: string,
     // `iconKey`, drawn by src/icons.rs
     icon: image,
+    // A group header ("" = "Ungrouped"), and whether it is collapsed.
+    header: bool,
+    collapsed: bool,
 }
 
 export struct DetailRow {
@@ -366,13 +369,13 @@ export component MainWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 for r[i] in root.instances: Rectangle {
-                    height: r.group == "" ? 44px : 30px;   // group headers are compact rows
-                    background: r.group == "" ? (i == root.selected-row ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
+                    height: !r.header ? 44px : 30px;   // group headers are compact rows
+                    background: !r.header ? (i == root.selected-row ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930)) : #343945;
                     TouchArea {
-                        clicked => { list-keys.focus(); if r.group != "" { root.toggle-group(r.group); } else { root.select(i); } }
-                        double-clicked => { if r.group == "" { root.activate(i); } }
+                        clicked => { list-keys.focus(); if r.header { root.toggle-group(r.group); } else { root.select(i); } }
+                        double-clicked => { if !r.header { root.activate(i); } }
                     }
-                    if r.group == "": HorizontalLayout {
+                    if !r.header: HorizontalLayout {
                         padding-left: 6px;
                         padding-right: 6px;
                         spacing: 6px;
@@ -410,10 +413,10 @@ export component MainWindow inherits Window {
                             font-weight: 800;
                         }
                     }
-                    if r.group != "": HorizontalLayout {
+                    if r.header: HorizontalLayout {
                         padding-left: 8px;
                         Text {
-                            text: r.group;
+                            text: r.label;
                             color: #9fb2cc;
                             font-weight: 700;
                             vertical-alignment: center;
@@ -421,7 +424,7 @@ export component MainWindow inherits Window {
                             horizontal-stretch: 1;
                         }
                         Text {
-                            text: "▾";
+                            text: r.collapsed ? "▸" : "▾";
                             color: #67718a;
                             vertical-alignment: center;
                         }
