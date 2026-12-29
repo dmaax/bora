@@ -51,6 +51,7 @@ pub mod paste;
 pub mod screenshots;
 pub mod servers;
 pub mod settings;
+pub mod setup_wizard;
 pub mod themes;
 pub mod tools;
 pub mod translations;

@@ -20,6 +20,8 @@ pub struct Installation {
     /// `os.arch`, e.g. `amd64`.
     pub arch: String,
     pub vendor: String,
+    /// `JavaArchitecture` is `64`.
+    pub is_64bit: bool,
 }
 
 fn java_dir(data: &Path, global: &GlobalSettings) -> Result<PathBuf> {
@@ -35,13 +37,46 @@ async fn installations(data: &Path, global: &GlobalSettings, jars: Option<&Path>
         let (checker, env) = (checker.clone(), env.clone());
         checks.spawn(async move {
             let info = runtime::check_java(&path, &checker, &env).await.ok()?;
-            Some(Installation { path, version: JavaVersion::parse(&info.version), arch: info.real_architecture, vendor: info.vendor })
+            Some(installation(path, info))
         });
     }
     let mut found: Vec<Installation> = checks.join_all().await.into_iter().flatten().collect();
     found.sort_by_cached_key(|j| (j.arch.clone(), j.version.major, j.version.minor, j.version.security, j.path.clone()));
     Ok(found)
 }
+
+fn installation(path: PathBuf, info: runtime::JavaInfo) -> Installation {
+    Installation { path, version: JavaVersion::parse(&info.version), is_64bit: info.architecture == "64", arch: info.real_architecture, vendor: info.vendor }
+}
+
+/// `JavaInstallList` for the launcher's own settings (the setup wizard's list).
+pub async fn installations_in(dir: Option<&Path>) -> Result<Vec<Installation>> {
+    let data = crate::open_data(dir)?;
+    installations(&data.path, &data.global, None).await
+}
+
+/// What `JavaChecker` found out about one Java (`JavaChecker::Result::Validity`).
+#[derive(Debug, Clone)]
+pub enum Checked {
+    Valid(Installation),
+    ReturnedInvalidData(String),
+    Errored(String),
+}
+
+/// `JavaChecker` on one executable; an error when JavaCheck.jar is missing
+/// (`JavaCommon::javaCheckNotFound`).
+pub async fn check(path: &Path) -> Result<Checked> {
+    let checker = crate::helper_jars(None)?.new_launch.with_file_name("JavaCheck.jar");
+    let env = bora_launch::env::clean_environment(&std::env::vars().collect(), Platform::current());
+    Ok(match runtime::check_java(path, &checker, &env).await {
+        Ok(info) => Checked::Valid(installation(path.to_owned(), info)),
+        Err(e) if e == INVALID_DATA => Checked::ReturnedInvalidData(e),
+        Err(e) => Checked::Errored(e),
+    })
+}
+
+/// `bora_launch::runtime::check_java`'s text for output it could not read.
+const INVALID_DATA: &str = "Java checker returned invalid data";
 
 /// Downloads the Java the profile asks for, unless it is already there.
 async fn download(profile: &LaunchProfile, java_dir: &Path, meta: &MetaFiles, job: &NetJob, mode: NetMode, sink: &dyn EventSink) -> Result<PathBuf> {

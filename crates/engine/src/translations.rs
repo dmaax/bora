@@ -362,10 +362,30 @@ impl Net {
     }
 }
 
-/// `downloadIndex`: fetch `index_v2.json` from `base` (ends with a slash).
+/// `downloadIndex`: fetch `index_v2.json` from `base` (ends with a slash), then
+/// `indexReceived`: with no language set yet, the system's is chosen.
 pub async fn download_index(dir: Option<&Path>, base: &str) -> Result<()> {
+    download_index_for(dir, base, &system_from_env()).await
+}
+
+async fn download_index_for(dir: Option<&Path>, base: &str, system: &str) -> Result<()> {
     let data = crate::open_data(dir)?;
     net(&data)?.fetch(format!("{base}{INDEX}"), INDEX, None).await?;
+    choose_system_language(dir, system)
+}
+
+/// `indexReceived` while `m_noLanguageSet` (the `Language` setting is empty):
+/// the system locale (`de_DE`), else its language (`de`), else English, saved
+/// as the setting. This is what the setup wizard's Language page then shows.
+fn choose_system_language(dir: Option<&Path>, system: &str) -> Result<()> {
+    let mut data = crate::open_data(dir)?;
+    if !data.global.get("Language")?.to_qstring().is_empty() {
+        return Ok(());
+    }
+    let (list, _) = list_in(&data.path.join("translations"), system);
+    let language = system.split('_').next().unwrap_or_default();
+    let key = [system, language].into_iter().find(|k| list.iter().any(|l| l.key == *k)).unwrap_or(DEFAULT);
+    data.global.set("Language", key)?;
     Ok(())
 }
 
@@ -552,6 +572,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let data = Some(dir.path());
         // English: only the index.
+        set_language(data, DEFAULT).unwrap();
         assert!(!refresh(data, &base).await.unwrap());
         let folder = dir.path().join("translations");
         assert!(folder.join(INDEX).is_file() && !folder.join("mmc_de.qm").exists());
@@ -567,5 +588,27 @@ mod tests {
         assert!(download_translation(data, &base, "fr").await.is_err());
         assert!(!folder.join("mmc_fr.qm").exists());
         assert!(download_translation(data, &base, DEFAULT).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn the_index_chooses_the_system_language_when_none_is_set() {
+        let index = r#"{"file_type":"MMC-TRANSLATION-INDEX","version":2,"languages":{
+            "de":{"file":"de.class","sha1":"00","size":1},"pt_BR":{"file":"pt.class","sha1":"00","size":1}}}"#;
+        let base = serve(index.to_owned(), Vec::new()).await;
+        let pick = async |system: &str, setting: Option<&str>| {
+            let dir = tempfile::tempdir().unwrap();
+            if let Some(key) = setting {
+                set_language(Some(dir.path()), key).unwrap();
+            }
+            download_index_for(Some(dir.path()), &base, system).await.unwrap();
+            languages(Some(dir.path())).unwrap().setting
+        };
+        assert_eq!(pick("pt_BR", None).await, "pt_BR");
+        // getSystemLanguage when the locale itself is not listed
+        assert_eq!(pick("de_AT", None).await, "de");
+        assert_eq!(pick("fr_FR", None).await, DEFAULT);
+        assert_eq!(pick("C", None).await, DEFAULT);
+        // A language already chosen stays.
+        assert_eq!(pick("de_DE", Some("pt_BR")).await, "pt_BR");
     }
 }

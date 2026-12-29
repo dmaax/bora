@@ -46,7 +46,7 @@ pub fn load(dir: Option<&Path>) -> Result<Tools> {
     Ok(Tools { jprofiler: get("JProfilerPath")?, jvisualvm: get("JVisualVMPath")?, json_editor: get("JsonEditor")?, world_tools: world_tools(&get("WorldTools")?) })
 }
 
-fn is_executable(path: &Path) -> bool {
+pub(crate) fn is_executable(path: &Path) -> bool {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
