@@ -48,6 +48,7 @@ crates/
   modplatform/    Modrinth, CurseForge, Technic, ATLauncher, FTB, legacy FTB API clients.
   serverping/     Server List Ping and SRV resolution for the servers page (hickory-resolver,
                   no TLS).
+  qm/             Qt .qm and Prism .po translation catalogs (behind Slint's @tr, D-043).
   modpack/        Pack install/update/export (mrpack, CF zip, Technic, ATL, FTB, Prism zip),
                   safe extraction.
   migration/      Detection of Prism/MultiMC/PolyMC installs, preview, backup, import.

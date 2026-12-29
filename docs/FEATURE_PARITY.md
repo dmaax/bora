@@ -67,7 +67,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-14 | Play-time tracking (`lastLaunchTime`, `totalTimePlayed`, `lastTimePlayed`, per-instance override, global display options) | `BaseInstance.cpp` | C! | unit | P |
 | INST-15 | Instance game root `.minecraft` vs `minecraft` folder selection | `minecraft/MinecraftInstance.cpp gameRoot()` | C! | fixture | IT |
 | INST-16 | Linked instances (`linkedInstances`) — deletion/rename safety | `BaseInstance.cpp` | C! | unit | P |
-| INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | P |
+| INST-17 | Desktop/app-menu shortcuts (Linux `.desktop`, Windows `.lnk`, macOS `.app`), tracked in `shortcuts` setting | `minecraft/ShortcutUtils.cpp`, `ui/dialogs/CreateShortcutDialog.cpp` | C! | oracle (file contents) | IU |
 | INST-18 | Sort (by name / last launched), instance search filter, instance view grid with group headers & collapse | `ui/instanceview/*` | | e2e (UI) | P |
 | INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | P |
 | INST-20 | Instance window (paged dialog) with pages: Log, Version, Managed pack, Mods, Core mods, Nil mods, Resource packs, Global data packs, Texture packs, Shader packs, Notes, Worlds, Servers, Screenshots, Settings, Other logs | `InstancePageProvider.h` | | e2e (UI) | NI |
@@ -160,7 +160,7 @@ meta) except where noted.
 | PACK-09 | ATLauncher: pack index, manifest install (mods, loaders, configs, optional mods, share codes, `ATLShareCode`) | `modplatform/atlauncher/*` | C! | contract | IU |
 | PACK-10 | FTB (modern API) packs | `modplatform/ftb/*` (+ `ui/pages/modplatform/ftb`) | | contract | P |
 | PACK-11 | Legacy FTB (public & private pack codes) | `modplatform/legacy_ftb/*` | | contract | P |
-| PACK-12 | Import from FTB App installs (`FTBAppInstancesPath`) | `modplatform/import_ftb/*` | C! | fixture | IU |
+| PACK-12 | Import from FTB App installs (`FTBAppInstancesPath`) | `modplatform/import_ftb/*` | C! | fixture | IT |
 | PACK-13 | Import page: local file/folder/URL, drag&drop, `--import` CLI, `prismlauncher://` URL handler (`curseforge://` install links) | `ui/pages/modplatform/ImportPage.cpp`, `Application.cpp` | C! | oracle | P |
 | PACK-14 | Managed pack metadata in `instance.cfg` (`ManagedPack*`) and the "Modpack" instance page | `BaseInstance.cpp`, `ManagedPackPage.cpp` | C! | oracle | P |
 | PACK-15 | Safe archive extraction (zip-slip, symlinks, absolute paths, size bombs) | `MMCZip.cpp`, `archive/*` | | unit (malicious corpus) | P |
@@ -254,13 +254,13 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | ID | Page | Prism source | Status |
 |---|---|---|---|
 | UI-SET-01 | Launcher (update checks, folders, mods, downloads, console, game time, user interface, renaming) | `ui/pages/global/LauncherPage.*` | P |
-| UI-SET-02 | Language (translations from `i18n.prismlauncher.org`, `UseSystemLocale`) | `ui/pages/global/LanguagePage.*`, `translations/*` | NI |
+| UI-SET-02 | Language (translations from `i18n.prismlauncher.org`, `UseSystemLocale`) | `ui/pages/global/LanguagePage.*`, `translations/*` | P |
 | UI-SET-03 | Appearance (theme, icon theme, cat pack + opacity/fit, preview) | `ui/pages/global/AppearancePage.h`, `ui/themes/*` | P |
 | UI-SET-04 | Minecraft (window size/maximized, game time, console, native workarounds, performance, legacy fixes, commands, env vars) | `ui/pages/global/MinecraftPage.h` | P |
 | UI-SET-05 | Java (path, auto detect, test, memory, args, managed Javas, auto switch/download) | `ui/pages/global/JavaPage.*` | P |
 | UI-SET-06 | Accounts | `ui/pages/global/AccountListPage.*` | P |
 | UI-SET-07 | APIs (paste service, meta URL, resource URL, MSA client ID, CF key, Modrinth token, Technic client ID, user agent) | `ui/pages/global/APIPage.*` | P |
-| UI-SET-08 | External tools (JProfiler, JVisualVM, MCEdit, JSON editor) | `ui/pages/global/ExternalToolsPage.*` | NI |
+| UI-SET-08 | External tools (JProfiler, JVisualVM, MCEdit, JSON editor) | `ui/pages/global/ExternalToolsPage.*` | P |
 | UI-SET-09 | Proxy | `ui/pages/global/ProxyPage.*` | P |
 
 ## 14. Main window & misc UX
@@ -275,7 +275,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | UI-MAIN-06 | Cat (background image) with packs `CatPacks`, seasonal | `ui/themes/CatPack.cpp` | IU |
 | UI-MAIN-07 | Themes: system, Fusion light/dark, custom `themes/` (QSS + colors JSON), icon themes (`iconthemes/`) | `ui/themes/*` | P |
 | UI-MAIN-08 | Drag & drop of zips/URLs onto main window → import | `ui/MainWindow.cpp` | P |
-| UI-MAIN-09 | Translations (Qt `.qm` from i18n server) → equivalent catalog | `translations/TranslationsModel.cpp` | NI |
+| UI-MAIN-09 | Translations (Qt `.qm` from i18n server) → equivalent catalog | `translations/TranslationsModel.cpp` | P |
 | UI-MAIN-10 | Keyboard navigation/shortcuts (Ctrl+N new, F2 rename, Del delete, Enter launch, Ctrl+Q…) | `ui/MainWindow.ui` | P |
 | UI-MAIN-11 | "Add to PATH" (macOS) | `actionAddToPATH` | NI |
 
@@ -318,23 +318,23 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
 | 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 3 | 3 | 13 | 3 |
+| 2. Instance management | 22 | 3 | 4 | 12 | 3 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 4 | 2 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
 | 5. Local resources (mods, packs, worlds) | 19 | 2 | 3 | 9 | 5 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 0 | 4 | 8 | 3 |
+| 7. Modpacks | 15 | 1 | 3 | 8 | 3 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
 | 9. Java management | 7 | 0 | 2 | 4 | 1 |
 | 10. Downloads & networking | 10 | 2 | 6 | 1 | 1 |
 | 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
 | 12. Console & logs | 8 | 2 | 4 | 1 | 1 |
-| 13. Global settings UI pages | 9 | 0 | 0 | 7 | 2 |
-| 14. Main window & misc UX | 11 | 0 | 2 | 7 | 2 |
+| 13. Global settings UI pages | 9 | 0 | 0 | 9 | 0 |
+| 14. Main window & misc UX | 11 | 0 | 2 | 8 | 1 |
 | 15. Updates | 4 | 0 | 0 | 0 | 4 |
 | 16. Migration & compatibility | 6 | 0 | 4 | 1 | 1 |
 | 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 33 | 46 | 66 | 41 |
+| **Total** | 186 | 34 | 46 | 68 | 38 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

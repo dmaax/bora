@@ -932,11 +932,66 @@ are UI pieces on top).
 - Missing: QSS and Qt widget styles; icon themes have no effect; animated cats show the first frame;
   Lock Toolbars, Clear Metadata Cache, news and update; URL drops, drops on Wayland.
 
+## M54 — Blocked mods dialog, Windows shortcuts (2026-12-29)
+
+- **Blocked mods dialog** (`rl_modplatform::blocked`, `rl_engine::blocked`, `apps/gui/src/blocked.rs`,
+  `BlockedModsDialog.cpp`): one dialog for ATLauncher (md5, after the optional mods; cancelling fails
+  with "Unknown download type: browser") and FTB (sha1; replaces its own dialog). Watched:
+  `DownloadsDir` (subfolders per `DownloadsDirWatchRecursive`) and `CentralModsDir`, live through
+  `notify` (polling if no watcher). Files are hashed only when their name matches exactly or
+  loosely; dropped files are hashed whatever their name; Add Download Folder; Open Missing; it
+  accepts by itself once all are found, OK reads "Skip" otherwise. D-042.
+- **Windows shortcuts** (INST-17, `engine::shortcuts::lnk`, `FS::createShortcut`): `.lnk` files
+  written from MS-SHLLINK with Prism's target, arguments, working dir and icon, and its MAX_PATH
+  checks; Desktop and Start Menu via `SHGetKnownFolderPath`, else USERPROFILE/APPDATA.
+- Evidence: unit tests from Prism's code paths, a watcher test with a real rename, the ATLauncher
+  mock install through the dialog; `.lnk` byte layout against the spec, a Windows shortcut written
+  and parsed on Linux.
+- Missing: the dialog not seen in the GUI (it needs a pack install); a `.lnk` checked on real
+  Windows; drops on Wayland.
+
+## M55 — Translations, external tools (2026-12-29)
+
+- New crate `rl-qm`: Qt `.qm` reader (port of `QTranslator::do_load/do_translate`: hashes, contexts,
+  numerus rules) and Prism's `.po` reader (`POTranslator`). Checked against a `.qm` written by Qt's
+  lrelease (ignored test, `RL_QT_QM`).
+- `engine::translations` (`TranslationsModel.cpp`): `index_v2.json` and local `mmc_*.qm` / `*.po`
+  files, Prism's names and order, `Language` / `UseSystemLocale`, cached downloads from
+  `i18n.prismlauncher.org` with the SHA-1 check. Fixture: Prism's index
+  (`tests/fixtures/prism-translations/`).
+- GUI: our translator in Slint's core (D-043); `@tr` with Prism's contexts and source texts for the
+  menu bar, toolbars, tabs, Folders entries and dialog buttons; a Language page switches the
+  language at once. The main toolbar is now a row across the window (Prism's labels are longer).
+- `engine::tools` and the Tools page (`ExternalToolsPage`, `JProfiler`/`JVisualVM` checks): text
+  editor, profiler paths, world tools with a menu on the worlds page. D-043a.
+- Evidence: unit tests, mock server for the index and `.qm`; manual run in a container: the
+  language list from Prism's index, a switch to German from a local `de.po` ("Instanz
+  hinzufügen…", "Einstellungen…", "Starten") and back on Cancel, the Tools page and its JProfiler
+  check.
+- Missing: launch with a profiler, Qt's own `qt_*.qm`, texts set from Rust, the setup wizard's
+  language page, native names checked against Qt.
+
+## M56 — Oracle scenarios for imports and shortcuts (2026-12-29)
+
+- GUI oracle harness (`tests/parity/run-gui.sh`, TESTING.md §3.2): real Prism 12.0.0 on Xvfb with
+  `--network none`, driven by xdotool; goldens in `tests/fixtures/prism-12-gui/`, compared in
+  `crates/engine/tests/oracle_gui.rs`.
+- `technic-import`: six synthetic Technic zips through `--import` (version.json Forge, Fabric,
+  NeoForge, vanilla; modpack.jar with version.json; modpack.jar without, with Prism's error). Green
+  after a fix: imports write `uuid` and `InstanceType=OneSix` (MinecraftInstance's constructor);
+  new vanilla instances had the same gap and were fixed too.
+- `shortcut`: Create Shortcut on the desktop (default name, invalid characters) and in the
+  applications menu (`--server`, `--profile`): `.desktop` files and the `shortcuts` setting
+  identical (normalisations D-044).
+- `ftb-app-import`: two FTB App instances (modLoader / `.ftbapp/version.json`, logo icon, JVM args,
+  play time). Green after a fix: imported instances get a `uuid`.
+- Missing: ATLauncher (its HTTPS hosts are hard-coded; it would need a TLS mock like
+  mock-mcauth); the Technic jar-mod and Solder paths.
+
 ## Next steps (in order)
 
-1. Grow the GUI: the ATLauncher blocked-mods dialog, Windows shortcuts (INST-17), the language
-   catalog (UI-MAIN-09), external tools (UI-SET-08), oracle scenarios for the Technic, ATLauncher
-   and FTB imports and for shortcuts.
+1. Grow the GUI and evidence: an ATLauncher oracle with a TLS mock, launch with a profiler
+   (UI-SET-08), more `@tr` texts, the setup wizard, Lock Toolbars and the rest of the menus.
 2. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 3. Accounts: import of Prism's offline accounts, skins.

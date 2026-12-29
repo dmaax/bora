@@ -95,6 +95,29 @@ tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
   argv/env/cwd/stdin), `auth.jsonl` (every auth request), `prism.stdout`, the whole
   data dir as Prism left it (instance.cfg, mmc-pack.json, metacache, …).
 
+### 3.2 GUI-driven oracle (`run-gui.sh`)
+
+```
+tests/parity/run-gui.sh tests/parity/scenarios/<name> tests/parity/out/<name>
+python3 -I tests/parity/capture-gui.py tests/parity/out/<name> tests/fixtures/prism-12-gui/<name> tests/parity/scenarios/<name>
+```
+
+- Image `oracle-gui.Dockerfile` (Xvfb, xdotool, xclip, python3); Prism uses its xcb platform.
+- `--network none`: meta is served from `oracle/cache/meta` on 127.0.0.1:8765
+  (`MetaURLOverride`); `prismlauncher_update.cfg` has `auto_check=false` (otherwise an
+  "Update Check Error" box blocks); `HOME=/work/home` (desktop, applications menu).
+- A scenario has `data/`, `drive.sh` (sources `gui-lib.sh`: prism_start/stop, wait_window,
+  wait_file, key, click, click_in, shot, copy_text) and optionally `prepare.py` (host side,
+  builds `<out>/input`). `ORACLE_DIR` points at the oracle folder, `DRIVE` swaps the script.
+- Goldens go to `tests/fixtures/prism-12-gui/`, not `prism-12/`: the launch tests read every
+  folder of `prism-12/` as a launch capture. Compared in `crates/engine/tests/oracle_gui.rs`.
+- Pitfalls: there is no window manager (focus with `windowfocus`, not `windowactivate`);
+  coordinates are relative to dialogs on a 1280x1024 screen; Prism's message boxes are
+  selectable, so their text is read by clicking into it, Ctrl+A, Ctrl+C and xclip; a local
+  zip import has no Minecraft version; Prism re-saves `mmc-pack.json` with `cached*` fields
+  once it resolves an instance. Normalisations: D-044.
+- Scenarios: technic-import, shortcut, ftb-app-import.
+
 ## 4. Contract tests for remote APIs
 
 `net` exposes a `Transport` trait; tests replay recorded exchanges

@@ -395,3 +395,48 @@ theme is only stored. Drops come from winit's `DroppedFile`: only local files an
 links, and nothing on Wayland; dropped files are not identified as resources (mods are refused,
 everything else goes to the import dialog). `unstable-winit-030` ties `rl-gui` to Slint 1.16.x.
 Tests: `crates/engine/src/themes.rs`, `apps/gui/src/appearance.rs`, `apps/gui/src/drop.rs`.
+
+## D-042 · 2026-12-29 · Accepted — Blocked mods dialog and .lnk details
+
+The blocked mods dialog is shown only after its first scan, and only if files are still missing,
+so it does not flash when everything is already downloaded (Prism shows it and then accepts at
+once). Folder watching uses `notify` without subfolders, as QFileSystemWatcher does; events are
+gathered for 250 ms; without a watcher the folders are rescanned every 3 s. Hashing runs on the
+dialog's own thread in path order (Prism uses a concurrent task). Windows `.lnk` files are written
+by our own MS-SHLLINK writer instead of IShellLink: the target goes in a LinkInfo (fixed drive,
+serial 0, ANSI path with `?` for non-ASCII characters plus the Unicode path), with no
+LinkTargetIDList; size and times come from the target. Not yet checked on real Windows. D-036's
+"Windows .lnk files are not written yet" no longer holds.
+Tests: `crates/modplatform/src/blocked.rs`, `crates/engine/src/blocked.rs`, `crates/engine/src/shortcuts/lnk.rs`.
+
+## D-043 · 2026-12-29 · Accepted — Translations through Prism's catalogs behind Slint `@tr`
+
+Options: (a) read Prism's Qt `.qm` files (downloaded as Prism does) and look up our texts by
+Prism's context and source text; (b) ship our own `.po` catalogs. Chosen: (a): no catalogs of our
+own, Prism's language list, percentages and translators' work, but it only works where our English
+equals Prism's. `.slint` files therefore write Prism's source text under Prism's context, e.g.
+`@tr("MainWindow" => "&Launch")`, with `{}` for `%1`; mnemonics are removed from what is shown.
+Slint's public API has no runtime translator, so we use the external-translator hook of
+`i-slint-core` (feature `tr`, pinned `=1.16.1`), to be revisited at each Slint upgrade. Nothing of
+Prism's translations is vendored. Divergences: the saved language is applied at start from the
+cached file (Prism waits for the index and file download, so offline it shows English); Cancel on
+the Language page goes back to the saved language; native language names come from CLDR, not
+`QLocale`.
+Tests: `crates/qm`, `crates/engine/src/translations.rs`, `apps/gui/src/i18n.rs`.
+
+## D-043a · 2026-12-29 · Accepted — External tools
+
+World tools refuse to start while the instance runs, where Prism warns and lets you go on. A
+Browse result that fails its check is shown as an error and the path stays as it was; Prism opens
+the file dialog again. Launching with a profiler is not implemented yet; the Tools page says so.
+Prism 12 has no MCEdit setting; its `WorldTools` replacement is implemented.
+Tests: `crates/engine/src/tools.rs`.
+
+## D-044 · 2026-12-29 · Accepted — GUI oracle normalisations
+
+Shortcut comparisons replace the launcher executable path by `<APP>` (ours by design, D-036),
+compare file modes only by their executable bits (the rest follows the umask), and do not compare
+the rendered icon's pixels (Qt vs our renderer; it is checked as a 64 px PNG). Generated `uuid`
+values are masked. A golden `mmc-pack.json` that Prism re-saved with `cached*` fields after
+resolving the instance is compared by its (uid, version, important) list.
+Tests: `crates/engine/tests/oracle_gui.rs`.
