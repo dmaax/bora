@@ -96,7 +96,7 @@ fn shortcuts_are_created_like_prism() {
         std::fs::copy(golden.join("before/instances/inst").join(f), inst.join(f)).unwrap();
     }
     let locations = Locations::of(Platform::Linux, &|_| None, &home, &|_| None);
-    let app = Path::new("/rl/bin/rl-gui");
+    let app = Path::new("/rl/bin/bora");
     let cases = [
         ("Shortcut: Test!", Target::Desktop, vec![]),
         ("Join Server", Target::Applications, ["--server", "mc.example.org:25565", "--profile", "MockPlayer"].map(String::from).to_vec()),

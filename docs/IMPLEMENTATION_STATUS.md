@@ -569,7 +569,7 @@ are UI pieces on top).
 
 1. D-007: own MSA client ID (with Mojang API approval) and CurseForge key — owner will
    provide later. Auth is fully testable meanwhile through `mock-mcauth`.
-2. D-012: product name — candidates in DECISIONS.md.
+2. ~~D-012: product name~~ — decided 2026-12-29: **Bora** (M57).
 
 ## M26 — Modrinth: search and install (2026-12-03)
 
@@ -987,6 +987,15 @@ are UI pieces on top).
   play time). Green after a fix: imported instances get a `uuid`.
 - Missing: ATLauncher (its HTTPS hosts are hard-coded; it would need a TLS mock like
   mock-mcauth); the Technic jar-mod and Solder paths.
+
+## M57 — Product name: Bora (2026-12-29)
+
+- D-012 accepted: the launcher is **Bora**, for the players of the PlayMC network. Window title,
+  "About Bora", the About text (not Prism Launcher; Mojang's "not an official Minecraft product"
+  notice), the data dir (`Bora`), the default user agent and launcher brand (`Bora/<version>`),
+  the macOS `Bora Instances` shortcut folder.
+- Binaries renamed: `bora` (GUI, was `rl-gui`) and `bora-cli` (was `rl`); crates keep `rl-`.
+- The old `RustLauncher` data dir is not migrated (no release used it).
 
 ## Next steps (in order)
 

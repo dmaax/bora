@@ -59,7 +59,7 @@ export struct DetailRow {
 }
 
 export component MainWindow inherits Window {
-    title: "Rust Launcher"; // working name, D-012
+    title: "Bora"; // product name, D-012
     preferred-width: 1100px;
     preferred-height: 700px;
     min-width: 700px;
@@ -426,7 +426,7 @@ export component MainWindow inherits Window {
         // helpMenu: the links are hidden as Prism hides them when its build has no URL.
         Menu {
             title: @tr("MainWindow" => "&Help");
-            MenuItem { title: @tr("MainWindow" => "&About {}", "Rust Launcher"); activated => { AboutState.shown = true; } }
+            MenuItem { title: @tr("MainWindow" => "&About {}", "Bora"); activated => { AboutState.shown = true; } }
         }
     }
 
@@ -450,7 +450,7 @@ export component MainWindow inherits Window {
         }
         if !root.menu-bar-setting: FoldersButton { }
         if !root.menu-bar-setting: Button {
-            text: @tr("MainWindow" => "&About {}", "Rust Launcher");
+            text: @tr("MainWindow" => "&About {}", "Bora");
             clicked => { AboutState.shown = true; }
         }
         Text {

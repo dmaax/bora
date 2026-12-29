@@ -95,16 +95,31 @@ Prism-run service; respect caching and be a good citizen (ETag, no aggressive po
 The build host has no OpenSSL headers and rustls simplifies cross-platform builds.
 `reqwest` with `rustls-tls`, trusting the bundled Mozilla roots and the system's store.
 
-## D-012 · 2026-12-01 · Proposed (Needs owner) — Product name / branding
+## D-012 · 2026-12-01, accepted 2026-12-29 · Accepted — Product name: **Bora**
 
 The application must not present itself as "Prism Launcher" (trademark/impersonation).
-Working crate prefix: `rl-` ("rust launcher"). Final name and app ID needed before
-packaging, URL-scheme registration and data-dir naming.
-Candidates proposed 2026-12-01 (optics theme, nod to Prism without reusing it; no
-Minecraft-launcher repo on GitHub nor crate on crates.io with these names at the
-time of checking — trademark search still required): **Caustic**, **Parallax**,
-**Dichroic**, **Facet**. Rejected because already used by Minecraft launchers:
-Refract, Ferrite, Kiln, Spectra, Lumen.
+The owner chose **Bora** (pt-BR "let's go", as in "bora jogar?") on 2026-12-29: the
+launcher is mainly for the players of the owner's server network **PlayMC**, which
+may appear as a tagline ("Bora · PlayMC") but is not part of the name. The name has
+no "Minecraft"/"MC" in it, as the Microsoft Store and Mojang's brand rules require.
+
+Checked on 2026-12-29: no Minecraft launcher and no Microsoft Store app named Bora;
+the only software found under that name is an unrelated asset manager on Steam.
+A formal trademark search (INPI/USPTO) is still to be done before a Store submission.
+
+Applied:
+- `NAME` = `Bora` (data dir: `~/.local/share/Bora`, `%APPDATA%\Bora`, the default
+  user agent `Bora/<version>`, the game's launcher brand); `DISPLAY_NAME` = `Bora`
+  (window title, "About Bora", the `Bora Instances` shortcut folder on macOS).
+- Binaries: `bora` (GUI, was `rl-gui`) and `bora-cli` (was `rl`).
+- The About dialog states that this is not Prism Launcher and carries Mojang's
+  "NOT AN OFFICIAL MINECRAFT PRODUCT…" notice.
+- Crate names keep the internal `rl-` prefix (not user-visible; renaming 20 crates
+  buys nothing).
+- The old working-name data dir (`RustLauncher`) is not migrated: there was no
+  release under that name.
+
+Candidates proposed earlier (2026-12-01, not chosen): Caustic, Parallax, Dichroic, Facet.
 
 ## D-013 · 2026-12-01 · Accepted — Oracle runs in a container with mocked Microsoft auth
 

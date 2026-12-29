@@ -1,6 +1,7 @@
-# prismlauncher-inspired (working name, see D-012)
+# Bora
 
-A from-scratch Rust rewrite of [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher)
+A Minecraft launcher for the players of the PlayMC server network (name: D-012).
+It is a from-scratch Rust rewrite of [Prism Launcher](https://github.com/PrismLauncher/PrismLauncher)
 that stays compatible with Prism/MultiMC data (instances, settings, meta, mods).
 Goal and rules: `GOAL.md`. Reference version: **Prism Launcher 12.0.0**.
 

@@ -611,7 +611,7 @@ Exec=\"/opt/rl/rl-gui\" \"--launch\" \"0123abcd\"\nName=My Pack\nIcon=/data/inst
 
         assert_eq!(file_path(Platform::Linux, &l, Target::Desktop, "A/B").unwrap(), Path::new("/home/u/Desktop/A-B"));
         assert_eq!(file_path(Platform::Linux, &l, Target::Applications, "A").unwrap(), Path::new("/xdg/data/applications/A"));
-        assert_eq!(file_path(Platform::MacOs, &l, Target::Applications, "A").unwrap(), Path::new("/xdg/data/applications/Rust Launcher Instances/A"));
+        assert_eq!(file_path(Platform::MacOs, &l, Target::Applications, "A").unwrap(), Path::new("/xdg/data/applications/Bora Instances/A"));
         assert!(file_path(Platform::Linux, &Locations { desktop: None, applications: None }, Target::Desktop, "A").is_err());
         assert_eq!(suggested_other(Platform::Linux, &l, "A"), Path::new("/home/u/Desktop/A.desktop"));
         assert_eq!(strip_extension(Platform::Linux, Path::new("/x/A.desktop")), Path::new("/x/A"));

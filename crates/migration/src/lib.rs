@@ -428,7 +428,7 @@ mod tests {
         // Something that is not a launcher.
         std::fs::create_dir_all(tmp.path().join("nothing")).unwrap();
         // Our own dir is never offered.
-        let own = home.join(".local/share/RustLauncher");
+        let own = home.join(".local/share/Bora");
         fake(&own, Launcher::Prism);
 
         let chosen = [tmp.path().join("portable"), tmp.path().join("windows"), tmp.path().join("nothing"), home.join(".local/share/multimc")];

@@ -8,7 +8,7 @@ rust-version.workspace = true
 publish = false
 
 [[bin]]
-name = "rl-gui"
+name = "bora"
 path = "src/main.rs"
 
 [dependencies]

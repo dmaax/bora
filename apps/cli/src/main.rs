@@ -1,8 +1,8 @@
 //! `rl` — headless launcher CLI (thin front-end over `rl-engine`).
 //!
 //! ```text
-//! rl [-d|--dir DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]
-//! rl [-d|--dir DIR] login | accounts | logout <name>
+//! bora-cli [-d|--dir DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]
+//! bora-cli [-d|--dir DIR] login | accounts | logout <name>
 //! ```
 //!
 //! The launch pipeline itself lives in `rl-engine` (shared with the GUI);
@@ -49,7 +49,7 @@ async fn run(command: Command) -> anyhow::Result<i32> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: rl [-d DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]\n       rl [-d DIR] login | accounts | logout <name>");
+    eprintln!("usage: bora-cli [-d DIR] launch <instance-id> [--profile NAME | --offline NAME] [--net-offline] [--jars DIR]\n       bora-cli [-d DIR] login | accounts | logout <name>");
     std::process::exit(2)
 }
 

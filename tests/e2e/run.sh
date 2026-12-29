@@ -45,6 +45,6 @@ mkdir -p "$out/data/assets"
 ln -s /cache/assets/objects "$out/data/assets/objects"
 docker run --rm -e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" -e E2E_TIMEOUT="${E2E_TIMEOUT:-600}" \
   -e E2E_LEGACY="${E2E_LEGACY:-0}" \
-  -v "$root/target/debug/rl:/opt/rl/rl:ro" -v "$root/target/java:/opt/jars:ro" -v "$root/tests/e2e/inside.sh:/opt/inside.sh:ro" \
+  -v "$root/target/debug/bora-cli:/opt/rl/rl:ro" -v "$root/target/java:/opt/jars:ro" -v "$root/tests/e2e/inside.sh:/opt/inside.sh:ro" \
   -v "$(cd "$out" && pwd):/work" -v "$root/oracle/cache:/cache:ro" rl-e2e:latest bash /opt/inside.sh inst
 echo "result: $(cat "$out/result")"

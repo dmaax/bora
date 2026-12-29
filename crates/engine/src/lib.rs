@@ -59,8 +59,8 @@ pub mod atlauncher;
 pub mod shortcuts;
 pub mod worlds;
 
-const NAME: &str = "RustLauncher"; // working name, D-012
-const DISPLAY_NAME: &str = "Rust Launcher";
+const NAME: &str = "Bora"; // product name, D-012
+const DISPLAY_NAME: &str = "Bora";
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Everything the launch pipeline needs from its caller.

@@ -66,7 +66,7 @@ fn data_dir_from_args() -> anyhow::Result<PathBuf> {
     let resolved = rl_paths::follow_location(
         rl_paths::resolve(&rl_paths::Inputs {
             os: rl_paths::Os::current(),
-            app_name: "RustLauncher",
+            app_name: "Bora",
             dir_arg: dir_arg.as_deref().map(Path::new),
             root_path: &exe_dir,
             cwd: &std::env::current_dir()?,

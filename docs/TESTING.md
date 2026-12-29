@@ -34,7 +34,7 @@ run headless with `QT_QPA_PLATFORM=offscreen`. The harness exploits that:
 ```
             ┌────────────── same fixture data dir (copied twice) ─────────────┐
             ▼                                                                  ▼
-  Prism 12.0.0 (offscreen)                                         our `rl` CLI
+  Prism 12.0.0 (offscreen)                                         our `bora-cli`
   -d A --launch inst --profile Steve                    -d B launch inst --profile Steve
             │  JavaPath = fakejava                                     │ JavaPath = fakejava
             ▼                                                          ▼
@@ -127,7 +127,7 @@ services are always mocked in CI (GOAL §9: no real Microsoft credentials in CI)
 
 ## 5. E2E (real game)
 
-`tests/e2e/run.sh <out dir> <mc version> [component uid@version…]` builds `rl`,
+`tests/e2e/run.sh <out dir> <mc version> [component uid@version…]` builds `bora-cli`,
 then in a container with OpenJDK 21 + Temurin 8, Xvfb and Mesa (software
 OpenGL) creates a fresh data dir with one instance, runs `rl -d … launch inst
 --offline Steve`, waits for `Created: …minecraft:textures/atlas` in the game
@@ -137,7 +137,7 @@ the game. Component versions match the oracle scenarios (e.g.
 and `E2E_LEGACY=1` switches the "menu" marker to "still running after
 E2E_SETTLE seconds" (they log no atlas line). Asset objects and libraries are
 borrowed read-only from the oracle cache to save bandwidth; everything else
-(meta, asset index) is downloaded by `rl`. Result in `<out>/result`
+(meta, asset index) is downloaded by `bora-cli`. Result in `<out>/result`
 (`menu` = success).
 
 ## 6. Commands
