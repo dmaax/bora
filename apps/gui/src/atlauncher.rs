@@ -401,6 +401,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
             Some(window) => window,
             None => match AtlWindow::new() {
                 Ok(window) => {
+                    crate::appearance::follow(&window);
                     window.set_packs(ModelRc::from(with(|s| s.rows.clone())));
                     window.set_mods(ModelRc::from(with(|s| s.mod_rows.clone())));
                     let labels: Vec<SharedString> = Sorting::ALL.iter().map(|(l, _)| (*l).into()).collect();

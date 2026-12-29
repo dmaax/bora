@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView } from "std-widgets.slint";
 
 export struct AtlRow {
@@ -25,7 +26,9 @@ export component AtlWindow inherits Window {
     preferred-height: 580px;
     min-width: 560px;
     min-height: 420px;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
 
     in property <[AtlRow]> packs;
     in property <[string]> sortings;
@@ -57,7 +60,7 @@ export component AtlWindow inherits Window {
     callback select-recommended();
     callback clear-all();
 
-    background: #1d2026;
+    background: Theme.window;
     VerticalLayout {
         padding: 14px;
         spacing: 8px;
@@ -81,7 +84,7 @@ export component AtlWindow inherits Window {
                 horizontal-stretch: 1;
                 for pack[i] in root.packs: Rectangle {
                     height: 58px;
-                    background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+                    background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
                     TouchArea {
                         enabled: !root.busy && root.stage == 0;
                         clicked => { root.pick(i); }
@@ -92,8 +95,8 @@ export component AtlWindow inherits Window {
                         Image { source: pack.logo; width: 48px; height: 48px; image-fit: contain; }
                         VerticalLayout {
                             alignment: center;
-                            Text { text: pack.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                            Text { text: pack.tooltip; color: #9aa3b2; font-size: 11px; overflow: elide; }
+                            Text { text: pack.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                            Text { text: pack.tooltip; color: Theme.muted; font-size: 11px; overflow: elide; }
                         }
                     }
                 }
@@ -106,14 +109,14 @@ export component AtlWindow inherits Window {
                     VerticalLayout {
                         Text {
                             text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
-                            color: #d8dce4;
+                            color: Theme.text;
                             wrap: word-wrap;
                         }
                     }
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Version"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Version"; color: Theme.muted; vertical-alignment: center; }
                     ComboBox {
                         horizontal-stretch: 1;
                         model: root.versions;
@@ -123,19 +126,19 @@ export component AtlWindow inherits Window {
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Name"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Name"; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> root.name; horizontal-stretch: 1; }
                 }
                 HorizontalLayout {
                     spacing: 6px;
-                    Text { text: "Group"; color: #9aa3b2; vertical-alignment: center; }
+                    Text { text: "Group"; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> root.group; horizontal-stretch: 1; }
                 }
             }
         }
         Text {
             text: root.busy && root.message == "" ? "Please wait…" : root.message;
-            color: #f0c674;
+            color: Theme.warning;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -160,21 +163,21 @@ export component AtlWindow inherits Window {
         Rectangle {
             width: min(root.width - 40px, root.stage == 2 ? 720px : 460px);
             height: min(root.height - 40px, root.stage == 2 ? 520px : 220px);
-            background: #1d2026;
+            background: Theme.window;
             border-width: 1px;
-            border-color: #3a4150;
+            border-color: Theme.border;
             VerticalLayout {
                 padding: 14px;
                 spacing: 8px;
                 Text {
                     text: root.stage == 1 ? "Installing" : root.stage == 2 ? "Select the optional mods" : root.stage == 3 ? "Warning" : "Choose Version";
-                    color: #d8dce4;
+                    color: Theme.text;
                     font-weight: 700;
                 }
                 if root.stage != 2: Text {
                     vertical-stretch: 1;
                     text: root.stage-text;
-                    color: #d8dce4;
+                    color: Theme.text;
                     wrap: word-wrap;
                 }
                 if root.stage == 4: ComboBox {
@@ -185,15 +188,15 @@ export component AtlWindow inherits Window {
                     vertical-stretch: 1;
                     for m[i] in root.mods: Rectangle {
                         height: 30px;
-                        background: Math.mod(i, 2) == 0 ? #2a2d35 : #262930;
+                        background: Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base;
                         TouchArea { clicked => { root.toggle-mod(i); } }
                         HorizontalLayout {
                             padding-left: 6px;
                             padding-right: 6px;
                             spacing: 8px;
-                            Text { text: m.selected ? "☑" : "☐"; color: #d8dce4; vertical-alignment: center; font-size: 16px; }
-                            Text { text: m.name; color: m.has-colour ? m.colour : #d8dce4; vertical-alignment: center; min-width: 160px; }
-                            Text { text: m.description; color: #9aa3b2; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                            Text { text: m.selected ? "☑" : "☐"; color: Theme.text; vertical-alignment: center; font-size: 16px; }
+                            Text { text: m.name; color: m.has-colour ? m.colour : Theme.text; vertical-alignment: center; min-width: 160px; }
+                            Text { text: m.description; color: Theme.muted; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         }
                     }
                 }
@@ -204,7 +207,7 @@ export component AtlWindow inherits Window {
                     Button { text: "Select Recommended"; clicked => { root.select-recommended(); } }
                     Button { text: "Clear All"; clicked => { root.clear-all(); } }
                 }
-                if root.stage == 2 && root.stage-text != "": Text { text: root.stage-text; color: #f0c674; wrap: word-wrap; }
+                if root.stage == 2 && root.stage-text != "": Text { text: root.stage-text; color: Theme.warning; wrap: word-wrap; }
                 HorizontalLayout {
                     spacing: 8px;
                     Rectangle { horizontal-stretch: 1; }

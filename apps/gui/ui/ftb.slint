@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, ComboBox, LineEdit, ListView, Palette, ScrollView, TabWidget } from "std-widgets.slint";
 
 export struct FtbRow {
@@ -20,7 +21,7 @@ component PackList inherits ListView {
     callback pick(int);
     for pack[i] in root.rows: Rectangle {
         height: 58px;
-        background: i == root.selected ? #3d6ea5 : (Math.mod(i, 2) == 0 ? #2a2d35 : #262930);
+        background: i == root.selected ? Theme.highlight : (Math.mod(i, 2) == 0 ? Theme.alternate-base : Theme.base);
         TouchArea {
             enabled: !root.busy;
             clicked => { root.pick(i); }
@@ -36,8 +37,8 @@ component PackList inherits ListView {
             }
             VerticalLayout {
                 alignment: center;
-                Text { text: pack.name; color: #d8dce4; font-weight: 700; overflow: elide; }
-                Text { text: pack.note; color: #9aa3b2; overflow: elide; }
+                Text { text: pack.name; color: Theme.text; font-weight: 700; overflow: elide; }
+                Text { text: pack.note; color: Theme.muted; overflow: elide; }
             }
         }
     }
@@ -47,7 +48,7 @@ component Field inherits HorizontalLayout {
     in property <string> label;
     in-out property <string> text;
     spacing: 6px;
-    Text { text: root.label; width: 50px; color: #9aa3b2; vertical-alignment: center; }
+    Text { text: root.label; width: 50px; color: Theme.muted; vertical-alignment: center; }
     LineEdit { text <=> root.text; horizontal-stretch: 1; }
 }
 
@@ -60,7 +61,9 @@ export component FtbWindow inherits Window {
     preferred-height: 600px;
     min-width: 600px;
     min-height: 420px;
-    init => { Palette.color-scheme = ColorScheme.dark; }
+    property <bool> theme-dark: Theme.dark;
+    changed theme-dark => { Palette.color-scheme = self.theme-dark ? ColorScheme.dark : ColorScheme.light; }
+    init => { Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light; }
 
     // FTB packs
     in property <[FtbRow]> packs;
@@ -125,7 +128,7 @@ export component FtbWindow inherits Window {
     in property <string> message;
     callback close();
 
-    background: #1d2026;
+    background: Theme.window;
     VerticalLayout {
         padding: 14px;
         spacing: 8px;
@@ -170,14 +173,14 @@ export component FtbWindow inherits Window {
                                 VerticalLayout {
                                     Text {
                                         text: root.selected < 0 ? "Choose a pack to see what it is." : root.details;
-                                        color: #d8dce4;
+                                        color: Theme.text;
                                         wrap: word-wrap;
                                     }
                                 }
                             }
                             HorizontalLayout {
                                 spacing: 6px;
-                                Text { text: "Version selected:"; color: #9aa3b2; vertical-alignment: center; }
+                                Text { text: "Version selected:"; color: Theme.muted; vertical-alignment: center; }
                                 ComboBox {
                                     horizontal-stretch: 1;
                                     model: root.versions;
@@ -190,7 +193,7 @@ export component FtbWindow inherits Window {
                             HorizontalLayout {
                                 Text {
                                     text: "Note: Many recent FTB modpacks are also available from CurseForge!";
-                                    color: #9aa3b2;
+                                    color: Theme.muted;
                                     wrap: word-wrap;
                                     horizontal-stretch: 1;
                                 }
@@ -231,8 +234,8 @@ export component FtbWindow inherits Window {
                     }
                     HorizontalLayout {
                         spacing: 6px;
-                        Text { text: "Folder"; width: 50px; color: #9aa3b2; vertical-alignment: center; }
-                        Text { text: root.app-path == "" ? "(the FTB App was not found)" : root.app-path; color: #d8dce4; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        Text { text: "Folder"; width: 50px; color: Theme.muted; vertical-alignment: center; }
+                        Text { text: root.app-path == "" ? "(the FTB App was not found)" : root.app-path; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         Button { text: "Browse"; enabled: !root.busy; clicked => { root.app-browse(); } }
                         Button { text: "Refresh"; enabled: !root.busy; clicked => { root.app-refresh(); } }
                     }
@@ -289,7 +292,7 @@ export component FtbWindow inherits Window {
                                 VerticalLayout {
                                     Text {
                                         text: root.legacy-selected < 0 ? "Choose a pack to see what it is." : root.legacy-details;
-                                        color: #d8dce4;
+                                        color: Theme.text;
                                         wrap: word-wrap;
                                     }
                                 }
@@ -302,7 +305,7 @@ export component FtbWindow inherits Window {
                             }
                             HorizontalLayout {
                                 spacing: 6px;
-                                Text { text: "Version selected:"; color: #9aa3b2; vertical-alignment: center; }
+                                Text { text: "Version selected:"; color: Theme.muted; vertical-alignment: center; }
                                 ComboBox {
                                     horizontal-stretch: 1;
                                     model: root.legacy-versions;
@@ -327,7 +330,7 @@ export component FtbWindow inherits Window {
         }
         Text {
             text: root.busy && root.message == "" ? "Please wait…" : root.message;
-            color: #f0c674;
+            color: Theme.warning;
             wrap: word-wrap;
         }
         HorizontalLayout {
@@ -343,16 +346,16 @@ export component FtbWindow inherits Window {
         Rectangle {
             width: min(root.width - 40px, 640px);
             height: min(root.height - 40px, 420px);
-            background: #1d2026;
+            background: Theme.window;
             border-width: 1px;
-            border-color: #3a4150;
+            border-color: Theme.border;
             VerticalLayout {
                 padding: 14px;
                 spacing: 8px;
-                Text { text: "Blocked files found"; color: #d8dce4; font-weight: 800; font-size: 15px; }
+                Text { text: "Blocked files found"; color: Theme.text; font-weight: 800; font-size: 15px; }
                 Text {
                     text: "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.\nFiles in your downloads folder are found by their hash.";
-                    color: #9aa3b2;
+                    color: Theme.muted;
                     wrap: word-wrap;
                 }
                 ListView {
@@ -360,8 +363,8 @@ export component FtbWindow inherits Window {
                     for file in root.blocked: HorizontalLayout {
                         padding: 4px;
                         spacing: 8px;
-                        Text { text: file.found ? "✔" : "✘"; color: file.found ? #8bc34a : #e57373; vertical-alignment: center; }
-                        Text { text: file.name; color: #d8dce4; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                        Text { text: file.found ? "✔" : "✘"; color: file.found ? Theme.good : Theme.error; vertical-alignment: center; }
+                        Text { text: file.name; color: Theme.text; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
                         Button { text: "Open"; clicked => { root.open-url(file.url); } }
                     }
                 }

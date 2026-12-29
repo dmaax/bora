@@ -1,3 +1,4 @@
+import { Theme } from "theme.slint";
 import { Button, CheckBox, LineEdit, ListView } from "std-widgets.slint";
 
 // Create an instance from a Prism/MultiMC instance (zip, folder or URL) or a modpack file.
@@ -23,22 +24,22 @@ export component ImportDialog inherits Rectangle {
     TouchArea { }
     Rectangle {
         width: min(root.width - 40px, 560px);
-        height: min(root.height - 40px, root.untrusted.length > 0 ? 520px : 250px);
-        background: #1d2026;
+        height: min(root.height - 40px, root.untrusted.length > 0 ? 560px : 290px);
+        background: Theme.window;
         border-width: 1px;
-        border-color: #3a4150;
+        border-color: Theme.border;
         VerticalLayout {
             padding: 14px;
             spacing: 8px;
             Text {
-                text: "Import an instance, a Modrinth or a Technic modpack";
-                color: #d8dce4;
+                text: "Import an instance or a modpack";
+                color: Theme.text;
                 font-weight: 800;
                 font-size: 15px;
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "From:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "From:"; width: 60px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit {
                     text <=> root.path;
                     enabled: !root.busy;
@@ -58,12 +59,12 @@ export component ImportDialog inherits Rectangle {
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "Name:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Name:"; width: 60px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.name; enabled: !root.busy; placeholder-text: "(the file's or folder's name)"; }
             }
             HorizontalLayout {
                 spacing: 8px;
-                Text { text: "Group:"; width: 60px; color: #9aa3b2; vertical-alignment: center; }
+                Text { text: "Group:"; width: 60px; color: Theme.muted; vertical-alignment: center; }
                 LineEdit { text <=> root.group; enabled: !root.busy; placeholder-text: "(none)"; }
             }
             if root.untrusted.length > 0: warning := VerticalLayout {
@@ -72,7 +73,7 @@ export component ImportDialog inherits Rectangle {
                 spacing: 8px;
                 Text {
                     text: "This modpack includes files that are not hosted on Modrinth. Malicious mods are often distributed through links sent on platforms such as Discord: only import modpacks from sources you trust.";
-                    color: #f0c674;
+                    color: Theme.warning;
                     wrap: word-wrap;
                 }
                 ListView {
@@ -80,7 +81,7 @@ export component ImportDialog inherits Rectangle {
                     for file in root.untrusted: Text {
                         text: file;
                         height: 20px;
-                        color: #d8dce4;
+                        color: Theme.text;
                         overflow: elide;
                     }
                 }
@@ -98,7 +99,7 @@ export component ImportDialog inherits Rectangle {
             }
             Text {
                 text: root.busy && root.message == "" ? "Please wait…" : root.message;
-                color: #f0c674;
+                color: Theme.warning;
                 wrap: word-wrap;
             }
             HorizontalLayout {
@@ -115,6 +116,11 @@ export component ImportDialog inherits Rectangle {
                 }
                 Button { text: "ATLauncher…"; enabled: !root.busy; clicked => { root.atlauncher(); } }
                 Button { text: "FTB…"; enabled: !root.busy; clicked => { root.ftb(); } }
+                Rectangle { horizontal-stretch: 1; }
+            }
+            // Import and Close on their own row, so the platform buttons fit
+            HorizontalLayout {
+                spacing: 8px;
                 Rectangle { horizontal-stretch: 1; }
                 Button {
                     text: "Import";

@@ -490,6 +490,7 @@ pub fn setup(ui: &MainWindow, data: &Path) {
             Some(window) => window,
             None => match FtbWindow::new() {
                 Ok(window) => {
+                    crate::appearance::follow(&window);
                     window.set_packs(ModelRc::from(with(|s| s.rows.clone())));
                     window.set_apps(ModelRc::from(with(|s| s.app_rows.clone())));
                     window.set_legacy(ModelRc::from(with(|s| s.legacy_rows.clone())));
