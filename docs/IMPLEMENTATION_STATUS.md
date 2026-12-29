@@ -997,10 +997,82 @@ are UI pieces on top).
 - Binaries `bora` (GUI) and `bora-cli`; every crate, file, env var and script uses `bora` (`bora-*` crates, `bora_*` paths, `BORA_*` variables).
 - Nothing from the working name (data dir, account list, keychain entries) is migrated: no release used it.
 
+## M58 — First-run setup wizard (2026-12-29)
+
+- `bora_engine::setup_wizard`: port of `Application::createSetupWizard` — Language when `Language` is
+  empty; Java when there is no usable Java and no automatic download (new host name → `LastHostname`,
+  or `JavaPath` does not resolve; never with `IgnoreJavaWizard`), else the automatic Java question when
+  never asked; Paste while the old `PastebinURL` exists; Appearance when the theme or icon theme is
+  unknown (defaults written first); Login when no account owns Minecraft and an MSA client ID is
+  configured; in that order. What each page saves is `validatePage` of its Prism page, Java with
+  `JavaWizardWidget::validate`/`updateThresholds`. The translations index now picks the system
+  language when none is set (`indexReceived`). D-045.
+- GUI: `ui/setup-wizard.slint` + `src/setup_wizard.rs` cover the main window at start until Finish,
+  Escape or closing the window (the last two skip, as `reject`); `--import` and `--launch` wait for it.
+  The Language and Appearance pages are the launcher's own widgets (`LanguageSelection`,
+  `ThemeFields`), the login is the accounts dialog. Checked in Docker: every page, dark and bright,
+  the saved settings, skipping, closing, and no wizard on the second start.
+- Tests: `crates/engine/src/setup_wizard.rs` (11, including `the_oracle_settings_show_no_wizard`: the
+  settings Prism 12.0.0 runs every oracle scenario with give no pages), `translations.rs`
+  (`the_index_chooses_the_system_language_when_none_is_set`). IU: no oracle capture of the wizard.
+- Gaps: no "Download Java" button; the Java check ignores the memory boxes; a successful login and a
+  real Java check were not exercised in Docker (no keychain / JavaCheck.jar).
+
+## M59 — Launch lifecycle (2026-12-29)
+
+- `engine::lifecycle`: running instances with one kill switch each (Application::launch/kill,
+  canLaunch), the crashed mark (LaunchTask::emitFailed), the status bar (getStatusbarDescription,
+  updateStatusCenter, Time::prettifyDuration), EnsureAvailableMemory and the memory notice
+  (HardwareInfo, updateThresholds), the profilers of the launch menu (populateLaunchMenu).
+- The launch pipeline: EnsureAvailableMemory asks before the launch (LowMemWarning); the game waits
+  for `launch` so a profiler (Generic, JProfiler, VisualVM) can attach, with Prism's "Waiting." box
+  and errors; CloseAfterLaunch hides the window on "Setting user" and shows it at exit;
+  QuitAfterGameStop quits after a good exit. `EventSink` asks questions and reports these events;
+  the CLI answers Yes (D-046a).
+- `engine::applog`: the launcher's log `logs/Bora-0.log`…`-4.log`, rotated at start (D-046).
+- GUI: several instances at once, Launch/Kill follow the selection, "Kill Minecraft?", one console
+  log per instance (D-046b), the launch's message boxes, the status bar's description and total
+  playtime, the ▾ menu with the profilers, settings LowMemWarning/CloseAfterLaunch/QuitAfterGameStop
+  and the memory notice; closing the window with games running quits when the last one ends.
+- fakejava: FAKEJAVA_STDOUT / FAKEJAVA_SLEEP_MS imitate a running game; `abort` exits 1.
+- Evidence: `crates/engine/tests/lifecycle.rs` (whole pipeline offline), unit tests, GUI check in
+  Docker (two running, kill, status bar, close/quit after launch, questions). No oracle yet.
+- Also fixed: sorting by last launch read `lastLaunchTime` as a 32-bit int (`toInt`), so real
+  millisecond timestamps sorted as 0; now `toLongLong` as `BaseInstance::lastLaunch`.
+- Gaps: "detach" (Prism 12 has none); macOS memory pressure; Windows skips the memory check (no
+  /proc); a real JProfiler/VisualVM process not run; "Close Window" in the menu quits at once even
+  with games running.
+
+## M60 — Updater and single instance (2026-12-29)
+
+- `bora-update` + `bora-updater` (UPD-01/03/04): Prism's prismupdater without Qt dialogs — GitHub-format
+  release list (paginated, via bora-net), asset selection per platform/portable/AppImage/arch, version
+  comparison (Prism's `Version`, leading `v` dropped), `--check-only` protocol (exit 100 + Name/Version/
+  TimeStamp/notes), update lock + success/fail markers + update log, backup → unpack → hand-over to the
+  unpacked updater → install → relaunch, plus rollback from the backup and in-place AppImage replacement.
+  No built-in release source (D-047); minisign Ed25519 signatures with a build-time key, refused without
+  one (D-047a).
+- GUI (UPD-02): Help > Update... and the toolbar button, UpdateAvailableDialog (skip/remind/install),
+  automatic checks (`bora_update.cfg`: auto_check, update_interval, last_check, [skip]), Settings >
+  Updater…, the lock/failed/succeeded messages at start.
+- `bora-peer` (PLAT-04): one launcher per data dir; a second start forwards activate/import/launch
+  (Prism's LocalPeer framing and ApplicationMessage JSON) and exits; `-I/--import` and positional URLs.
+- Docker GUI check: update dialog, forwarded --import/--launch, a full real-binary signed update.
+- Missing: macOS (Sparkle), real Windows checks (named pipe, installer), packaging (PLAT-01..03:
+  manifest.txt and asset names for real releases).
+- Evidence: `crates/update` (22 unit tests, minisign's own test vectors; `tests/flow.rs` against a mock
+  releases API), `apps/updater/tests/cli.rs`, `crates/peer` (real socket), `apps/gui/src/forward.rs`.
+  UPD-04 stays IU: Prism has no signature check to compare with.
+- Owner decisions before a real release: where releases are published (`BORA_UPDATE_URL`) and the
+  minisign public key (`BORA_UPDATE_PUBKEY`); without them the updater stays off / refuses installs.
+
 ## Next steps (in order)
 
-1. Grow the GUI and evidence: an ATLauncher oracle with a TLS mock, launch with a profiler
-   (UI-SET-08), more `@tr` texts, the setup wizard, Lock Toolbars and the rest of the menus.
-2. `meta`: index client + OneSix/Mojang version parsing using Prism's
+1. Grow the GUI and evidence: an ATLauncher oracle with a TLS mock, oracle scenarios for
+   EnsureAvailableMemory and CloseAfterLaunch, more `@tr` texts, Lock Toolbars and the rest of the
+   menus.
+2. Packaging (PLAT-01..03): AppImage/portable/Windows builds with release asset names that match the
+   updater's rules, `manifest.txt`, signed with the owner's minisign key.
+3. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
-3. Accounts: import of Prism's offline accounts, skins.
+4. Accounts: import of Prism's offline accounts, skins.

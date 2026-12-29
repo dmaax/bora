@@ -102,8 +102,11 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: Rc<dyn Fn() -> Option<Selec
 
     // MainWindow::closeEvent: the window closes; the launcher quits once no
     // instance runs any more (Application::shouldExitNow).
-    let shared = state.clone();
+    let (shared, weak) = (state.clone(), ui.as_weak());
     ui.window().on_close_requested(move || {
+        if weak.upgrade().is_some_and(|ui| crate::setup_wizard::reject_if_shown(&ui)) {
+            return slint::CloseRequestResponse::KeepWindowShown;
+        }
         let mut s = shared.borrow_mut();
         if s.running.count() == 0 {
             let _ = slint::quit_event_loop();

@@ -573,6 +573,16 @@ pub fn logged_in(ui: &MainWindow, data: &Path, name: &str) {
     validate_and_go(ui, false);
 }
 
+/// Closing the window while the wizard shows rejects it, like closing
+/// Prism's QWizard: the launcher goes on to the main window (D-045).
+pub fn reject_if_shown(ui: &MainWindow) -> bool {
+    let shown = ui.global::<SetupWizardState>().get_shown();
+    if shown {
+        close(ui, false);
+    }
+    shown
+}
+
 /// `accept` or `reject`: the main window is usable, and `then` runs.
 fn close(ui: &MainWindow, accepted: bool) {
     if !accepted {

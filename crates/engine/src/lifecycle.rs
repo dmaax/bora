@@ -129,7 +129,7 @@ pub fn played(dir: Option<&Path>, id: &str) -> Result<Played> {
 }
 
 /// `QVariant::toLongLong` (`Var::to_int` is `toInt`, 32 bits).
-fn to_long(value: &bora_config::Var) -> i64 {
+pub(crate) fn to_long(value: &bora_config::Var) -> i64 {
     match value {
         bora_config::Var::Int(i) => *i,
         other => other.to_qstring().trim().parse().unwrap_or(0),

@@ -45,7 +45,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | CFG-07 | Value conversion semantics identical to `QVariant(QString)` → bool/int/double | Qt | C! | unit | IU |
 | CFG-08 | QSettings string-list and `@ByteArray`/`@Invalid` encodings, `%XX`/`%UXXXX` key escaping, `[General]` section, `/`-grouped keys | Qt `qsettings.cpp` | C! | oracle | IT |
 | CFG-09 | Atomic save (temp + rename) — Prism uses `QSaveFile` semantics via QSettings | `FileSystem.cpp` | C! | unit | IU |
-| CFG-10 | Setup wizard on first run (language, Java, auto-Java, paste service, theme, login) | `ui/setupwizard/*` | | e2e (UI) | NI |
+| CFG-10 | Setup wizard on first run (language, Java, auto-Java, paste service, theme, login) | `ui/setupwizard/*`, `Application.cpp` (`createSetupWizard`) | | e2e (UI) | IU |
 
 ## 2. Instance management
 
@@ -72,7 +72,7 @@ Prism/MultiMC is at stake: breaking them corrupts or orphans user data.
 | INST-19 | Edit-on-double-click, selected instance persistence | `Application.cpp` settings | | e2e (UI) | P |
 | INST-20 | Instance window (paged dialog) with pages: Log, Version, Managed pack, Mods, Core mods, Nil mods, Resource packs, Global data packs, Texture packs, Shader packs, Notes, Worlds, Servers, Screenshots, Settings, Other logs | `InstancePageProvider.h` | | e2e (UI) | NI |
 | INST-21 | Per-instance settings page: Java path/args override, memory, window, console, custom commands, env, native workarounds, performance, game time, legacy fixes, account override, join-on-launch, mod download loaders | `ui/widgets/MinecraftSettingsWidget.*`, `ui/pages/instance/InstanceSettingsPage.h` | C! | oracle | P |
-| INST-22 | Instance "broken"/crashed/running status, statusbar description | `minecraft/MinecraftInstance.cpp` | | unit | NI |
+| INST-22 | Instance "broken"/crashed/running status, statusbar description | `minecraft/MinecraftInstance.cpp` | | unit | IU |
 
 ## 3. Components / version management (`mmc-pack.json`)
 
@@ -193,7 +193,7 @@ meta) except where noted.
 | JAVA-04 | Compatibility check vs component `compatibleJavaMajors`, `IgnoreJavaCompatibility`, VerifyJavaInstall/CheckJava steps | `launch/steps/CheckJava.cpp`, `minecraft/launch/VerifyJavaInstall.cpp` | | oracle | P |
 | JAVA-05 | Managed Java download: meta `net.minecraft.java`, `net.adoptium.java`, `com.azul.java` (archive + Mojang manifest kinds), symlink tasks | `java/download/*`, `ui/java/InstallJavaDialog.cpp` | C! | contract + e2e | P |
 | JAVA-06 | Automatic Java switch & auto-download (`AutomaticJavaSwitch`, `AutomaticJavaDownload`, per-instance `AutomaticJava`) | `minecraft/launch/AutoInstallJava.cpp` | | oracle | P |
-| JAVA-07 | Memory settings, low-memory warning, `EnsureAvailableMemory` | `minecraft/launch/EnsureAvailableMemory.cpp`, `SysInfo` | | unit | NI |
+| JAVA-07 | Memory settings, low-memory warning, `EnsureAvailableMemory` | `minecraft/launch/EnsureAvailableMemory.cpp`, `SysInfo` | | unit | IU |
 
 ## 10. Downloads & networking
 
@@ -230,10 +230,10 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | LAUNCH-12 | Environment: clean env (strip `JAVA_ARGS`, `CLASSPATH`, `JAVA_HOME`…), instance vars, `Env` JSON, MangoHud `LD_PRELOAD`, discrete GPU (switcheroo/DRI_PRIME/NV), Zink, Steam DYLD on macOS | `MinecraftInstance::createLaunchEnvironment`, `java/JavaUtils.cpp CleanEnviroment` | **oracle (exact env)** | IT |
 | LAUNCH-13 | Wrapper command (resolved via PATH), Feral GameMode request | `LauncherPartLaunch.cpp` | oracle | IU |
 | LAUNCH-14 | In-JVM launcher part (standard / legacy applet frame / online fixes, skin fix) | `libraries/launcher` (Java) | e2e (legacy 1.2.5, alpha) | P |
-| LAUNCH-15 | Multiple concurrent running instances, kill instance, detach | `launch/LaunchTask.cpp`, `LaunchController.cpp` | e2e | NI |
+| LAUNCH-15 | Multiple concurrent running instances, kill instance, detach | `launch/LaunchTask.cpp`, `LaunchController.cpp` | e2e | IU |
 | LAUNCH-16 | CLI: `-d/--dir`, `-l/--launch`, `-s/--server`, `-w/--world`, `-a/--profile`, `-o/--offline`, `--alive`, `--show-window`, `-I/--import`, `--show`; single-instance IPC forwarding (LocalPeer) | `Application.cpp:300-380`, `libraries/LocalPeer` | oracle | P |
-| LAUNCH-17 | Close launcher after launch / quit after game stop | `launch/steps/QuitAfterGameStop.cpp` | e2e | NI |
-| LAUNCH-18 | Profilers (JProfiler, JVisualVM) external tools | `tools/*`, `ui/pages/global/ExternalToolsPage.cpp` | unit | NI |
+| LAUNCH-17 | Close launcher after launch / quit after game stop | `launch/steps/QuitAfterGameStop.cpp` | e2e | IU |
+| LAUNCH-18 | Profilers (JProfiler, JVisualVM) external tools | `tools/*`, `ui/pages/global/ExternalToolsPage.cpp` | unit | IU |
 | LAUNCH-19 | Launch offline / launch demo / launch with specific account menus | `LaunchController.cpp`, `ui/MainWindow.cpp` | oracle | IU |
 
 ## 12. Console & logs
@@ -247,7 +247,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | LOG-05 | Show console on launch / on error, auto-close | settings `ShowConsole*`, `AutoCloseConsole` | e2e | IU |
 | LOG-06 | Crash detection (exit code, crash-report scan), instance marked crashed | `launch/LaunchTask.cpp` | e2e | P |
 | LOG-07 | Other logs page: browse `logs/`, `crash-reports/`, gzipped logs, delete, upload | `ui/pages/instance/OtherLogsPage.cpp` | fixture (`GZip_test`) | IU |
-| LOG-08 | Launcher's own logs (`logs/PrismLauncher-*.log` rotation) | `Application.cpp` | unit | NI |
+| LOG-08 | Launcher's own logs (`logs/PrismLauncher-*.log` rotation) | `Application.cpp` | unit | IU |
 
 ## 13. Global settings UI pages
 
@@ -283,10 +283,10 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Feature | Prism source | Status |
 |---|---|---|---|
-| UPD-01 | Update check via GitHub releases API (Windows/Linux portable/AppImage), Sparkle appcast on macOS | `updater/prismupdater/*`, `updater/MacSparkleUpdater.mm` | NI |
-| UPD-02 | Update available dialog (skip version, remind later), auto check setting | `ui/dialogs/UpdateAvailableDialog.*` | NI |
-| UPD-03 | Separate updater executable: download, verify, swap files, backup & rollback | `updater/prismupdater/PrismUpdater.cpp` | NI |
-| UPD-04 | Signature verification of update artifacts (GOAL §7, stronger than Prism) | — | NI |
+| UPD-01 | Update check via GitHub releases API (Windows/Linux portable/AppImage), Sparkle appcast on macOS | `updater/prismupdater/*`, `updater/MacSparkleUpdater.mm` | P |
+| UPD-02 | Update available dialog (skip version, remind later), auto check setting | `ui/dialogs/UpdateAvailableDialog.*` | IU |
+| UPD-03 | Separate updater executable: download, verify, swap files, backup & rollback | `updater/prismupdater/PrismUpdater.cpp` | IU |
+| UPD-04 | Signature verification of update artifacts (GOAL §7, stronger than Prism) | — | IU |
 
 ## 16. Migration & compatibility
 
@@ -306,7 +306,7 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 | PLAT-01 | Linux: AppImage, portable tar, Flatpak manifest, `.desktop` + MIME (`application/x-modrinth-modpack+zip`) + URL scheme handlers | NI |
 | PLAT-02 | Windows: installer + portable, `.lnk` shortcuts, URL protocol registration, file associations | NI |
 | PLAT-03 | macOS: `.app` bundle, notarization-ready, `Info.plist` URL schemes, sandbox bookmarks (`*DirBookmark` settings) | NI |
-| PLAT-04 | Single-instance enforcement & argument forwarding | NI |
+| PLAT-04 | Single-instance enforcement & argument forwarding | IU |
 
 ---
 
@@ -317,24 +317,24 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 <!-- parity-status:start -->
 | Area | Rows | IT | IU | P | NI |
 |---|---|---|---|---|---|
-| 1. Data directory, configuration and settings | 10 | 4 | 4 | 1 | 1 |
-| 2. Instance management | 22 | 3 | 4 | 12 | 3 |
+| 1. Data directory, configuration and settings | 10 | 4 | 5 | 1 | 0 |
+| 2. Instance management | 22 | 3 | 5 | 12 | 2 |
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 4 | 2 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
 | 5. Local resources (mods, packs, worlds) | 19 | 2 | 3 | 9 | 5 |
 | 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
 | 7. Modpacks | 15 | 1 | 3 | 8 | 3 |
 | 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
-| 9. Java management | 7 | 0 | 2 | 4 | 1 |
+| 9. Java management | 7 | 0 | 3 | 4 | 0 |
 | 10. Downloads & networking | 10 | 2 | 6 | 1 | 1 |
-| 11. Launch pipeline | 19 | 5 | 5 | 5 | 4 |
-| 12. Console & logs | 8 | 2 | 4 | 1 | 1 |
+| 11. Launch pipeline | 19 | 5 | 8 | 5 | 1 |
+| 12. Console & logs | 8 | 2 | 5 | 1 | 0 |
 | 13. Global settings UI pages | 9 | 0 | 0 | 9 | 0 |
 | 14. Main window & misc UX | 11 | 0 | 2 | 8 | 1 |
-| 15. Updates | 4 | 0 | 0 | 0 | 4 |
+| 15. Updates | 4 | 0 | 3 | 1 | 0 |
 | 16. Migration & compatibility | 6 | 0 | 4 | 1 | 1 |
-| 17. Platform integration & packaging | 4 | 0 | 0 | 0 | 4 |
-| **Total** | 186 | 34 | 46 | 68 | 38 |
+| 17. Platform integration & packaging | 4 | 0 | 1 | 0 | 3 |
+| **Total** | 186 | 34 | 57 | 69 | 26 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

@@ -98,6 +98,9 @@ java/build.sh          # -> target/java/{NewLaunch,NewLaunchLegacy,JavaCheck}.ja
 | `crates/qm` | Qt `.qm` and Prism `.po` translation catalogs (`QTranslator`, `POTranslator`) |
 | `crates/java` | Finding and installing Java |
 | `crates/launch` | JVM args, launch script, environments, Java check, natives, spawning |
+| `crates/update` | Updater logic: GitHub-format releases, asset selection, minisign signatures, update lock/markers, install with backup and rollback, launcher-side check (D-047) |
+| `crates/peer` | Single-instance lock and argument forwarding (LocalPeer, ApplicationMessage) |
+| `apps/updater` | `bora-updater` binary: `--check-only`, `--install-version`, `--update-url`, … (Prism's updater, headless) |
 | `apps/cli` | `bora-cli` binary: `bora-cli [-d DIR] launch <id> [--profile NAME \| --offline NAME]`, `login`, `accounts`, `logout` |
 | `java/` | Vendored Prism launch helper + JavaCheck (Java, GPL-3.0) |
 | `tools/fakejava`, `tools/mock-mcauth` | Oracle test doubles (fake JVM, mock Microsoft auth) |
@@ -134,8 +137,8 @@ game-log parsing layer (log4j XML + level guessing, validated against Prism's
 own test data), the UI-toolkit spike (D-004 accepted: Slint primary, egui
 fallback) and the first UI layer (api/engine crates + the GUI window (`bora` binary) with
 instance list, launch and live console — M15) and Microsoft accounts (M24 engine
-and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) and modpacks (M28–M30) and Java management (M31), instance settings (M32), launcher settings (M33), the version and loader picker (M34), copying, renaming and deleting instances (M35), changing their version and loader (M36), the worlds page (M37), the servers page (M38), the screenshots page (M39) and shader and data packs (M40), the mods page (M41), the console page (M42), server status (M43), exporting instances (M44), the instance list with icons, notes and sorting (M45), importing instances and migration (M46), texture packs, components and other logs (M47), Technic modpacks (M48), texture pack downloads, the rest of the components dialog and log upload (M49), shortcuts, the Folders menu and collapsed groups (M50), ATLauncher modpacks (M51), FTB modpacks (M52), themes, the menu bar and drag and drop (M53), the blocked mods dialog and Windows shortcuts (M54), translations and external tools (M55), GUI oracle scenarios for imports and shortcuts (M56) and the product name, Bora (M57), are done. Not started: CurseForge,
-updater, packaging.
+and CLI, M25 GUI) and Modrinth search/install/update (M26, M27) and modpacks (M28–M30) and Java management (M31), instance settings (M32), launcher settings (M33), the version and loader picker (M34), copying, renaming and deleting instances (M35), changing their version and loader (M36), the worlds page (M37), the servers page (M38), the screenshots page (M39) and shader and data packs (M40), the mods page (M41), the console page (M42), server status (M43), exporting instances (M44), the instance list with icons, notes and sorting (M45), importing instances and migration (M46), texture packs, components and other logs (M47), Technic modpacks (M48), texture pack downloads, the rest of the components dialog and log upload (M49), shortcuts, the Folders menu and collapsed groups (M50), ATLauncher modpacks (M51), FTB modpacks (M52), themes, the menu bar and drag and drop (M53), the blocked mods dialog and Windows shortcuts (M54), translations and external tools (M55), GUI oracle scenarios for imports and shortcuts (M56), the product name, Bora (M57), the setup wizard (M58), the launch lifecycle (M59) and the updater and single instance (M60) are done. Not started: CurseForge,
+packaging.
 
 Open owner decisions: D-007 (own MSA client ID + CurseForge key).
 Product name: **Bora** (D-012) — binaries `bora` (GUI) and `bora-cli`, crates `bora-*`,

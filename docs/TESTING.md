@@ -95,6 +95,10 @@ tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
   argv/env/cwd/stdin), `auth.jsonl` (every auth request), `prism.stdout`, the whole
   data dir as Prism left it (instance.cfg, mmc-pack.json, metacache, …).
 
+Bora's own GUI shows the same first-run wizard (M58): GUI checks in Docker on a fresh data dir
+must write the settings of `tests/parity/write-common.sh` (`Language`, `ApplicationTheme`,
+`IconTheme`, `UserAskedAboutAutomaticJavaDownload=true`) or press Escape first.
+
 ### 3.2 GUI-driven oracle (`run-gui.sh`)
 
 ```

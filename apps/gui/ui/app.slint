@@ -1159,7 +1159,7 @@ export component MainWindow inherits Window {
 
     // status bar (actionToggleStatusBar): a message, then the selected
     // instance's description and the total playtime (permanent widgets).
-    property <bool> status-shown: AppearanceState.status-bar;
+    property <bool> status-shown: AppearanceState.status-bar && !SetupWizardState.shown;  // the wizard is its own window in Prism
     if root.status-shown: Rectangle {
         y: root.height - self.height;
         height: 22px;

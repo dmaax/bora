@@ -52,14 +52,21 @@ crates/
   modpack/        Pack install/update/export (mrpack, CF zip, Technic, ATL, FTB, Prism zip),
                   safe extraction.
   migration/      Detection of Prism/MultiMC/PolyMC installs, preview, backup, import.
-  updater/        Update check, signed artifact verification, swap + rollback.
+  update/         Updater logic (D-047): GitHub-format releases, asset selection, minisign
+                  signatures (D-047a), update lock/markers, install with backup + rollback,
+                  the launcher-side check (runs `bora-updater --check-only`, like
+                  PrismExternalUpdater).
+  peer/           Single instance (LocalPeer/ApplicationMessage, D-047b): the GUI claims it
+                  before creating its window and forwards to a running instance.
   engine/         Composition root: owns runtime, services, task registry; exposes the
                   typed API (commands, queries, event stream).
   api/            Pure data types of the typed API (serde). Depended on by UI and CLI.
 apps/
   cli/            Headless binary: --launch/--offline/--import/--dir parity with Prism CLI,
                   plus maintenance commands used by tests (dump-launch, list-instances…).
-  gui/            Desktop app (toolkit per §4).
+  gui/            Desktop app (toolkit per §4), binary `bora`.
+  updater/        `bora-updater`: the separate executable that downloads, verifies and
+                  replaces files (Prism's prismupdater, headless).
 java/
   launcher-part/  In-JVM entry point (`org.prismlauncher.EntryPoint`-compatible protocol);
                   see DECISIONS D-005.
@@ -69,7 +76,7 @@ docs/
 ```
 
 Dependency direction (acyclic): `qsettings → config → {paths, instance, meta, java, net}
-→ {auth, resources, modplatform} → {launch, modpack, migration, updater} → engine →
+→ {auth, resources, modplatform} → {launch, modpack, migration, update} → engine →
 {cli, gui}`. `api` has no internal dependencies.
 
 ## 3. Runtime model

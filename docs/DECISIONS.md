@@ -444,7 +444,7 @@ Tests: `crates/qm`, `crates/engine/src/translations.rs`, `apps/gui/src/i18n.rs`.
 
 World tools refuse to start while the instance runs, where Prism warns and lets you go on. A
 Browse result that fails its check is shown as an error and the path stays as it was; Prism opens
-the file dialog again. Launching with a profiler is not implemented yet; the Tools page says so.
+the file dialog again. Launching with a profiler: M59 (D-046b).
 Prism 12 has no MCEdit setting; its `WorldTools` replacement is implemented.
 Tests: `crates/engine/src/tools.rs`.
 
@@ -456,3 +456,95 @@ the rendered icon's pixels (Qt vs our renderer; it is checked as a 64 px PNG). G
 values are masked. A golden `mmc-pack.json` that Prism re-saved with `cached*` fields after
 resolving the instance is compared by its (uid, version, important) list.
 Tests: `crates/engine/tests/oracle_gui.rs`.
+
+## D-045 · 2026-12-29 · Accepted — The setup wizard inside the main window
+
+Prism shows the wizard as a separate QWizard before the main window exists. We draw it over the main
+window, which is created first but unusable while the wizard is shown (menu bar hidden, input
+blocked, status bar hidden, window titled "Bora Quick Setup"); this lets the pages reuse the
+launcher's own Language, Appearance and accounts code. Escape and closing the window skip it as
+QDialog::reject does, and the launcher goes on to the main window. Bora behaves like a Prism build with
+`Launcher_ENABLE_JAVA_DOWNLOADER` (it downloads Java, D-022): `JAVA_DOWNLOADER_ENABLED` is true on
+every platform, so a new data directory gets no Java page. The Java page has no "Download Java"
+button (no install dialog; downloads happen at launch), lists Java without a search box, checks a Java
+without the heap sizes (no re-check when they change), and shows the memory tool tip as text.
+Prism's Java subtitle names "Prism Launcher"; we show "Bora". Under Qt's Breeze style Prism picks
+Breeze icons; we always pick `flat`/`flat_white` (no Qt style). The plan is decided before the
+translations index can set `Language`, as Prism's wizard is created before the index reply is
+processed; the system colour scheme for the default icon theme is read once the window exists.
+Tests: `crates/engine/src/setup_wizard.rs`, `crates/engine/src/translations.rs`.
+
+## D-046 · 2026-12-29 · Accepted — The launcher's log is named after the product
+
+Prism writes `logs/<LAUNCHER_NAME>-<0..4>.log` (`PrismLauncher-0.log`); ours are
+`logs/Bora-0.log` … `Bora-4.log`, with the same rotation (old files in the data folder moved into
+`logs/`, -3 → -4 … -0 → -1, -0 truncated) and `g_defaultLogFormat`'s `<seconds> <Level>: <message>`
+without Qt's debug-build function and line. Only the launcher's own events are written (start,
+paths, launches and their end, quit), not every Qt message Prism logs. A data folder that cannot
+hold the log stops the launcher, as in Prism. Tests: `crates/engine/src/applog.rs`.
+
+## D-046a · 2026-12-29 · Accepted — Launch questions without a window
+
+The launch's message boxes go through `EventSink::ask`. The CLI has no window: it answers Yes with
+the check box unchecked, so a low-memory warning launches anyway (with the Warning line, as with
+LowMemWarning off) and a profiler's "Waiting." continues at once. Prism always has a window.
+Tests: `crates/engine/tests/lifecycle.rs`.
+
+## D-046b · 2026-12-29 · Accepted — Launch lifecycle details in the GUI
+
+- One console tab shows the log of the selected instance; every launched instance keeps its own
+  (Prism: one instance window each).
+- The status bar's "last played on" date is `YYYY-MM-DD HH:MM` in every language, not
+  `QLocale::ShortFormat`.
+- A profiler program that cannot be started fails the launch with "Couldn't start the profiler:
+  <error>"; Prism has no errorOccurred handler and waits forever. A profiler that crashes after
+  its "Waiting." box is not watched.
+- After the game exits, its output is only waited for 2 s (a child it left may keep the pipes);
+  Prism's QProcess reports the exit without waiting.
+- QuitAfterGameStop quits the launcher's event loop; other running games are left running, not
+  killed.
+- The message boxes are in-window overlays, one at a time; a box shows a hidden window again.
+Tests: `crates/engine/tests/lifecycle.rs`, `crates/engine/src/lifecycle.rs`, GUI check M59.
+
+## D-047 · 2026-12-29 · Accepted — Updater: release source, files and flow
+
+Releases use GitHub's release format, but Bora never asks Prism's repository: the source is
+`BORA_UPDATE_URL` at build time, `update_url` in `bora_update.cfg`, or `--update-url` — `owner/repo`,
+a github.com URL (→ api.github.com), or any URL taken as a GitHub-format releases endpoint (self-hosted
+forge, mirror). There is no default; without a source the updater is disabled. Plain http only for
+loopback. Bora's own names, so a data dir shared with Prism never mixes the two: `bora_update.cfg`,
+`.bora_update.{lock,fail,success,changelog}`, `.bora_update_backup_path.txt`,
+`.bora_updater_unpack.marker`, `bora_update_release/`, `bora_update_download/`, `logs/bora_update.log`,
+`logs/BoraUpdater-N.log`. Divergences: the updater is headless (Prism's lock question becomes
+`--ignore-lock`, no release/asset picker: the first valid asset is used; no `--select-ui`,
+`--allow-downgrade`); the root is the updater's folder (as the GUI's portable detection) and the
+running version is the updater's own (no `bora --version` probe); a leading `v` in tags is dropped
+before comparison; the unpacked release's own files are installed when it has no manifest (Prism
+lists the target); a failed copy, unpack or hand-over restores the backup; archives may not escape
+the extraction folder (no hard links, no symlinks out); AppImages are replaced in place after the
+signature check instead of running AppImageUpdate; the asset size must match the release; the best
+guess of installed files is Bora's (`bora`, `bora-cli`, `bora-updater`, `jars`, `lib`, `share`,
+`manifest.txt`); updates are not installed while an instance runs. macOS is refused as in Prism.
+Tests: `crates/update`, `apps/updater/tests`.
+
+## D-047a · 2026-12-29 · Accepted — Update signatures (minisign)
+
+Every installed asset needs `<asset>.minisig` in the same release: minisign's format (Ed25519;
+prehashed `ED` with BLAKE2b-512, or legacy `Ed`), key id checked, global signature over the trusted
+comment checked. The trusted comment must contain `file:<asset name>` (minisign's default), so a
+signature cannot be moved to another asset. The public key (base64 line of a minisign `.pub`) is
+embedded at build time as `BORA_UPDATE_PUBKEY`; without it, or with an invalid one, checks still work
+but installs are refused. Release signing: `minisign -S -s key -m <asset>`. Tests generate their
+own keys.
+Tests: `crates/update/src/signature.rs`, `crates/update/tests/flow.rs`.
+
+## D-047b · 2026-12-29 · Accepted — Single-instance transport
+
+Prism's LocalPeer as is: id = SHA-1(`<data path>-<version>`)[..12], exclusive lock on
+`<temp>/<id>-lockfile`, local socket `<temp>/<id>` (named pipe `\\.\pipe\<id>` on Windows),
+`quint32` big-endian length + bytes, reply `ack`, ApplicationMessage JSON. Differences: ids start
+with `bora` (Prism: `pl`); the Unix socket is chmod 0600 and the Windows pipe rejects remote clients;
+messages over 1 MiB are dropped. A forwarded local import is sent as a `file://` URL of the absolute
+path (normalizeImportUrl) and opens the import dialog; several imports in one start open the dialog
+with the first only. The first window can be shown/un-minimised but not raised (Slint).
+Tests: `crates/peer`, `apps/gui/src/forward.rs`.

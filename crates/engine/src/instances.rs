@@ -57,7 +57,8 @@ pub fn list(dir: Option<&Path>) -> Result<Vec<Listed>> {
         let Ok(file) = SettingsFile::load(&d.path.join("instance.cfg"), Flavor::native()) else { continue };
         let inst = InstanceSettings::new(file);
         let text = |id: &str| inst.get(id, &data.global).map(|v| v.to_qstring()).unwrap_or_default();
-        let int = |id: &str| inst.get(id, &data.global).map(|v| v.to_int()).unwrap_or(0);
+        // BaseInstance::lastLaunch / totalTimePlayed: qint64 (`toLongLong`), not `toInt`.
+        let int = |id: &str| inst.get(id, &data.global).map(|v| crate::lifecycle::to_long(&v)).unwrap_or(0);
         let name = text("name");
         out.push(Listed {
             id: d.id.clone(),
@@ -112,7 +113,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let data = Some(dir.path());
         instance(dir.path(), "x", "name=Pack 10\nlastLaunchTime=5\ntotalTimePlayed=1\n");
-        instance(dir.path(), "y", "name=pack 9\nlastLaunchTime=7\niconKey=flame\n");
+        instance(dir.path(), "y", "name=pack 9\nlastLaunchTime=1767000000000\niconKey=flame\n");
         instance(dir.path(), "z", "name=Alpha\ntotalTimePlayed=99\n");
         let ids = || list(data).unwrap().into_iter().map(|l| l.id).collect::<Vec<_>>();
         assert_eq!(ids(), ["z", "y", "x"]);
