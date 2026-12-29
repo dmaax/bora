@@ -1,4 +1,4 @@
-//! Mod platforms: port of Prism 12.0.0 `launcher/modplatform`, Modrinth and Technic.
+//! Mod platforms: port of Prism 12.0.0 `launcher/modplatform`, Modrinth, Technic and ATLauncher.
 //!
 //! * [`modrinth`] — API client (`ModrinthAPI.cpp`, `ModrinthPackIndex.cpp`).
 //! * [`packwiz`] — `.index/<slug>.pw.toml`, shared with Prism (`Packwiz.cpp`).
@@ -9,7 +9,9 @@
 //! * [`packexport`] — `.mrpack` export (`ModrinthPackExportTask.cpp`).
 //! * [`update`] — update check (`ModrinthCheckUpdate.cpp`).
 //! * [`technic`] — Technic modpacks (`modplatform/technic/*`).
+//! * [`atlauncher`] — ATLauncher modpacks (`modplatform/atlauncher/*`).
 
+pub mod atlauncher;
 pub mod install;
 pub mod modrinth;
 pub mod mrpack;
