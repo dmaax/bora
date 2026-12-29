@@ -77,3 +77,62 @@ async fn technic_zips_import_like_prism() {
         assert_same_instance(&data.join("instances").join(&case), &golden.join("after/instances").join(&case), &case);
     }
 }
+
+/// `shortcut`: Create Shortcut twice on one instance (Desktop with the default
+/// name; Applications with a typed name, `--server` and `--profile`). The
+/// launcher's own path differs by design (D-036): Prism's
+/// `/opt/prism/bin/prismlauncher` and ours are both written as `<APP>`; the data
+/// dir and home are the container's (`/work/data`, `/work/home`).
+#[cfg(target_os = "linux")]
+#[test]
+fn shortcuts_are_created_like_prism() {
+    use rl_engine::shortcuts::{self, Locations, Platform, Request, Target};
+    let golden = fixture("shortcut");
+    let tmp = tempfile::tempdir().unwrap();
+    let (data, home) = (tmp.path().join("data"), tmp.path().join("home"));
+    let inst = data.join("instances/inst");
+    std::fs::create_dir_all(&inst).unwrap();
+    for f in ["instance.cfg", "mmc-pack.json"] {
+        std::fs::copy(golden.join("before/instances/inst").join(f), inst.join(f)).unwrap();
+    }
+    let locations = Locations::of(Platform::Linux, &|_| None, &home, &|_| None);
+    let app = Path::new("/rl/bin/rl-gui");
+    let cases = [
+        ("Shortcut: Test!", Target::Desktop, vec![]),
+        ("Join Server", Target::Applications, ["--server", "mc.example.org:25565", "--profile", "MockPlayer"].map(String::from).to_vec()),
+    ];
+    for (name, target, extra_args) in cases {
+        let file = shortcuts::file_path(Platform::Linux, &locations, target, name).unwrap();
+        let request = Request { name: name.into(), icon_key: String::new(), extra_args, target };
+        shortcuts::create(Some(&data), "inst", &request, &file, app).unwrap();
+    }
+    let norm = |text: String| {
+        text.replace(&data.display().to_string(), "/work/data")
+            .replace(&home.display().to_string(), "/work/home")
+            .replace(&app.display().to_string(), "<APP>")
+            .replace("/opt/prism/bin/prismlauncher", "<APP>")
+    };
+    // The desktop entries, byte for byte, and executable.
+    for rel in ["Desktop/Shortcut- Test-.desktop", ".local/share/applications/Join Server.desktop"] {
+        let ours = home.join(rel);
+        let expected = std::fs::read_to_string(golden.join("after/home").join(rel)).unwrap();
+        assert_eq!(norm(std::fs::read_to_string(&ours).unwrap()), norm(expected), "{rel}");
+        use std::os::unix::fs::PermissionsExt;
+        // Prism: 0755 under the container's umask 022 = the file's mode plus
+        // the three executable bits; the rest follows the umask in both.
+        assert_eq!(std::fs::metadata(&ours).unwrap().permissions().mode() & 0o111, 0o111, "{rel}");
+    }
+    let tree = std::fs::read_to_string(golden.join("tree.txt")).unwrap();
+    assert!(tree.contains("home/Desktop/Shortcut- Test-.desktop 228 755\n"), "{tree}");
+    // The `shortcuts` setting (and the rest of instance.cfg).
+    let cfg = |p: &Path| norm(std::fs::read_to_string(p).unwrap());
+    assert_eq!(cfg(&inst.join("instance.cfg")), cfg(&golden.join("after/instances/inst/instance.cfg")));
+    // The icon: a 64-pixel PNG next to instance.cfg (rendered by Qt there, by
+    // us here: the pixels are not compared).
+    for icon in [inst.join("icon.png"), golden.join("after/instances/inst/icon.png")] {
+        let png = std::fs::read(&icon).unwrap();
+        assert_eq!(&png[..8], b"\x89PNG\r\n\x1a\n");
+        let (w, h) = (u32::from_be_bytes(png[16..20].try_into().unwrap()), u32::from_be_bytes(png[20..24].try_into().unwrap()));
+        assert_eq!((w, h), (64, 64), "{}", icon.display());
+    }
+}

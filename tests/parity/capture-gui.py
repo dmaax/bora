@@ -5,8 +5,9 @@ dest/input     the files the scenario made for Prism (prepare.py)
 dest/before    the scenario's data template
 dest/after     instances/ (every file; .tmp staging left out), icons/, and home/
                (desktop entries, applications menu) as Prism left them
-dest/tree.txt  those files with their sizes
-dest/errors/   the text of error boxes the scenario copied (<case>.error)"""
+dest/tree.txt  those files with their sizes (and, under home/, their modes)
+dest/errors/   the text of error boxes the scenario copied (<case>.error)
+dest/info/     the text of information boxes it copied (<case>.info)"""
 import shutil, sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def copytree(src: Path, dst: Path, skip=()):
         shutil.copyfile(p, dst / rel)
 
 def main(out: Path, dest: Path, scenario: Path):
-    for sub in ("input", "before", "after", "errors"):
+    for sub in ("input", "before", "after", "errors", "info"):
         if (dest / sub).exists():
             shutil.rmtree(dest / sub)
     dest.mkdir(parents=True, exist_ok=True)
@@ -33,11 +34,20 @@ def main(out: Path, dest: Path, scenario: Path):
     tree = []
     for p in sorted((dest / "after").rglob("*")):
         rel = p.relative_to(dest / "after")
-        tree.append(f"{rel}/" if p.is_dir() else f"{rel} {p.stat().st_size}")
+        if p.is_dir():
+            tree.append(f"{rel}/")
+        elif rel.parts[0] == "home":
+            mode = (out / rel).stat().st_mode & 0o777
+            tree.append(f"{rel} {p.stat().st_size} {mode:o}")
+        else:
+            tree.append(f"{rel} {p.stat().st_size}")
     (dest / "tree.txt").write_text("\n".join(tree) + "\n")
     for e in sorted(out.glob("*.error")):
         (dest / "errors").mkdir(exist_ok=True)
         shutil.copyfile(e, dest / "errors" / e.name)
+    for e in sorted(out.glob("*.info")):
+        (dest / "info").mkdir(exist_ok=True)
+        shutil.copyfile(e, dest / "info" / e.name)
     print(f"wrote {dest}: {len(tree)} entries, {len(list(out.glob('*.error')))} error(s)")
 
 if __name__ == "__main__":

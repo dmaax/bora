@@ -77,3 +77,9 @@ copy_text() {
   sleep 0.5
   xclip -o -selection clipboard > "$2" 2>/dev/null
 }
+
+# click_in <window> <dx> <dy>: left click relative to a window's top left corner.
+click_in() {
+  eval "$(xdotool getwindowgeometry --shell "$1")"
+  click $((X + $2)) $((Y + $3))
+}

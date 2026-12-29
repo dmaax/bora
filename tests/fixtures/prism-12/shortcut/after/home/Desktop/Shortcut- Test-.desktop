@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Categories=Game;ActionGame;AdventureGame;Simulation
+Exec="/opt/prism/bin/prismlauncher" "--launch" "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+Name=Shortcut: Test!
+Icon=/work/data/instances/inst/icon.png

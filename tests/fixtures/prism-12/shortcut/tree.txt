@@ -1,0 +1,12 @@
+home/
+home/.local/
+home/.local/share/
+home/.local/share/applications/
+home/.local/share/applications/Join Server.desktop 283 755
+home/Desktop/
+home/Desktop/Shortcut- Test-.desktop 228 755
+instances/
+instances/inst/
+instances/inst/icon.png 1374
+instances/inst/instance.cfg 339
+instances/inst/mmc-pack.json 173
