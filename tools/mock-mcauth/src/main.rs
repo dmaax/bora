@@ -8,11 +8,14 @@
 //! trust the CA. Every request is appended as one JSON line to `--log`.
 //!
 //! Response shapes follow Prism 12.0.0 `launcher/minecraft/auth/Parsers.cpp` and
-//! the `steps/*Step.cpp` request flow.
+//! the `steps/*Step.cpp` request flow. The profile is state: it can be created
+//! (`ui/dialogs/ProfileSetupDialog.cpp`: name check, `POST /minecraft/profile`),
+//! and its skin and cape changed (`minecraft/skins/SkinRequests.cpp`).
 
 use std::io::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Mutex as StdMutex;
 
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
@@ -42,6 +45,56 @@ struct Config {
     pending: AtomicUsize,
     /// PNG served for every texture.
     texture: Option<Vec<u8>>,
+    /// Names the name check reports as taken (`DUPLICATE`); "MockPlayer" always is.
+    taken: Vec<String>,
+    profile: StdMutex<Profile>,
+}
+
+/// What `GET /minecraft/profile` reports.
+struct Profile {
+    exists: bool,
+    id: String,
+    name: String,
+    /// `None` = the default skin.
+    skin: Option<(String, String)>,
+    /// Capes the account owns: (id, alias).
+    capes: Vec<(String, String)>,
+    cape: Option<String>,
+}
+
+const DEFAULT_SKIN: &str = "https://textures.minecraft.net/texture/1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b";
+
+impl Profile {
+    fn json(&self) -> serde_json::Value {
+        let (url, variant, id) = match &self.skin {
+            Some((url, variant)) => (url.as_str(), variant.as_str(), "mock-uploaded-skin"),
+            None => (DEFAULT_SKIN, "CLASSIC", "mock-skin"),
+        };
+        let capes: Vec<serde_json::Value> = self
+            .capes
+            .iter()
+            .map(|(id, alias)| {
+                let state = if self.cape.as_deref() == Some(id.as_str()) { "ACTIVE" } else { "INACTIVE" };
+                serde_json::json!({ "id": id, "state": state, "url": format!("https://textures.minecraft.net/texture/cape-{id}"), "alias": alias })
+            })
+            .collect();
+        serde_json::json!({
+            "id": self.id,
+            "name": self.name,
+            // Default Steve skin on Mojang's public texture CDN (see GetSkinStep).
+            "skins": [ { "id": id, "state": "ACTIVE", "url": url, "variant": variant } ],
+            "capes": capes,
+        })
+    }
+}
+
+/// The value of a `name="…"` part of a multipart/form-data body.
+fn form_field(body: &[u8], name: &str) -> Option<String> {
+    let text = String::from_utf8_lossy(body);
+    let head = format!("name=\"{name}\"");
+    let rest = &text[text.find(&head)? + head.len()..];
+    let value = &rest[rest.find("\r\n\r\n")? + 4..];
+    Some(value[..value.find("\r\n")?].to_owned())
 }
 
 fn parse_args() -> Config {
@@ -56,7 +109,10 @@ fn parse_args() -> Config {
         xerr: None,
         pending: AtomicUsize::new(0),
         texture: None,
+        taken: vec!["MockPlayer".into()],
+        profile: StdMutex::new(Profile { exists: true, id: String::new(), name: String::new(), skin: None, capes: Vec::new(), cape: None }),
     };
+    let mut capes = Vec::new();
     let mut it = std::env::args().skip(1);
     while let Some(a) = it.next() {
         let mut val = || it.next().unwrap_or_else(|| panic!("missing value for {a}"));
@@ -71,11 +127,21 @@ fn parse_args() -> Config {
             "--xerr" => c.xerr = Some(val().parse().expect("--xerr number")),
             "--pending" => c.pending = AtomicUsize::new(val().parse().expect("--pending number")),
             "--texture" => c.texture = Some(std::fs::read(val()).expect("read --texture")),
+            "--taken" => c.taken.push(val()),
+            // id:alias, e.g. --cape migrator:Migrator
+            "--cape" => {
+                let v = val();
+                let (id, alias) = v.split_once(':').expect("--cape id:alias");
+                capes.push((id.to_owned(), alias.to_owned()));
+            }
             other => panic!("unknown argument {other}"),
         }
     }
+    c.profile = StdMutex::new(Profile { exists: c.has_profile, id: c.profile_id.clone(), name: c.profile_name.clone(), skin: None, capes, cape: None });
     c
 }
+
+static UPLOADS: AtomicUsize = AtomicUsize::new(0);
 
 fn iso(t: time::OffsetDateTime) -> String {
     t.format(&time::format_description::well_known::Rfc3339).expect("format time")
@@ -131,7 +197,6 @@ fn respond(cfg: &Config, host: &str, req: &Request) -> (u16, serde_json::Value) 
         ("POST", "xsts.auth.xboxlive.com", "/xsts/authorize") if cfg.xerr.is_some() => {
             (401, serde_json::json!({ "Identity": "0", "XErr": cfg.xerr, "Message": "", "Redirect": "" }))
         }
-        ("GET", "api.minecraftservices.com", "/minecraft/profile") if !cfg.has_profile => (404, serde_json::json!({ "error": "NOT_FOUND" })),
         ("POST", "login.microsoftonline.com" | "login.live.com", "/consumers/oauth2/v2.0/token") => (
             200,
             serde_json::json!({
@@ -167,21 +232,68 @@ fn respond(cfg: &Config, host: &str, req: &Request) -> (u16, serde_json::Value) 
             };
             (200, serde_json::json!({ "items": items, "signature": "mock", "keyId": "1" }))
         }
-        ("GET", "api.minecraftservices.com", "/minecraft/profile") => (
-            200,
-            serde_json::json!({
-                "id": cfg.profile_id,
-                "name": cfg.profile_name,
-                "skins": [ {
-                    "id": "mock-skin",
-                    "state": "ACTIVE",
-                    // Default Steve skin on Mojang's public texture CDN (see GetSkinStep).
-                    "url": "https://textures.minecraft.net/texture/1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b",
-                    "variant": "CLASSIC"
-                } ],
-                "capes": []
-            }),
-        ),
+        ("GET", "api.minecraftservices.com", "/minecraft/profile") => {
+            let p = cfg.profile.lock().unwrap();
+            if p.exists { (200, p.json()) } else { (404, serde_json::json!({ "error": "NOT_FOUND", "path": "/minecraft/profile" })) }
+        }
+        // ProfileSetupDialog::checkName: {"status": AVAILABLE | DUPLICATE | NOT_ALLOWED}
+        ("GET", "api.minecraftservices.com", p) if p.starts_with("/minecraft/profile/name/") && p.ends_with("/available") => {
+            let name = &p["/minecraft/profile/name/".len()..p.len() - "/available".len()];
+            let status = if cfg.taken.iter().any(|t| t.eq_ignore_ascii_case(name)) {
+                "DUPLICATE"
+            } else if name.to_lowercase().contains("notallowed") {
+                "NOT_ALLOWED"
+            } else {
+                "AVAILABLE"
+            };
+            (200, serde_json::json!({ "status": status }))
+        }
+        // ProfileSetupDialog::setupProfile: {"profileName": …}; errors as MojangError reads them.
+        ("POST", "api.minecraftservices.com", "/minecraft/profile") => {
+            let name = serde_json::from_slice::<serde_json::Value>(&req.body).ok().and_then(|v| v["profileName"].as_str().map(str::to_owned)).unwrap_or_default();
+            let mut p = cfg.profile.lock().unwrap();
+            if p.exists || cfg.taken.iter().any(|t| t.eq_ignore_ascii_case(&name)) {
+                (403, serde_json::json!({ "path": "/minecraft/profile", "errorType": "FORBIDDEN", "error": "FORBIDDEN", "details": { "status": "DUPLICATE" }, "errorMessage": "Cannot create profile", "developerMessage": "mock" }))
+            } else {
+                p.exists = true;
+                p.name = name;
+                (200, p.json())
+            }
+        }
+        // makeSkinUploadRequest: multipart with `file` and `variant`.
+        ("POST", "api.minecraftservices.com", "/minecraft/profile/skins") => {
+            let mut p = cfg.profile.lock().unwrap();
+            let variant = form_field(&req.body, "variant").unwrap_or_default();
+            let has_png = req.body.windows(4).any(|w| w == b"\x89PNG");
+            if !p.exists || !["CLASSIC", "SLIM"].contains(&variant.as_str()) || !has_png {
+                (400, serde_json::json!({ "path": "/minecraft/profile/skins", "error": "BAD_REQUEST", "errorMessage": "mock: bad skin upload" }))
+            } else {
+                let n = UPLOADS.fetch_add(1, Ordering::SeqCst) + 1;
+                p.skin = Some((format!("https://textures.minecraft.net/texture/mock-upload-{n}"), variant));
+                (200, p.json())
+            }
+        }
+        ("DELETE", "api.minecraftservices.com", "/minecraft/profile/skins/active") => {
+            let mut p = cfg.profile.lock().unwrap();
+            p.skin = None;
+            (200, p.json())
+        }
+        // makeCapeChangeRequest: PUT {"capeId"} or DELETE.
+        ("PUT", "api.minecraftservices.com", "/minecraft/profile/capes/active") => {
+            let id = serde_json::from_slice::<serde_json::Value>(&req.body).ok().and_then(|v| v["capeId"].as_str().map(str::to_owned)).unwrap_or_default();
+            let mut p = cfg.profile.lock().unwrap();
+            if p.capes.iter().any(|(c, _)| *c == id) {
+                p.cape = Some(id);
+                (200, p.json())
+            } else {
+                (400, serde_json::json!({ "path": "/minecraft/profile/capes/active", "error": "BAD_REQUEST", "errorMessage": "mock: unknown cape" }))
+            }
+        }
+        ("DELETE", "api.minecraftservices.com", "/minecraft/profile/capes/active") => {
+            let mut p = cfg.profile.lock().unwrap();
+            p.cape = None;
+            (200, p.json())
+        }
         _ => (404, serde_json::json!({ "error": "not mocked", "path": req.path })),
     }
 }
