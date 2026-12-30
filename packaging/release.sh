@@ -97,11 +97,13 @@ if [ "$inside" = 0 ]; then
   tty=()
   [ "$interactive" = 1 ] && tty=(-it)
   cargo_home="${CARGO_HOME:-$HOME/.cargo}"
-  mkdir -p "$cargo_home/registry"
+  target_dir="${BORA_RELEASE_TARGET_DIR:-$root/target/release-build}"
+  # made by us, not by docker (as root)
+  mkdir -p "$cargo_home/registry" "$target_dir"
   docker run --rm "${tty[@]}" --name "$image-release" -u "$(id -u):$(id -g)" \
     -v "$root:/src:ro" -v "$out:/out" -v "$jars:/jars:ro" \
     -v "$key:/keys/release.key:ro" -v "$pub:/keys/release.pub:ro" \
-    -v "${BORA_RELEASE_TARGET_DIR:-$root/target/release-build}:/target" \
+    -v "$target_dir:/target" \
     -v "$cargo_home/registry:/usr/local/cargo/registry" \
     -e CARGO_TARGET_DIR=/target -e HOME=/tmp -e SOURCE_DATE_EPOCH -e BORA_GIT_COMMIT="$(git -C "$root" rev-parse --short HEAD)" \
     -w /src "$image" bash /src/packaging/release.sh --inside --key /keys/release.key --pubkey /keys/release.pub \
