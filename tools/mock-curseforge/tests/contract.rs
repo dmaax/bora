@@ -160,6 +160,14 @@ async fn packs_install_and_update() {
     assert!(requests.iter().any(|r| r.starts_with("POST /v1/mods/files") && r.contains("\"fileIds\"")));
     assert!(requests.iter().any(|r| r.starts_with("POST /v1/mods ") && r.contains("\"modIds\"")));
 
+    // Back to 1.0.0: the blocked file cannot be downloaded again, so it is kept aside.
+    let plan = c.prepare(&pack, &versions[1]).await.unwrap();
+    c.update(&created.id, plan, &Answers::default(), &|_, _| {}).await.unwrap();
+    assert!(!game.join("mods/blocked-mod-2.0.jar").exists() && game.join("mods/example-mod-1.0.0.jar").is_file());
+    assert!(root.join("flame/previous/minecraft/mods/blocked-mod-2.0.jar").is_file());
+    assert!(!root.join("flame/previous/minecraft/mods/example-mod-1.1.0.jar").exists());
+    assert!(read(root.join("instance.cfg")).contains("ManagedPackVersionID=4001"));
+
     // A pack only its website gives out.
     let locked = c.api().project("3002").await.unwrap();
     let file = c.pack_versions("3002").await.unwrap().remove(0);

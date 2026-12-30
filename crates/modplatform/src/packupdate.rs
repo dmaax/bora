@@ -147,7 +147,9 @@ pub(crate) fn commit(staging: &Staging, instance: &Path, game: &Path, folder: &s
         return Err(e);
     }
 
-    let gone = old.files.iter().filter(|o| !new.files.iter().any(|n| same(o, n)));
+    // What can be downloaded again is not kept; files without a download
+    // (CurseForge's blocked files) are.
+    let gone = old.files.iter().filter(|o| !o.downloads.is_empty() && !new.files.iter().any(|n| same(o, n)));
     if let Ok(relative) = game.strip_prefix(instance) {
         for path in gone.flat_map(|f| variants(&f.path)) {
             let _ = std::fs::remove_file(pending.join(relative).join(path));

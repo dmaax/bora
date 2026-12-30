@@ -420,7 +420,8 @@ pub async fn update(api: &Flame, plan: Plan, instance: &Path, game: &Path, answe
     let mut old_files: Vec<PackFile> = unchanged.map(|(_, f)| f.clone()).collect();
     for v in &gone {
         if let (Ok(path), Ok(id)) = (safe_path(&format!("mods/{}", v.file_name)), v.id.parse()) {
-            old_files.push(pack_file(path, id));
+            // A blocked file cannot be downloaded again: it stays in flame/previous.
+            old_files.push(PackFile { downloads: vec![v.url.clone()].into_iter().filter(|u| !u.is_empty()).collect(), ..pack_file(path, id) });
         }
     }
 

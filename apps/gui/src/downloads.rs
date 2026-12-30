@@ -306,7 +306,10 @@ fn flame_finish(ui: &MainWindow, state: &Shared, data: &Path, plan: Plan, finish
         }
     };
     if blocked.is_empty() {
-        return go(plan, Vec::new());
+        // Called from `run`'s completion, which holds the state: start the
+        // next step once that returned.
+        slint::Timer::single_shot(std::time::Duration::ZERO, move || go(plan, Vec::new()));
+        return;
     }
     ui.set_download_message("Waiting for the blocked files…".into());
     let text = "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.";
