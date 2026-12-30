@@ -80,25 +80,35 @@ pub fn write(index: &Path, project: &Project, version: &Version, locked: bool) -
         }
         table(entries)
     });
+    let provider = project.provider;
+    let (mode, url, update) = match provider {
+        crate::Provider::Flame => {
+            let (Ok(file), Ok(id)) = (version.id.parse::<i64>(), project.id.parse::<i64>()) else {
+                return Err(Error::Pack(format!("Did not write file {} because missing information!", version.file_name)));
+            };
+            ("metadata:curseforge", "", table(vec![("file-id", Value::Integer(file)), ("project-id", Value::Integer(id))]))
+        }
+        crate::Provider::Modrinth => ("url", version.url.as_str(), table(vec![("mod-id", s(&project.id)), ("version", s(&version.id))])),
+    };
     let doc = table(vec![
         ("name", s(&project.name)),
         ("filename", s(&version.file_name)),
-        ("side", s(project.side)),
+        ("side", s(if version.side.is_empty() { project.side } else { version.side })),
         ("x-prismlauncher-loaders", Value::Array(version.loaders.iter().map(|l| s(l)).collect())),
         ("x-prismlauncher-mc-versions", Value::Array(minecraft.iter().map(|v| s(v)).collect())),
         ("x-prismlauncher-release-type", s(version.release_type)),
         ("x-prismlauncher-version-number", s(&version.number)),
         ("x-prismlauncher-dependencies", Value::Array(dependencies.collect())),
         ("x-prismlauncher-lock-update", Value::Boolean(locked)),
-        ("download", table(vec![("mode", s("url")), ("url", s(&version.url)), ("hash-format", s(version.hash_format)), ("hash", s(&version.hash))])),
-        ("update", table(vec![("modrinth", table(vec![("mod-id", s(&project.id)), ("version", s(&version.id))]))])),
+        ("download", table(vec![("mode", s(mode)), ("url", s(url)), ("hash-format", s(version.hash_format)), ("hash", s(&version.hash))])),
+        ("update", table(vec![(provider.name(), update)])),
     ]);
     let slug = if project.slug.is_empty() { &project.id } else { &project.slug };
     let path = index.join(format!("{}.pw.toml", safe_file_name(slug)?));
     std::fs::create_dir_all(index)?;
     bora_config::fsx::atomic_write(&path, toml::to_string(&doc).map_err(std::io::Error::other)?.as_bytes())?;
     // The project may have been renamed since it was installed.
-    for old in read_all(index).into_iter().filter(|m| m.provider == "modrinth" && m.project_id == project.id && m.path != path) {
+    for old in read_all(index).into_iter().filter(|m| m.provider == provider.name() && m.project_id == project.id && m.path != path) {
         std::fs::remove_file(old.path)?;
     }
     Ok(())

@@ -18,7 +18,7 @@ use crate::{Error, clean};
 pub(crate) struct PackFile {
     pub path: PathBuf,
     pub sha512: String,
-    downloads: Vec<String>,
+    pub downloads: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -222,6 +222,9 @@ pub enum Imported {
     Created(Created),
     /// Nothing was installed: the user must agree to these files first.
     Untrusted(Vec<String>),
+    /// A CurseForge pack, resolved: the optional and blocked files are to be
+    /// asked about, then it is installed (`bora_engine::resources::Catalog::finish_flame`).
+    CurseForge(Box<crate::flame::pack::Plan>),
 }
 
 /// `promptForUntrustedMods`: downloads from outside Modrinth and bundled mods.

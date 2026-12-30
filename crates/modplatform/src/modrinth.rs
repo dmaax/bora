@@ -61,6 +61,9 @@ pub struct Project {
     pub downloads: u64,
     /// `client`, `server`, `both` or empty.
     pub side: &'static str,
+    pub provider: crate::Provider,
+    /// `websiteUrl` (CurseForge); blocked files are downloaded from there.
+    pub website_url: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -89,6 +92,8 @@ pub struct Version {
     pub hash: String,
     /// Markdown; only filled by [`Modrinth::latest`].
     pub changelog: String,
+    /// `client`, `server`, `both` or empty (CurseForge files say it).
+    pub side: &'static str,
 }
 
 pub struct Modrinth {
@@ -98,7 +103,7 @@ pub struct Modrinth {
     pub token: String,
 }
 
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect()
 }
 
@@ -132,6 +137,7 @@ fn project(v: &Value) -> Option<Project> {
             (false, true) => "server",
             (false, false) => "",
         },
+        ..Project::default()
     })
 }
 
@@ -186,6 +192,7 @@ fn version(v: &Value, installed: &str) -> Option<Version> {
         hash_format,
         hash,
         changelog: text(v, "changelog").unwrap_or_default(),
+        side: "",
     })
 }
 
@@ -284,6 +291,20 @@ impl Modrinth {
     pub async fn by_hash(&self, hashes: &[String]) -> Result<HashMap<String, Version>, Error> {
         let found = self.post("/version_files", json!({ "hashes": hashes, "algorithm": "sha512" })).await?;
         Ok(found.into_iter().filter_map(|(hash, v)| Some((hash.clone(), version(&v, &hash)?))).collect())
+    }
+
+    /// `currentVersions(hashes, "sha1")`: the file with each sha1 hash
+    /// (`FileResolvingTask`'s fallback for blocked CurseForge files).
+    pub async fn by_sha1(&self, hashes: &[String]) -> Result<HashMap<String, Version>, Error> {
+        let found = self.post("/version_files", json!({ "hashes": hashes, "algorithm": "sha1" })).await?;
+        let pick = |hash: &str, v: &Value| -> Option<Version> {
+            let mut v = v.clone();
+            // Only the file with that hash; its hash is checked on download.
+            let files = v.get_mut("files")?.as_array_mut()?;
+            files.retain(|f| f.pointer("/hashes/sha1").and_then(Value::as_str).is_some_and(|h| h.eq_ignore_ascii_case(hash)));
+            version(&v, "")
+        };
+        Ok(found.into_iter().filter_map(|(hash, v)| Some((hash.clone(), pick(&hash, &v)?))).collect())
     }
 
     /// `latestVersions`, by installed sha512. `None` = there is a version, but

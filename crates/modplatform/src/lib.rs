@@ -13,9 +13,11 @@
 //! * [`blocked`] — files to download by hand (`BlockedModsDialog.cpp`).
 //! * [`ftb`] — FTB modpacks and FTB App instances (`modplatform/ftb/*`,
 //!   `modplatform/import_ftb/*`, `modplatform/legacy_ftb/*`).
+//! * [`flame`] — CurseForge (`modplatform/flame/*`, `modplatform/helpers/*`).
 
 pub mod atlauncher;
 pub mod blocked;
+pub mod flame;
 pub mod ftb;
 pub mod install;
 pub mod modrinth;
@@ -36,6 +38,12 @@ pub enum Error {
     Network(#[from] bora_net::DownloadError),
     #[error("Modrinth's response could not be understood")]
     Response,
+    #[error("CurseForge's response could not be understood")]
+    FlameResponse,
+    /// `Application::SupportsFlame` is off: no `FlameKeyOverride` and no key
+    /// built in (D-049).
+    #[error("CurseForge is not available: no CurseForge API key is set (Settings → Services → CurseForge API key)")]
+    NoFlameKey,
     #[error("refusing the unsafe file name {0:?}")]
     FileName(String),
     #[error(transparent)]
@@ -46,6 +54,32 @@ pub enum Error {
     Pack(String),
     #[error(transparent)]
     Create(#[from] bora_instance::create::CreateError),
+}
+
+/// `ModPlatform::ResourceProvider`
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Hash)]
+pub enum Provider {
+    #[default]
+    Modrinth,
+    Flame,
+}
+
+impl Provider {
+    /// `ProviderCapabilities::name`: the key in packwiz `update` tables.
+    pub fn name(self) -> &'static str {
+        match self {
+            Provider::Modrinth => "modrinth",
+            Provider::Flame => "curseforge",
+        }
+    }
+
+    /// `ProviderCapabilities::readableName`
+    pub fn label(self) -> &'static str {
+        match self {
+            Provider::Modrinth => "Modrinth",
+            Provider::Flame => "CurseForge",
+        }
+    }
 }
 
 /// `ModPlatform::loaderList` order (the ones Modrinth versions are parsed for).

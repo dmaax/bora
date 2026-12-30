@@ -1,5 +1,6 @@
 //! Updating an instance to another version of its modpack
-//! (`ModrinthCreationTask::executeTask` with an existing instance).
+//! (`ModrinthCreationTask::executeTask` and `FlameCreationTask::executeTask`
+//! with an existing instance).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -12,15 +13,18 @@ use crate::modrinth::{Modrinth, Version};
 use crate::mrpack::{self, Index, PackFile, bad, safe_path};
 use crate::{Error, packwiz};
 
-/// Where replaced files wait while an update is applied.
-const PENDING: &str = "mrpack/update-in-progress";
+/// Where replaced files wait while an update is applied, in the pack's folder
+/// of the instance (`mrpack`, `flame`).
+const PENDING: &str = "update-in-progress";
 /// What the last update replaced, without what can be downloaded again.
-const PREVIOUS: &str = "mrpack/previous";
+const PREVIOUS: &str = "previous";
 const LOADERS: [&str; 4] = ["net.neoforged", "net.minecraftforge", "net.fabricmc.fabric-loader", "org.quiltmc.quilt-loader"];
 
 /// File moves that can be undone.
 struct Moves<'a> {
     instance: &'a Path,
+    /// `<folder>/update-in-progress`
+    pending: PathBuf,
     done: Vec<(PathBuf, PathBuf)>,
 }
 
@@ -45,7 +49,8 @@ impl Moves<'_> {
             return Ok(());
         }
         let relative = path.strip_prefix(self.instance).map_err(bad)?;
-        self.mv(path, &self.instance.join(PENDING).join(relative))
+        let to = self.pending.join(relative);
+        self.mv(path, &to)
     }
 
     fn place(&mut self, from: &Path, to: &Path) -> Result<(), Error> {
@@ -106,10 +111,7 @@ pub async fn apply(
     metadata: bool,
     progress: &dyn Fn(usize, usize),
 ) -> Result<(), Error> {
-    let pending = instance.join(PENDING);
-    if pending.exists() {
-        return Err(Error::Interrupted(pending));
-    }
+    check_pending(instance, "mrpack")?;
     // Without the old list it is unknown which files belong to the pack.
     let old = std::fs::read(instance.join("mrpack/modrinth.index.json")).map_err(|_| bad("the instance's copy of mrpack/modrinth.index.json is missing"))?;
     let old = mrpack::parse(&old)?;
@@ -120,8 +122,24 @@ pub async fn apply(
     pack.name = new.name.clone();
     pack.version_id = version.id.clone();
     pack.version_name = version.name.clone();
-    let mut moves = Moves { instance, done: Vec::new() };
-    if let Err(e) = replace(&mut moves, staging.path(), game, &old, &new, &pack) {
+    commit(staging, instance, game, "mrpack", &old, &new, &pack)
+}
+
+/// An earlier update did not finish.
+pub(crate) fn check_pending(instance: &Path, folder: &str) -> Result<(), Error> {
+    let pending = instance.join(folder).join(PENDING);
+    if pending.exists() {
+        return Err(Error::Interrupted(pending));
+    }
+    Ok(())
+}
+
+/// Puts the staged version (`staging/minecraft`, `staging/<folder>`) in place
+/// of the `old` one, undoing everything if that fails.
+pub(crate) fn commit(staging: &Staging, instance: &Path, game: &Path, folder: &str, old: &Index, new: &Index, pack: &ManagedPack) -> Result<(), Error> {
+    let pending = instance.join(folder).join(PENDING);
+    let mut moves = Moves { instance, pending: pending.clone(), done: Vec::new() };
+    if let Err(e) = replace(&mut moves, staging.path(), game, folder, old, new, pack) {
         if moves.undo().is_err() {
             return Err(Error::Interrupted(pending));
         }
@@ -135,7 +153,7 @@ pub async fn apply(
             let _ = std::fs::remove_file(pending.join(relative).join(path));
         }
     }
-    let previous = instance.join(PREVIOUS);
+    let previous = instance.join(folder).join(PREVIOUS);
     if previous.exists() {
         std::fs::remove_dir_all(&previous)?;
     }
@@ -145,16 +163,16 @@ pub async fn apply(
     Ok(())
 }
 
-fn replace(moves: &mut Moves<'_>, staging: &Path, game: &Path, old: &Index, new: &Index, pack: &ManagedPack) -> Result<(), Error> {
+fn replace(moves: &mut Moves<'_>, staging: &Path, game: &Path, folder: &str, old: &Index, new: &Index, pack: &ManagedPack) -> Result<(), Error> {
     let instance = moves.instance;
     let worlds: HashSet<_> = std::fs::read_dir(game.join("saves")).into_iter().flatten().flatten().map(|e| e.file_name()).collect();
 
     // Files of the old version. Worlds are never removed (D-021).
     let mut removed: HashSet<PathBuf> = old.files.iter().filter(|o| !new.files.iter().any(|n| same(o, n))).flat_map(|f| variants(&f.path)).collect();
-    for list in ["mrpack/overrides.txt", "mrpack/client-overrides.txt"] {
-        let text = std::fs::read_to_string(instance.join(list)).unwrap_or_default();
+    for list in ["overrides.txt", "client-overrides.txt"].map(|l| format!("{folder}/{l}")) {
+        let text = std::fs::read_to_string(instance.join(&list)).unwrap_or_default();
         removed.extend(text.lines().filter(|l| !l.trim().is_empty()).filter_map(|l| safe_path(l.trim()).ok()));
-        moves.remove(&instance.join(list))?;
+        moves.remove(&instance.join(&list))?;
     }
     removed.retain(|p| !p.starts_with("saves"));
 
@@ -176,7 +194,7 @@ fn replace(moves: &mut Moves<'_>, staging: &Path, game: &Path, old: &Index, new:
         moves.remove(&game.join(path))?;
     }
 
-    for (from, to) in [(staging.join("minecraft"), game), (staging.join("mrpack"), &instance.join("mrpack"))] {
+    for (from, to) in [(staging.join("minecraft"), game), (staging.join(folder), &instance.join(folder))] {
         let mut files = Vec::new();
         tree(&from, &mut files)?;
         for file in files {

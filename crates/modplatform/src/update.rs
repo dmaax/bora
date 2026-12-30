@@ -1,8 +1,10 @@
-//! Update check: `EnsureMetadataTask.cpp` + `ModrinthCheckUpdate.cpp`.
+//! Update check: `EnsureMetadataTask.cpp` + `ModrinthCheckUpdate.cpp` +
+//! `FlameCheckUpdate.cpp`.
 
 use bora_net::{Algorithm, checksum::digest_hex};
 use bora_resources::modfolder::{Resource, ResourceFolder, ResourceKind};
 
+use crate::flame::{self, Flame};
 use crate::install::{Item, Target};
 use crate::modrinth::{Kind, Modrinth, Project};
 use crate::packwiz::{self, Metadata};
@@ -35,6 +37,41 @@ impl Target {
 
     /// Looks files without metadata up by hash and writes their metadata.
     pub(crate) async fn identify(&self, api: &Modrinth, resources: &[&Resource], locked: bool) -> Result<(), Error> {
+        self.identify_with(api, None, resources, locked).await
+    }
+
+    /// [`Target::identify`] on Modrinth, then what it does not know on
+    /// CurseForge by fingerprint (`EnsureMetadataTask`'s fallback).
+    pub(crate) async fn identify_with(&self, api: &Modrinth, flame: Option<&Flame>, resources: &[&Resource], locked: bool) -> Result<(), Error> {
+        self.identify_modrinth(api, resources, locked).await?;
+        let Some(flame) = flame else { return Ok(()) };
+        let index = packwiz::read_all(&self.index());
+        let unknown: Vec<&&Resource> = resources.iter().filter(|r| !index.iter().any(|m| m.file_name == r.effective_name())).collect();
+        let mut prints = Vec::new();
+        for r in &unknown {
+            prints.push(flame::murmur2::file(&self.folder.join(&r.file_name))?);
+        }
+        if prints.is_empty() {
+            return Ok(());
+        }
+        let matches = flame.fingerprints(&prints).await?;
+        let mut ids: Vec<String> = matches.iter().map(|m| m.version.project_id.clone()).collect();
+        ids.sort();
+        ids.dedup();
+        let projects = flame.projects(&ids).await?;
+        let mut taken: Vec<String> = index.iter().filter(|m| m.provider == "curseforge").map(|m| m.project_id.clone()).collect();
+        for (resource, print) in unknown.iter().zip(&prints) {
+            let Some(found) = matches.iter().find(|m| m.fingerprint == *print) else { continue };
+            let Some((project, _)) = projects.iter().find(|(p, _)| p.id == found.version.project_id && !taken.contains(&p.id)) else { continue };
+            taken.push(project.id.clone());
+            let mut version = found.version.clone();
+            version.file_name = resource.effective_name().to_owned();
+            packwiz::write(&self.index(), project, &version, locked)?;
+        }
+        Ok(())
+    }
+
+    async fn identify_modrinth(&self, api: &Modrinth, resources: &[&Resource], locked: bool) -> Result<(), Error> {
         let index = packwiz::read_all(&self.index());
         let (known, unknown): (Vec<&Resource>, Vec<&Resource>) = resources.iter().partition(|r| index.iter().any(|m| m.file_name == r.effective_name()));
         // A second copy of an installed project must not take over its metadata.
@@ -64,13 +101,18 @@ impl Target {
 
     /// `release_types`: `release`, `beta`, `alpha`; empty = all.
     pub async fn check(&self, api: &Modrinth, release_types: &[String]) -> Result<Check, Error> {
+        self.check_with(api, None, release_types).await
+    }
+
+    /// [`Target::check`], CurseForge's resources too when there is `flame`.
+    pub async fn check_with(&self, api: &Modrinth, flame: Option<&Flame>, release_types: &[String]) -> Result<Check, Error> {
         let folder = ResourceFolder::new(&self.folder);
         let mut resources = files(&folder);
         if self.kind != Kind::Mod {
             // Not the text files with the options of shaders.
             resources.retain(|r| r.kind == ResourceKind::ZipFile);
         }
-        self.identify(api, &resources, false).await?;
+        self.identify_with(api, flame, &resources, false).await?;
 
         let index = packwiz::read_all(&self.index());
         let mut out = Check::default();
@@ -82,7 +124,11 @@ impl Target {
                     let hash = if m.hash_format == "sha512" { m.hash.clone() } else { self.sha512(r)? };
                     pending.push((hash, m, r.enabled));
                 }
-                Some(_) => out.skipped.push((r.file_name.clone(), "CurseForge is not supported yet")),
+                Some(m) => match flame {
+                    Some(flame) => self.check_flame(flame, m, r.enabled, release_types, &mut out).await,
+                    None => out.skipped.push((r.file_name.clone(), "CurseForge is not available without an API key")),
+                },
+                None if flame.is_some() => out.skipped.push((r.file_name.clone(), "not found on Modrinth or CurseForge")),
                 None => out.skipped.push((r.file_name.clone(), "not found on Modrinth")),
             }
         }
@@ -121,5 +167,30 @@ impl Target {
         out.skipped.extend(pending.iter().map(|(_, m, _)| (m.file_name.clone(), "no version for this game version and loader")));
         out.updates.sort_by_key(|u| u.item.project.name.to_lowercase());
         Ok(out)
+    }
+
+    /// `FlameCheckUpdate::getLatestVersionCallback` for one resource.
+    async fn check_flame(&self, flame: &Flame, m: &Metadata, enabled: bool, release_types: &[String], out: &mut Check) {
+        // `getVersionsURL` with the game version only.
+        let versions = match flame.versions(self.kind, &m.project_id, &self.minecraft, &[]).await {
+            Ok(v) => v,
+            Err(_) => return out.skipped.push((m.file_name.clone(), "CurseForge could not be asked")),
+        };
+        let Some(latest) = flame::latest(&versions, &self.loaders, &m.loaders, !self.loaders.is_empty(), release_types) else {
+            return out.skipped.push((m.file_name.clone(), "no version for this game version and loader"));
+        };
+        if flame::blocked(&latest) && latest.id != m.version_id {
+            // `collectBlockedMods`
+            return out.skipped.push((m.file_name.clone(), "the new version is not downloadable using CurseForge"));
+        }
+        if latest.hash.is_empty() || latest.hash == m.hash {
+            return;
+        }
+        let slug = m.path.file_name().unwrap_or_default().to_string_lossy().trim_end_matches(".pw.toml").to_owned();
+        let side = ["client", "server", "both"].into_iter().find(|s| *s == m.side).unwrap_or_default();
+        let project = Project { id: m.project_id.clone(), slug, name: m.name.clone(), side, provider: crate::Provider::Flame, ..Project::default() };
+        let mut version = latest;
+        version.changelog = flame.changelog(&m.project_id, &version.id).await;
+        out.updates.push(Update { item: Item { project, version }, old: m.version_number.clone(), enabled });
     }
 }

@@ -7,8 +7,9 @@ use bora_net::{Algorithm, Download, NetJob, Sink};
 use bora_resources::modfolder::ResourceFolder;
 use tokio_util::sync::CancellationToken;
 
+use crate::flame::Flame;
 use crate::modrinth::{Dependency, Kind, Modrinth, Project, Version};
-use crate::{Error, packwiz};
+use crate::{Error, Provider, packwiz};
 
 /// Where to install, and for which game.
 #[derive(Debug, Clone)]
@@ -41,6 +42,64 @@ pub struct Installed {
 
 /// `getOverrideDeps`: (quilt, fabric) projects that stand in for each other.
 const OVERRIDES: [(&str, &str); 2] = [("qvIfYCYJ", "P7dR8mSH"), ("lwVhp9o5", "Ha28R6CL")];
+/// `getOverrideDeps` on CurseForge.
+const FLAME_OVERRIDES: [(&str, &str); 2] = [("634179", "306612"), ("720410", "308769")];
+
+/// What dependency resolution needs from a platform (`ResourceAPI`).
+#[allow(async_fn_in_trait)]
+pub trait Platform {
+    fn provider(&self) -> Provider;
+    async fn project(&self, id: &str) -> Result<Project, Error>;
+    async fn version(&self, id: &str) -> Result<Version, Error>;
+    async fn versions(&self, kind: Kind, project: &str, minecraft: &str, loaders: &[&str]) -> Result<Vec<Version>, Error>;
+
+    fn overrides(&self) -> &'static [(&'static str, &'static str)] {
+        match self.provider() {
+            Provider::Modrinth => &OVERRIDES,
+            Provider::Flame => &FLAME_OVERRIDES,
+        }
+    }
+}
+
+impl Platform for Modrinth {
+    fn provider(&self) -> Provider {
+        Provider::Modrinth
+    }
+    async fn project(&self, id: &str) -> Result<Project, Error> {
+        Modrinth::project(self, id).await
+    }
+    async fn version(&self, id: &str) -> Result<Version, Error> {
+        Modrinth::version(self, id).await
+    }
+    async fn versions(&self, kind: Kind, project: &str, minecraft: &str, loaders: &[&str]) -> Result<Vec<Version>, Error> {
+        Modrinth::versions(self, kind, project, minecraft, loaders).await
+    }
+}
+
+impl Platform for Flame {
+    fn provider(&self) -> Provider {
+        Provider::Flame
+    }
+    async fn project(&self, id: &str) -> Result<Project, Error> {
+        Flame::project(self, id).await
+    }
+    /// CurseForge dependencies name no file.
+    async fn version(&self, _id: &str) -> Result<Version, Error> {
+        Err(Error::FlameResponse)
+    }
+    async fn versions(&self, kind: Kind, project: &str, minecraft: &str, loaders: &[&str]) -> Result<Vec<Version>, Error> {
+        Flame::versions(self, kind, project, minecraft, loaders).await
+    }
+}
+
+/// The check of a download: CurseForge has sha1 or md5.
+pub(crate) fn algorithm(v: &Version) -> Algorithm {
+    match v.hash_format {
+        "sha512" => Algorithm::Sha512,
+        "md5" => Algorithm::Md5,
+        _ => Algorithm::Sha1,
+    }
+}
 
 /// `laxCompare`: equal apart from case and separators.
 fn lax(name: &str) -> String {
@@ -59,24 +118,24 @@ impl Target {
     }
 
     /// `getOverride`: on Quilt the Quilt variant, on Fabric the Fabric one.
-    fn variant(&self, id: &str) -> String {
+    fn variant(&self, overrides: &[(&str, &str)], id: &str) -> String {
         let quilt = self.loaders.contains(&"quilt");
-        let found = OVERRIDES.iter().find(|(q, f)| id == if quilt { *f } else { *q });
+        let found = overrides.iter().find(|(q, f)| id == if quilt { *f } else { *q });
         match found {
             Some((q, f)) if quilt || self.loaders.contains(&"fabric") => if quilt { *q } else { *f }.to_owned(),
             _ => id.to_owned(),
         }
     }
 
-    async fn find(&self, api: &Modrinth, dep: &Dependency) -> Result<Option<Version>, Error> {
-        let id = self.variant(&dep.project_id);
+    async fn find(&self, api: &impl Platform, dep: &Dependency) -> Result<Option<Version>, Error> {
+        let id = self.variant(api.overrides(), &dep.project_id);
         if !dep.version_id.is_empty() && id == dep.project_id {
             return api.version(&dep.version_id).await.map(Some);
         }
         let newest = |v: Vec<Version>| v.into_iter().next();
         let found = newest(api.versions(self.kind, &id, &self.minecraft, &self.loaders).await?);
         // Quilt variants lag behind: fall back to Fabric's.
-        match OVERRIDES.iter().find(|(q, _)| found.is_none() && *q == id) {
+        match api.overrides().iter().find(|(q, _)| found.is_none() && *q == id) {
             Some((_, fabric)) => Ok(newest(api.versions(self.kind, fabric, &self.minecraft, &self.loaders).await?)),
             None => Ok(found),
         }
@@ -84,10 +143,11 @@ impl Target {
 
     /// `GetModDependenciesTask`: the version plus everything it requires that is
     /// not installed yet.
-    pub async fn plan(&self, api: &Modrinth, project: Project, version: Version, with_dependencies: bool) -> Result<Plan, Error> {
+    pub async fn plan(&self, api: &impl Platform, project: Project, version: Version, with_dependencies: bool) -> Result<Plan, Error> {
         let files = existing_files(&self.folder);
+        let provider = api.provider().name();
         let mut known: Vec<String> =
-            packwiz::read_all(&self.index()).into_iter().filter(|m| m.provider == "modrinth" && files.contains(&m.file_name)).map(|m| m.project_id).collect();
+            packwiz::read_all(&self.index()).into_iter().filter(|m| m.provider == provider && files.contains(&m.file_name)).map(|m| m.project_id).collect();
         known.push(project.id.clone());
         let files: Vec<String> = files.iter().map(|f| lax(f)).collect();
         let mut plan = Plan::default();
@@ -99,7 +159,7 @@ impl Target {
             }
             plan.items.push(item);
             while let Some(dep) = queue.pop_front() {
-                let id = self.variant(&dep.project_id);
+                let id = self.variant(api.overrides(), &dep.project_id);
                 if !id.is_empty() {
                     if known.contains(&id) {
                         continue;
@@ -136,11 +196,20 @@ impl Target {
     /// `ResourceDownloadTask`: download, verify, replace the previous file of the
     /// same project, write the metadata.
     pub async fn install(&self, job: &NetJob, items: &[Item], with_metadata: bool) -> Installed {
-        let algorithm = |v: &Version| if v.hash_format == "sha512" { Algorithm::Sha512 } else { Algorithm::Sha1 };
-        let downloads = items.iter().map(|i| Download::new(&i.version.url, Sink::File(self.folder.join(&i.version.file_name))).checksum(algorithm(&i.version), &i.version.hash));
-        let results = job.run(downloads.collect(), None, CancellationToken::new()).await;
         let mut out = Installed::default();
-        for (item, result) in items.iter().zip(results) {
+        // `optedOut`: CurseForge files only their website may give out.
+        let (blocked, items): (Vec<&Item>, Vec<&Item>) = items.iter().partition(|i| i.version.url.is_empty());
+        for item in blocked {
+            let page = crate::flame::download_page(&item.project.website_url, &item.version.id);
+            out.failed.push((item.project.name.clone(), Error::Pack(format!("not available for download in third party launchers; download it from {page}"))));
+        }
+        let download = |v: &Version| {
+            let d = Download::new(&v.url, Sink::File(self.folder.join(&v.file_name)));
+            if v.hash.is_empty() { d } else { d.checksum(algorithm(v), &v.hash) }
+        };
+        let downloads = items.iter().map(|i| download(&i.version));
+        let results = job.run(downloads.collect(), None, CancellationToken::new()).await;
+        for (item, result) in items.into_iter().zip(results) {
             let done = result.map_err(Error::from).and_then(|_| if with_metadata { self.register(item) } else { Ok(()) });
             match done {
                 Ok(()) => out.names.push(item.project.name.clone()),
@@ -151,7 +220,7 @@ impl Target {
     }
 
     fn register(&self, item: &Item) -> Result<(), Error> {
-        let old = packwiz::read_all(&self.index()).into_iter().find(|m| m.provider == "modrinth" && m.project_id == item.project.id);
+        let old = packwiz::read_all(&self.index()).into_iter().find(|m| m.provider == item.project.provider.name() && m.project_id == item.project.id);
         if let Some(old) = old.filter(|m| m.file_name != item.version.file_name) {
             ResourceFolder::new(&self.folder).uninstall(&old.file_name);
         }
