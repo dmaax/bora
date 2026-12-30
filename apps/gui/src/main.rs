@@ -39,6 +39,7 @@ mod settings;
 mod technic;
 mod tools;
 mod updater;
+mod urls;
 mod atlauncher;
 mod shortcut;
 mod setup_wizard;
@@ -469,6 +470,7 @@ fn main() -> anyhow::Result<()> {
     }
 
     // ---- launch ----
+    let forward_life = life.clone();
     {
         let ui_handle = ui.clone_strong();
         let entries = entries.clone();
@@ -541,15 +543,15 @@ fn main() -> anyhow::Result<()> {
 
     // ---- messages from later starts (PLAT-04) ----
     if let Some(server) = peer {
-        forward::serve(server, &ui, &startup_data, startup_select.clone());
+        forward::serve(server, &ui, &startup_data, forward_life.clone(), startup_select.clone());
     }
 
     // ---- the setup wizard, then --import and --launch: Application::performMainStartupAction ----
     let imports = startup::imports(&std::env::args().collect::<Vec<_>>());
-    let weak = ui.as_weak();
+    let (weak, startup_life) = (ui.as_weak(), forward_life);
     setup_wizard::setup(&ui, &startup_data.clone(), wizard, move || {
         let Some(ui) = weak.upgrade() else { return };
-        forward::startup_imports(&ui, &imports);
+        forward::startup_imports(&ui, &startup_life, &imports);
         if let Some(launch) = &startup {
             startup::launch(&ui, &startup_data, launch, &*startup_select);
         }

@@ -145,12 +145,35 @@ fn select(ui: &MainWindow, s: &mut State, selected: Option<usize>, versions: Vec
 fn search(ui: &MainWindow, state: &Shared, data: &Path, query: String) {
     let q = query.clone();
     run(ui, state, data, move |c, _| async move { c.search(&q, 0).await }, move |ui, s, found| {
+        // ModrinthPage::triggerSearch: a "#id" search selects its one result
+        let pick = query.starts_with('#') && found.len() == 1;
         s.query = query;
         let page = found.len();
         s.projects = found;
         select(ui, s, None, Vec::new());
         show(ui, s, page);
+        if pick {
+            let weak = ui.as_weak();
+            // after the state lock of this callback is released
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+                if let Some(ui) = weak.upgrade() {
+                    ui.invoke_download_pick(0);
+                }
+            });
+        }
     });
+}
+
+thread_local! {
+    /// The search the next "modpacks" dialog starts with.
+    static MODPACK_TERM: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
+/// `NewInstanceDialog` on the Modrinth page with `term` searched for (a
+/// `modrinth://modpack/<id>` link: `#<id>`).
+pub fn open_modpacks_with(ui: &MainWindow, term: &str) {
+    MODPACK_TERM.set(term.to_owned());
+    ui.invoke_open_modpacks();
 }
 
 /// Starts a new dialog for the instance.
@@ -455,7 +478,9 @@ pub fn setup(ui: &MainWindow, data: &Path, packs: packs::Shared, selected_instan
     ui.on_open_modpacks(move || {
         let Some(ui) = weak.upgrade() else { return };
         ui.set_download_title("Create an instance from a modpack".into());
-        open(&ui, &shared, &dir, Kind::Modpack.into(), String::new());
+        let term = MODPACK_TERM.take();
+        show_empty(&ui, &shared, Kind::Modpack.into(), String::new(), false);
+        search(&ui, &shared, &dir, term);
     });
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());

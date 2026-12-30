@@ -149,6 +149,12 @@ fn next_question(ui: &MainWindow, state: &Shared) {
     state.borrow_mut().current = Some(reply);
 }
 
+/// A message box of the window itself; `then` gets the answer.
+pub fn message(ui: &MainWindow, state: &Shared, title: &str, text: &str, buttons: Buttons, then: impl FnOnce(Answer) + 'static) {
+    let question = Question { instance: String::new(), title: title.into(), text: text.into(), buttons, checkbox: None };
+    ask(ui, state, question, Reply::Local(Box::new(then)));
+}
+
 /// A question of a launch (`EventSink::ask`).
 pub fn ask_for_launch(ui: &MainWindow, state: &Shared, question: Question, reply: tokio::sync::oneshot::Sender<Answer>) {
     ask(ui, state, question, Reply::Launch(reply));

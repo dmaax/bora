@@ -10,8 +10,11 @@ use std::time::Duration;
 use bora_peer::{ApplicationId, Message, Peer, Server};
 use slint::ComponentHandle;
 
-use crate::MainWindow;
+use bora_engine::Buttons;
+
 use crate::startup::Launch;
+use crate::urls::{self, Action};
+use crate::{MainWindow, lifecycle};
 
 /// `normalizeImportUrl` on the sending side: an existing local file becomes
 /// a `file://` URL of its absolute path (relative to *our* working dir).
@@ -124,16 +127,41 @@ fn import(ui: &MainWindow, url: &str) {
     ui.invoke_import_path_edited();
 }
 
+/// `MainWindow::processURLs` for one URL (urls.rs): an import, an import
+/// link to confirm, a Modrinth modpack link or a CurseForge link.
+pub fn open_url(ui: &MainWindow, life: &lifecycle::Shared, url: &str) {
+    match urls::classify(url) {
+        Action::Import(url) => import(ui, &url),
+        Action::ExternalImport { host, url } => {
+            let weak = ui.as_weak();
+            let text = format!("Do you want to download and import a modpack from:\n{host}\n\nURL:\n{url}");
+            lifecycle::message(ui, life, "Install modpack", &text, Buttons::YesNo { default_yes: true }, move |answer| {
+                if let (true, Some(ui)) = (answer.yes, weak.upgrade()) {
+                    import(&ui, &url);
+                }
+            });
+        }
+        Action::ModrinthPack(id) => crate::downloads::open_modpacks_with(ui, &format!("#{id}")),
+        Action::CurseForge { addon, file } => {
+            // FlameAPI::getFile, then the import dialog with the file's download URL
+            let text = format!("This build of Bora cannot install from CurseForge yet (project {addon}, file {file}).");
+            lifecycle::message(ui, life, "Error", &text, Buttons::Ok, |_| {});
+        }
+        Action::Error(text) => lifecycle::message(ui, life, "Error", &text, Buttons::Ok, |_| {}),
+        Action::Ignore(why) => eprintln!("Ignoring {url}: {why}"),
+    }
+}
+
 /// `--import`/positional URLs of the first start (`processURLs`): one import
 /// dialog, with the first URL.
-pub fn startup_imports(ui: &MainWindow, imports: &[String]) {
+pub fn startup_imports(ui: &MainWindow, life: &lifecycle::Shared, imports: &[String]) {
     if let Some(first) = imports.first() {
-        import(ui, &normalize(first));
+        open_url(ui, life, &normalize(first));
     }
 }
 
 /// Serves messages from later starts into the window.
-pub fn serve(server: Server, ui: &MainWindow, data: &Path, select: crate::manage::Select) {
+pub fn serve(server: Server, ui: &MainWindow, data: &Path, life: lifecycle::Shared, select: crate::manage::Select) {
     let (tx, rx) = mpsc::channel::<Vec<u8>>();
     let tx = std::sync::Mutex::new(tx);
     server.run(move |bytes| {
@@ -162,7 +190,7 @@ pub fn serve(server: Server, ui: &MainWindow, data: &Path, select: crate::manage
                     ui.set_status_text("Activated by another start of Bora".into());
                 }
                 "import" => match m.args.get("url").filter(|u| !u.is_empty()) {
-                    Some(url) => import(&ui, url),
+                    Some(url) => open_url(&ui, &life, url),
                     None => eprintln!("Received import message without a zip path/URL."),
                 },
                 "launch" => match launch_of(&m) {

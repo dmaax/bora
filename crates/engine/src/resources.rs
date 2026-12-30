@@ -106,11 +106,16 @@ impl Catalog {
         }
     }
 
+    /// A search; on Modrinth `#<id>` is the project with that id or slug
+    /// (`ModpackListModel::performPaginatedSearch`, `ResourceModel::search`).
     pub async fn search(&self, query: &str, offset: usize) -> Result<Vec<Project>> {
         if self.provider == Provider::Flame {
             // The first of `getSortingMethods`, as the pages start with.
             let sort = bora_modplatform::flame::SORTING[0].0;
             return Ok(self.flame()?.search(self.target.kind, query, self.flame_minecraft(), &self.target.loaders, offset, sort).await?);
+        }
+        if let Some(id) = query.strip_prefix('#').map(str::trim).filter(|id| !id.is_empty()) {
+            return Ok(if offset == 0 { vec![self.api.project(id).await?] } else { Vec::new() });
         }
         Ok(self.api.search_any(self.target.kind, query, &self.minecraft().await, &self.target.loaders, offset).await?)
     }
