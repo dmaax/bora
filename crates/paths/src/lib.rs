@@ -148,6 +148,26 @@ pub fn prism_install_candidates(os: Os, env: &dyn Fn(&str) -> Option<String>, ho
     v
 }
 
+/// `canonicalize`, without the `\\?\` prefix Windows gives it for a plain
+/// drive path (Qt's `canonicalFilePath` has none): such paths are stored in
+/// settings and shortcuts, shown, and handed to Java, and `/` is not a
+/// separator in them. Other verbatim paths (UNC, too long) stay as they are.
+pub fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    let real = path.canonicalize()?;
+    Ok(strip_verbatim(real))
+}
+
+fn strip_verbatim(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\") {
+        let b = rest.as_bytes();
+        if b.len() >= 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\' && rest.len() < 260 {
+            return PathBuf::from(rest);
+        }
+    }
+    path
+}
+
 /// Legacy launchers Prism migrates from (`handleDataMigration`): PolyMC and MultiMC,
 /// with the config file name that identifies each.
 pub fn legacy_install_candidates(os: Os, env: &dyn Fn(&str) -> Option<String>, home: &Path) -> Vec<(PathBuf, &'static str)> {
@@ -209,6 +229,8 @@ mod tests {
         assert_eq!(d.path, PathBuf::from("/home/u/Library/Application Support/PrismLauncher"));
     }
 
+    // Linux paths: "/srv/prism" is not absolute on a Windows host
+    #[cfg(unix)]
     #[test]
     fn location_file_only_redirects_the_persistent_dir() {
         let read = |p: &Path| (p == Path::new("/home/u/.local/share/PrismLauncher/data-location.txt")).then(|| "/srv/prism\n".to_owned());
@@ -220,6 +242,15 @@ mod tests {
         assert_eq!(d.path, PathBuf::from("/opt/prism"));
         let relative = |_: &Path| Some("relative/dir".to_owned());
         assert_eq!(follow_location(run(Os::Linux, None, &[], &[]), &relative).adjusted_by, AdjustedBy::PersistentDataPath);
+    }
+
+    #[test]
+    fn verbatim_drive_paths_lose_their_prefix() {
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\C:\Users\u\AppData")), PathBuf::from(r"C:\Users\u\AppData"));
+        assert_eq!(strip_verbatim(PathBuf::from(r"\\?\UNC\server\share")), PathBuf::from(r"\\?\UNC\server\share"));
+        assert_eq!(strip_verbatim(PathBuf::from("/home/u")), PathBuf::from("/home/u"));
+        let dir = std::env::temp_dir();
+        assert!(!canonical(&dir).unwrap().to_string_lossy().starts_with(r"\\?\"));
     }
 
     #[test]

@@ -117,7 +117,9 @@ fn absolute(path: &Path, cwd: &Path) -> PathBuf {
 pub fn normalize(path: &str, data: &Path) -> String {
     let current = absolute(Path::new(""), data);
     let new = absolute(Path::new(path), &current);
-    let (current_text, new_text) = (current.display().to_string(), new.display().to_string());
+    // Qt's paths use `/` on Windows too
+    let qt = |p: &Path| if cfg!(windows) { p.display().to_string().replace('\\', "/") } else { p.display().to_string() };
+    let (current_text, new_text) = (qt(&current), qt(&new));
     if !new_text.starts_with(&current_text) {
         return new_text;
     }
@@ -131,7 +133,7 @@ pub fn normalize(path: &str, data: &Path) -> String {
     for part in &to[common..] {
         rel.push(part);
     }
-    rel.display().to_string()
+    qt(&rel)
 }
 
 /// `JProfilerFactory::check`: the folder of a JProfiler install.
@@ -228,6 +230,8 @@ pub fn world_tool_names(dir: Option<&Path>) -> Result<Vec<(String, String)>> {
 
 #[cfg(test)]
 mod tests {
+    // the tests that touch files need Unix permissions
+    #[cfg(unix)]
     use std::fs;
 
     use super::*;

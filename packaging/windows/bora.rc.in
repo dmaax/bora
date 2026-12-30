@@ -1,0 +1,29 @@
+// port of program_info/prismlauncher.rc.in: icon, manifest and version
+// information of bora.exe (apps/gui/build.rs fills the @NAME@ placeholders).
+#include <windows.h>
+
+IDI_ICON1               ICON    DISCARDABLE     "@ICON@"
+1 RT_MANIFEST "@MANIFEST@"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     @VERSION4_COMMA@
+PRODUCTVERSION  @VERSION4_COMMA@
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+BEGIN
+        BLOCK "StringFileInfo"
+        BEGIN
+                BLOCK "000004b0"
+                BEGIN
+                        VALUE "CompanyName", "@AUTHORS@"
+                        VALUE "FileDescription", "@DISPLAY_NAME@"
+                        VALUE "FileVersion", "@VERSION4@"
+                        VALUE "ProductName", "@DISPLAY_NAME@"
+                        VALUE "ProductVersion", "@VERSION4@"
+                END
+        END
+        BLOCK "VarFileInfo"
+        BEGIN
+                VALUE "Translation", 0x0000, 0x04b0 // Unicode
+        END
+END

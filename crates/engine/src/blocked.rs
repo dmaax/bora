@@ -163,7 +163,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         std::fs::write(tmp.path().join("prismlauncher.cfg"), "DownloadsDir=dl\nDownloadsDirWatchRecursive=true\nMoveModsFromDownloadsDir=true\n").unwrap();
         let s = settings(Some(tmp.path())).unwrap();
-        let root = tmp.path().canonicalize().unwrap();
+        let root = bora_paths::canonical(tmp.path()).unwrap();
         assert_eq!(s.downloads_dir, root.join("dl"));
         assert!(s.downloads_recursive && s.move_files);
         assert_eq!(s.mods_dir, root.join("mods"));

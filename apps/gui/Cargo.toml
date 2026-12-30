@@ -40,6 +40,8 @@ jiff = "1"
 
 [build-dependencies]
 slint-build = "1"
+# bora.exe's icon, manifest and version information (build.rs, Windows only; MIT/Apache-2.0)
+embed-resource = "3"
 
 # The workspace forbids unsafe, but slint's generated code (vtables) needs it.
 [lints.rust]

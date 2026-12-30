@@ -150,7 +150,8 @@ mod tests {
         s.set_auto_check(true);
         s.set_update_url("someone/bora");
         s.save().unwrap();
-        let text = std::fs::read_to_string(dir.path().join(FILE_NAME)).unwrap();
+        // QSettings writes CRLF on Windows
+        let text = std::fs::read_to_string(dir.path().join(FILE_NAME)).unwrap().replace("\r\n", "\n");
         assert!(text.contains("auto_check=true"), "{text}");
         assert!(text.contains("update_interval=3600"), "{text}");
         assert!(text.contains("[skip]\nv2.0=true"), "{text}");

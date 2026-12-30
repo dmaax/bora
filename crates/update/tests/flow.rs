@@ -12,6 +12,7 @@ use bora_update::install::UpdateLog;
 use bora_update::markers;
 use bora_update::signature::SecretKey;
 use bora_update::updater::{self, Context, Options, Spawner};
+use bora_update::{LAUNCHER_BINARY as GUI, UPDATER_BINARY as UPD};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 
@@ -143,8 +144,8 @@ impl Mock {
 fn install_dir(dir: &Path) -> PathBuf {
     let root = dir.join("Bora");
     std::fs::create_dir_all(root.join("instances/demo")).unwrap();
-    std::fs::write(root.join("bora"), "gui 1.0.0").unwrap();
-    std::fs::write(root.join("bora-updater"), "updater 1.0.0").unwrap();
+    std::fs::write(root.join(GUI), "gui 1.0.0").unwrap();
+    std::fs::write(root.join(UPD), "updater 1.0.0").unwrap();
     std::fs::write(root.join("portable.txt"), "").unwrap();
     std::fs::write(root.join("instances/demo/instance.cfg"), "name=demo\n").unwrap();
     root
@@ -178,7 +179,7 @@ fn read(p: &Path) -> String {
 #[tokio::test]
 async fn check_only_and_list() {
     let mock = Mock::new().await;
-    mock.release(&[("bora", "gui 1.0.1")], Some(&key()));
+    mock.release(&[(GUI, "gui 1.0.1")], Some(&key()));
     let dir = tempfile::tempdir().unwrap();
     let root = install_dir(dir.path());
     let rec = Recorder::default();
@@ -239,7 +240,7 @@ async fn pages_until_a_short_one() {
 #[tokio::test]
 async fn portable_update_end_to_end() {
     let mock = Mock::new().await;
-    mock.release(&[("bora", "gui 1.0.1"), ("bora-updater", "updater 1.0.1"), ("lib/libnew.so", "new")], Some(&key()));
+    mock.release(&[(GUI, "gui 1.0.1"), (UPD, "updater 1.0.1"), ("lib/libnew.so", "new")], Some(&key()));
     let dir = tempfile::tempdir().unwrap();
     let root = install_dir(dir.path());
     let rec = Recorder::default();
@@ -251,12 +252,12 @@ async fn portable_update_end_to_end() {
     assert_eq!(out.code, updater::EXIT_OK, "{:?}", out.error);
     let release = root.join(markers::RELEASE_DIR);
     let spawned = rec.0.lock().unwrap().clone();
-    assert_eq!(spawned, [(release.join("bora-updater"), vec!["-d".to_owned(), root.display().to_string()])]);
+    assert_eq!(spawned, [(release.join(UPD), vec!["-d".to_owned(), root.display().to_string()])]);
     let lock = markers::Lock::read(&root.join(markers::LOCK)).unwrap();
     assert_eq!((lock.from.as_str(), lock.to.as_str(), lock.target.clone()), ("1.0.0", "v1.0.1", root.display().to_string()));
     assert_eq!(read(&root.join(markers::CHANGELOG)), "* better");
-    assert_eq!(read(&root.join("backup_1.0.0/bora")), "gui 1.0.0");
-    assert!(!root.join("bora").exists());
+    assert_eq!(read(&root.join("backup_1.0.0").join(GUI)), "gui 1.0.0");
+    assert!(!root.join(GUI).exists());
     assert!(log.path().exists() && read(log.path()).contains("Signature verified"));
     // the launcher refuses to start meanwhile (the lock)
     assert!(matches!(markers::find(&root), Some(markers::Found::Locked { .. })));
@@ -266,12 +267,12 @@ async fn portable_update_end_to_end() {
     let ctx2 = Context { root: release.clone(), ..context(&root, Some(&key()), &rec2) };
     let out = updater::run(&ctx2, &Options { dir: Some(root.clone()), ..Options::default() }, &log).await;
     assert_eq!(out.code, updater::EXIT_OK);
-    assert_eq!(read(&root.join("bora")), "gui 1.0.1");
-    assert_eq!(read(&root.join("bora-updater")), "updater 1.0.1");
+    assert_eq!(read(&root.join(GUI)), "gui 1.0.1");
+    assert_eq!(read(&root.join(UPD)), "updater 1.0.1");
     assert_eq!(read(&root.join("lib/libnew.so")), "new");
     assert_eq!(read(&root.join("instances/demo/instance.cfg")), "name=demo\n");
     assert!(!root.join(markers::UNPACK_MARKER).exists());
-    assert_eq!(rec2.0.lock().unwrap()[0].0, root.join("bora"));
+    assert_eq!(rec2.0.lock().unwrap()[0].0, root.join(GUI));
     assert!(matches!(markers::find(&root), Some(markers::Found::Succeeded { .. })));
 }
 
@@ -283,14 +284,14 @@ async fn refuses_without_a_valid_signature() {
     let rec = Recorder::default();
     let install = Options { force: true, ..opts(&mock.url()) };
     let untouched = |root: &Path| {
-        assert_eq!(read(&root.join("bora")), "gui 1.0.0");
+        assert_eq!(read(&root.join(GUI)), "gui 1.0.0");
         assert!(!root.join(markers::LOCK).exists());
         assert!(!root.join(markers::RELEASE_DIR).exists());
         assert!(!root.join(markers::DOWNLOAD_DIR).join(ARCHIVE).exists());
     };
 
     // no key built in: refused (D-047a)
-    mock.release(&[("bora", "evil"), ("bora-updater", "evil")], Some(&key()));
+    mock.release(&[(GUI, "evil"), (UPD, "evil")], Some(&key()));
     let out = updater::run(&context(&root, None, &rec), &install, &UpdateLog::quiet(&root)).await;
     assert_eq!(out.code, updater::EXIT_FAILED);
     assert!(out.error.unwrap().contains("no update signing key"));
@@ -298,21 +299,21 @@ async fn refuses_without_a_valid_signature() {
 
     // signed by someone else
     let other = SecretKey::from_seed([1; 32], *b"bora-key");
-    mock.release(&[("bora", "evil"), ("bora-updater", "evil")], Some(&other));
+    mock.release(&[(GUI, "evil"), (UPD, "evil")], Some(&other));
     let out = updater::run(&context(&root, Some(&key()), &rec), &install, &UpdateLog::quiet(&root)).await;
     assert!(out.error.unwrap().contains("signature"));
     untouched(&root);
 
     // not signed at all
-    mock.release(&[("bora", "evil"), ("bora-updater", "evil")], None);
+    mock.release(&[(GUI, "evil"), (UPD, "evil")], None);
     let out = updater::run(&context(&root, Some(&key()), &rec), &install, &UpdateLog::quiet(&root)).await;
     assert!(out.error.unwrap().contains("no signature"));
     untouched(&root);
 
     // the archive was swapped after signing
-    let good = tar_gz(&[("bora", "gui 1.0.1"), ("bora-updater", "u")]);
+    let good = tar_gz(&[(GUI, "gui 1.0.1"), (UPD, "u")]);
     let sig = key().sign(&good, &format!("timestamp:1\tfile:{ARCHIVE}"));
-    mock.publish(tar_gz(&[("bora", "evil 1.0.1"), ("bora-updater", "u")]), Some(sig));
+    mock.publish(tar_gz(&[(GUI, "evil 1.0.1"), (UPD, "u")]), Some(sig));
     let out = updater::run(&context(&root, Some(&key()), &rec), &install, &UpdateLog::quiet(&root)).await;
     assert!(out.error.unwrap().contains("does not match"));
     untouched(&root);
@@ -328,18 +329,18 @@ async fn lock_and_rollback() {
     let install = Options { force: true, ..opts(&mock.url()) };
 
     // an earlier update left its lock: aborted (Prism asks)
-    mock.release(&[("bora", "gui 1.0.1"), ("bora-updater", "u")], Some(&key()));
+    mock.release(&[(GUI, "gui 1.0.1"), (UPD, "u")], Some(&key()));
     markers::Lock::default().write(&root.join(markers::LOCK)).unwrap();
     let out = updater::run(&context(&root, Some(&key()), &rec), &install, &UpdateLog::quiet(&root)).await;
     assert_eq!(out.code, updater::EXIT_ABORTED);
-    assert_eq!(read(&root.join("bora")), "gui 1.0.0");
+    assert_eq!(read(&root.join(GUI)), "gui 1.0.0");
 
     // a signed release without an updater cannot finish: the backup comes back
-    mock.release(&[("bora", "gui 1.0.1")], Some(&key()));
+    mock.release(&[(GUI, "gui 1.0.1")], Some(&key()));
     let out = updater::run(&context(&root, Some(&key()), &rec), &Options { ignore_lock: true, ..install }, &UpdateLog::quiet(&root)).await;
     assert_eq!(out.code, updater::EXIT_FAILED);
-    assert_eq!(read(&root.join("bora")), "gui 1.0.0");
-    assert_eq!(read(&root.join("bora-updater")), "updater 1.0.0");
+    assert_eq!(read(&root.join(GUI)), "gui 1.0.0");
+    assert_eq!(read(&root.join(UPD)), "updater 1.0.0");
     assert!(!root.join(markers::LOCK).exists());
     assert!(matches!(markers::find(&root), Some(markers::Found::Failed { .. })));
 }

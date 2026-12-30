@@ -62,10 +62,21 @@ pub fn parse_java_check(stdout: &str) -> Option<JavaInfo> {
     })
 }
 
+/// `CREATE_NO_WINDOW`: QProcess gives console programs (java.exe, scripts) no
+/// console window when the launcher has none, which on Windows `bora.exe`
+/// never has (a GUI program).
+#[cfg(windows)]
+fn no_console(cmd: &mut tokio::process::Command) {
+    cmd.creation_flags(0x0800_0000);
+}
+#[cfg(not(windows))]
+fn no_console(_: &mut tokio::process::Command) {}
+
 /// Run `java -jar JavaCheck.jar` with a clean environment (15 s kill timer).
 pub async fn check_java(java: &Path, javacheck_jar: &Path, env: &BTreeMap<String, String>) -> Result<JavaInfo, String> {
     let mut cmd = tokio::process::Command::new(java);
     cmd.arg("-jar").arg(javacheck_jar).env_clear().envs(env).stdin(Stdio::null()).kill_on_drop(true);
+    no_console(&mut cmd);
     let out = tokio::time::timeout(Duration::from_secs(15), cmd.output())
         .await
         .map_err(|_| "Java checker timed out".to_owned())?
@@ -214,6 +225,7 @@ pub async fn spawn_game_held(argv: &[String], env: &BTreeMap<String, String>, cw
     let (program, args) = argv.split_first().ok_or("empty command")?;
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(args).env_clear().envs(env).current_dir(cwd).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    no_console(&mut cmd);
     let mut child = cmd.spawn().map_err(|e| format!("Could not launch Minecraft: {e}"))?;
     let pid = child.id();
     let (tx, rx) = mpsc::unbounded_channel();
@@ -262,6 +274,7 @@ pub async fn run_launch_command(
     let mut lines = vec![format!("Running {phase} command: {}", args.join(" "))];
     let mut cmd = tokio::process::Command::new(program);
     cmd.args(rest).env_clear().envs(env).current_dir(cwd);
+    no_console(&mut cmd);
     let output = match cmd.output().await {
         Ok(o) => o,
         // LoggedProcess::on_error → LaunchCommand::onState(FailedToStart), where
@@ -275,6 +288,8 @@ pub async fn run_launch_command(
     lines.extend(stdout.lines().map(str::to_owned));
     let stderr = String::from_utf8_lossy(&output.stderr);
     lines.extend(stderr.lines().map(str::to_owned));
+    // a process killed by a signal has no exit code on Unix; Windows always has one
+    #[cfg(unix)]
     let code = output
         .status
         .code()
@@ -283,6 +298,8 @@ pub async fn run_launch_command(
             output.status.signal()
         })
         .unwrap_or(0);
+    #[cfg(not(unix))]
+    let code = output.status.code().unwrap_or(0);
     if code == 0 {
         lines.push(format!("{phase} command ran successfully.\n"));
         Ok(lines)

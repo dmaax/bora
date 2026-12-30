@@ -3,6 +3,9 @@
 //! The program flow is `bora_update::updater`; this file reads the command
 //! line, finds the data dir and sets up the logs.
 
+// no console window when the launcher starts it (Prism: add_executable(… WIN32 …))
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -62,7 +65,7 @@ fn main() {
         }
     };
     let exe = std::env::current_exe().unwrap_or_default();
-    let exe = exe.canonicalize().unwrap_or(exe);
+    let exe = bora_paths::canonical(&exe).unwrap_or(exe);
     let root = exe.parent().map(Path::to_owned).unwrap_or_default();
     let env = |k: &str| std::env::var(k).ok();
     let ctx = Context::detect(&exe, &opts, default_data(&root), &env);

@@ -37,7 +37,7 @@ fn find(dir: Option<&Path>, id: &str) -> Result<Found> {
     let data = crate::open_data(dir)?;
     let path = instances(&data)?.into_iter().find(|i| i.id == id).with_context(|| format!("there is no instance '{id}'"))?.path;
     let (parent, name) = path.parent().zip(path.file_name()).context("not an instance folder")?;
-    Ok(Found { path: parent.canonicalize()?.join(name), data })
+    Ok(Found { path: bora_paths::canonical(parent)?.join(name), data })
 }
 
 fn config(root: &Path) -> Result<InstanceSettings> {

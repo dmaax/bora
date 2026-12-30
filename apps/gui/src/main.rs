@@ -6,6 +6,8 @@
 //! log4j/guess-level parsing; the GUI only colours them).
 
 #![allow(missing_docs)]
+// a window, no console (Prism: add_executable(… WIN32 …))
+#![cfg_attr(windows, windows_subsystem = "windows")]
 slint::include_modules!();
 
 mod accounts;
@@ -89,7 +91,7 @@ fn data_dir_from_args() -> anyhow::Result<PathBuf> {
         }),
         &read,
     );
-    let data = resolved.path.canonicalize().unwrap_or(resolved.path);
+    let data = bora_paths::canonical(&resolved.path).unwrap_or(resolved.path);
     std::fs::create_dir_all(&data)?;
     Ok(data)
 }
@@ -565,7 +567,7 @@ fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path,
     use bora_config::{DynamicDefaults, Flavor, GlobalSettings, InstanceSettings, SettingsFile};
     details.set_vec(Vec::new());
     ui.set_is_modpack(false);
-    let Some(inst_dir) = data.join("instances").join(id).canonicalize().ok() else { return };
+    let Some(inst_dir) = bora_paths::canonical(&data.join("instances").join(id)).ok() else { return };
 
     ui.set_is_modpack(matches!(bora_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth" || (p.kind == "flame" && !p.id.is_empty())));
 

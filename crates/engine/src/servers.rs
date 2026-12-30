@@ -12,7 +12,7 @@ fn file(dir: Option<&Path>, instance: &str) -> Result<PathBuf> {
     let root = crate::find_instance(&data.path, &data.global, instance)?;
     let file = crate::game_root(&root).join(servers::FILE_NAME);
     // Instances may share it by a link, which stays.
-    Ok(file.canonicalize().unwrap_or(file))
+    Ok(bora_paths::canonical(&file).unwrap_or(file))
 }
 
 fn read(file: &Path) -> Result<Vec<Server>> {

@@ -197,7 +197,7 @@ impl Updater {
 /// Wires the updater into the window: start-up messages, the check action,
 /// the dialogs, the settings box and the automatic checks.
 pub fn setup(ui: &MainWindow, data: &Path) {
-    let exe_dir = std::env::current_exe().ok().and_then(|e| e.canonicalize().ok()).and_then(|e| e.parent().map(Path::to_owned)).unwrap_or_default();
+    let exe_dir = std::env::current_exe().ok().and_then(|e| bora_paths::canonical(&e).ok()).and_then(|e| e.parent().map(Path::to_owned)).unwrap_or_default();
     let this = Rc::new(Updater {
         ui: ui.as_weak(),
         data: data.to_owned(),

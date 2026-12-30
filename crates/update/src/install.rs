@@ -432,29 +432,29 @@ mod tests {
     fn backup_then_finish_then_rollback() {
         let dir = tempfile::tempdir().unwrap();
         let (root, data) = (dir.path().join("app"), dir.path().join("app"));
-        write(&root.join("bora"), "old gui");
-        write(&root.join("bora-updater"), "old updater");
+        write(&root.join(crate::LAUNCHER_BINARY), "old gui");
+        write(&root.join(crate::UPDATER_BINARY), "old updater");
         write(&root.join("lib/libx.so"), "old lib");
         write(&root.join("portable.txt"), "");
         write(&root.join("instances/a/instance.cfg"), "user data");
         let log = UpdateLog::quiet(&data);
         let backup = backup_app_dir(&root, &data, "1.0.0", "", &log).unwrap();
         assert_eq!(backup, root.join("backup_1.0.0"));
-        assert!(!root.join("bora").exists() && !root.join("lib").exists());
+        assert!(!root.join(crate::LAUNCHER_BINARY).exists() && !root.join("lib").exists());
         assert_eq!(std::fs::read_to_string(backup.join("lib/libx.so")).unwrap(), "old lib");
         // user data is not part of the installation
         assert!(root.join("instances/a/instance.cfg").exists() && root.join("portable.txt").exists());
         assert_eq!(recorded_backup(&data).unwrap(), backup);
 
         let release = dir.path().join("release");
-        write(&release.join("bora"), "new gui");
-        write(&release.join("bora-updater"), "new updater");
+        write(&release.join(crate::LAUNCHER_BINARY), "new gui");
+        write(&release.join(crate::UPDATER_BINARY), "new updater");
         write(&release.join("lib/libx.so"), "new lib");
         write_unpack_marker(&release, &root).unwrap();
         assert_eq!(read_unpack_marker(&release).unwrap(), root);
         markers::Lock::default().write(&data.join(markers::LOCK)).unwrap();
         assert!(finish(&release, &root, &data, &log));
-        assert_eq!(std::fs::read_to_string(root.join("bora")).unwrap(), "new gui");
+        assert_eq!(std::fs::read_to_string(root.join(crate::LAUNCHER_BINARY)).unwrap(), "new gui");
         assert_eq!(std::fs::read_to_string(root.join("lib/libx.so")).unwrap(), "new lib");
         // the marker is not installed (the next updater would think it is unpacked)
         assert!(!root.join(UNPACK_MARKER).exists());
@@ -465,11 +465,11 @@ mod tests {
         std::fs::remove_file(data.join(markers::SUCCESS)).unwrap();
         let bad = dir.path().join("bad");
         write(&bad.join("manifest.txt"), "bora\nlib\n");
-        write(&bad.join("bora"), "broken gui");
+        write(&bad.join(crate::LAUNCHER_BINARY), "broken gui");
         write(&bad.join("lib"), "a file where the target has a folder");
         assert!(!finish(&bad, &root, &data, &log));
         assert!(data.join(markers::FAIL).exists());
-        assert_eq!(std::fs::read_to_string(root.join("bora")).unwrap(), "old gui");
+        assert_eq!(std::fs::read_to_string(root.join(crate::LAUNCHER_BINARY)).unwrap(), "old gui");
         assert_eq!(std::fs::read_to_string(root.join("lib/libx.so")).unwrap(), "old lib");
     }
 
@@ -519,13 +519,15 @@ mod tests {
         let data = dir.path().join("data");
         let log = UpdateLog::quiet(&data);
         let good = dir.path().join("Bora-portable.tar.gz");
-        tar_gz(&good, &[("bora", b"gui"), ("lib/libx.so", b"lib")], &[("lib/liby.so", "libx.so")]);
+        // a link inside the release is fine (Windows needs a privilege to make one)
+        let links: &[(&str, &str)] = if cfg!(unix) { &[("lib/liby.so", "libx.so")] } else { &[] };
+        tar_gz(&good, &[(crate::LAUNCHER_BINARY, b"gui"), ("lib/libx.so", b"lib")], links);
         let out = unpack_archive(&good, &data, &log).unwrap();
-        assert_eq!(std::fs::read(out.join("bora")).unwrap(), b"gui");
+        assert_eq!(std::fs::read(out.join(crate::LAUNCHER_BINARY)).unwrap(), b"gui");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt as _;
-            assert_eq!(std::fs::metadata(out.join("bora")).unwrap().permissions().mode() & 0o111, 0o111);
+            assert_eq!(std::fs::metadata(out.join(crate::LAUNCHER_BINARY)).unwrap().permissions().mode() & 0o111, 0o111);
         }
         let evil = dir.path().join("evil.tar.gz");
         tar_gz(&evil, &[("../escaped", b"x")], &[]);

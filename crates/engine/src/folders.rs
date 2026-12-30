@@ -123,7 +123,7 @@ mod tests {
             (Folder::CatPacks, "catpacks", true),
         ];
         assert_eq!(Folder::ALL.to_vec(), expected.iter().map(|e| e.0).collect::<Vec<_>>());
-        let root = dir.path().canonicalize().unwrap();
+        let root = bora_paths::canonical(dir.path()).unwrap();
         for (folder, path, created) in expected {
             let got = prepare(data, folder).unwrap();
             let want = if path.is_empty() { root.clone() } else { root.join(path) };

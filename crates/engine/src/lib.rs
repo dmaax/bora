@@ -249,7 +249,7 @@ fn open_data(dir: Option<&Path>) -> Result<Data> {
         }),
         &read,
     );
-    let path = data_dir.path.canonicalize().unwrap_or(data_dir.path.clone());
+    let path = bora_paths::canonical(&data_dir.path).unwrap_or(data_dir.path.clone());
     std::fs::create_dir_all(&path)?;
     let global_file = SettingsFile::load(&path.join("prismlauncher.cfg"), Flavor::native())?;
     let java_unset = global_file.ini().get("JavaPath").map(|v| v.to_qstring().is_empty()).unwrap_or(true);
@@ -290,7 +290,7 @@ fn job_config(global: &GlobalSettings) -> Result<JobConfig> {
 fn find_instance(data: &Path, global: &GlobalSettings, id: &str) -> Result<PathBuf> {
     let roots = bora_instance::discovery::roots(data, &global.get("InstanceDir")?.to_qstring(), &global.get("AdditionalInstanceDirs")?.to_qstring());
     let found = bora_instance::discovery::discover(&roots).into_iter().find(|d| d.id == id).ok_or_else(|| anyhow!("instance '{id}' not found in {roots:?}"))?;
-    Ok(found.path.canonicalize()?)
+    Ok(bora_paths::canonical(&found.path)?)
 }
 
 /// Loads the metadata of all components and resolves their dependencies.

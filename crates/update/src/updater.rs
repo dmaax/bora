@@ -466,11 +466,13 @@ mod tests {
         std::fs::create_dir_all(root.join("UserData")).unwrap();
         let ctx = Context::detect(&exe, &Options::default(), dir.path().join("home"), &none);
         assert_eq!(ctx.data, root.join("UserData"));
-        let env = |k: &str| (k == "BORA_DATA_DIR").then(|| "/elsewhere".to_owned());
+        let elsewhere = dir.path().join("elsewhere");
+        let env = |k: &str| (k == "BORA_DATA_DIR").then(|| elsewhere.display().to_string());
         let ctx = Context::detect(&exe, &Options::default(), dir.path().join("home"), &env);
-        assert_eq!((ctx.data, ctx.portable), (PathBuf::from("/elsewhere"), true));
-        let ctx = Context::detect(&exe, &Options { dir: Some("/cmd".into()), ..Default::default() }, dir.path().join("home"), &none);
-        assert_eq!(ctx.data, PathBuf::from("/cmd"));
+        assert_eq!((ctx.data, ctx.portable), (elsewhere.clone(), true));
+        let cmd = dir.path().join("cmd");
+        let ctx = Context::detect(&exe, &Options { dir: Some(cmd.clone()), ..Default::default() }, dir.path().join("home"), &none);
+        assert_eq!(ctx.data, cmd);
         assert!(ctx.appimage.is_none() && !ctx.platform.appimage);
     }
 }
