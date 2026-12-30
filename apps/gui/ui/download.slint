@@ -7,8 +7,12 @@ export struct ProjectRow {
     description: string,
 }
 
-// Search Modrinth and install into the selected instance.
+// Search Modrinth or CurseForge and install into the selected instance
+// (`ResourceDownloadDialog`'s pages, `FlamePage`).
 export component DownloadDialog inherits Rectangle {
+    // 0 = Modrinth, 1 = CurseForge.
+    in-out property <int> provider: 0;
+    callback provider-changed();
     in property <string> title;
     in property <[ProjectRow]> projects;
     in property <int> selected: -1;
@@ -44,8 +48,14 @@ export component DownloadDialog inherits Rectangle {
             }
             if !root.updating: HorizontalLayout {
                 spacing: 8px;
+                ComboBox {
+                    model: ["Modrinth", "CurseForge"];
+                    current-index <=> root.provider;
+                    enabled: !root.busy;
+                    selected => { root.provider-changed(); }
+                }
                 query := LineEdit {
-                    placeholder-text: "Search Modrinth";
+                    placeholder-text: root.provider == 1 ? "Search CurseForge" : "Search Modrinth";
                     accepted(text) => { if !root.busy { root.search(text); } }
                     horizontal-stretch: 1;
                 }

@@ -563,7 +563,7 @@ fn show_details(ui: &MainWindow, details: &Rc<VecModel<DetailRow>>, data: &Path,
     ui.set_is_modpack(false);
     let Some(inst_dir) = data.join("instances").join(id).canonicalize().ok() else { return };
 
-    ui.set_is_modpack(matches!(bora_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth"));
+    ui.set_is_modpack(matches!(bora_instance::managed::read(&inst_dir), Ok(Some(p)) if p.kind == "modrinth" || p.kind == "flame"));
 
     let rows: Vec<DetailRow> = (|| -> Option<Vec<DetailRow>> {
         let global = GlobalSettings::new(

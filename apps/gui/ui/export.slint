@@ -9,8 +9,12 @@ export global ExportState {
     in property <bool> busy;
     // The instance's name, used when the pack's name is empty.
     in property <string> instance-name;
-    // 0 = Prism Launcher zip, 1 = Modrinth pack.
+    // 0 = Prism Launcher zip, 1 = Modrinth pack, 2 = CurseForge pack.
     in-out property <int> format: 0;
+    // CurseForge: `ExportAuthor`, `ExportRecommendedRAM`.
+    in-out property <string> author;
+    in-out property <bool> recommend-ram;
+    in-out property <string> recommended-ram;
     in-out property <string> name;
     in-out property <string> version;
     in-out property <string> summary;
@@ -22,7 +26,7 @@ export global ExportState {
     callback accept();
 }
 
-// `ExportInstanceDialog` and `ExportPackDialog` (Modrinth), without the file tree:
+// `ExportInstanceDialog` and `ExportPackDialog` (Modrinth, CurseForge), without the file tree:
 // what to leave out is read from `.packignore`.
 export component ExportDialog inherits Rectangle {
     background: #000000aa;
@@ -46,13 +50,13 @@ export component ExportDialog inherits Rectangle {
             HorizontalLayout {
                 Text { text: "Format"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                 ComboBox {
-                    model: ["Prism Launcher (zip)", "Modrinth (mrpack)"];
+                    model: ["Prism Launcher (zip)", "Modrinth (mrpack)", "CurseForge (zip)"];
                     current-index <=> ExportState.format;
                     enabled: !ExportState.busy;
                     selected => { ExportState.format-changed(); }
                 }
             }
-            if ExportState.format == 1: VerticalLayout {
+            if ExportState.format != 0: VerticalLayout {
                 spacing: 8px;
                 HorizontalLayout {
                     Text { text: "Name"; width: 80px; color: Theme.muted; vertical-alignment: center; }
@@ -62,9 +66,26 @@ export component ExportDialog inherits Rectangle {
                     Text { text: "Version"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ExportState.version; enabled: !ExportState.busy; }
                 }
-                HorizontalLayout {
+                if ExportState.format == 1: HorizontalLayout {
                     Text { text: "Summary"; width: 80px; color: Theme.muted; vertical-alignment: center; }
                     LineEdit { text <=> ExportState.summary; enabled: !ExportState.busy; }
+                }
+                if ExportState.format == 2: HorizontalLayout {
+                    Text { text: "Author"; width: 80px; color: Theme.muted; vertical-alignment: center; }
+                    LineEdit { text <=> ExportState.author; enabled: !ExportState.busy; }
+                }
+                if ExportState.format == 2: HorizontalLayout {
+                    spacing: 8px;
+                    CheckBox {
+                        text: "Recommended memory (MiB)";
+                        checked <=> ExportState.recommend-ram;
+                        enabled: !ExportState.busy;
+                    }
+                    LineEdit {
+                        text <=> ExportState.recommended-ram;
+                        input-type: number;
+                        enabled: !ExportState.busy && ExportState.recommend-ram;
+                    }
                 }
                 CheckBox {
                     text: "Mark disabled files as optional";

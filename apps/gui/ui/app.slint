@@ -168,6 +168,9 @@ export component MainWindow inherits Window {
     in property <bool> download-can-load-more;
     in property <string> download-message;
     in property <bool> download-updating;
+    // 0 = Modrinth, 1 = CurseForge
+    in-out property <int> download-provider: 0;
+    callback download-provider-changed();
     callback open-modpacks();
     in property <bool> is-modpack;  // the selected instance
     callback open-pack-update();
@@ -1005,6 +1008,8 @@ export component MainWindow inherits Window {
         can-load-more: root.download-can-load-more;
         updating: root.download-updating;
         message: root.download-message;
+        provider <=> root.download-provider;
+        provider-changed => { root.download-provider-changed(); }
         search(query) => { root.download-search(query); }
         load-more => { root.download-load-more(); }
         pick(i) => { root.download-pick(i); }

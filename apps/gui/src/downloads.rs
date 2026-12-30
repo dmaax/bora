@@ -1,12 +1,16 @@
-//! The "Download…" and "Check for updates" dialogs: Modrinth, over
-//! `bora_engine::resources`.
+//! The "Download…" and "Check for updates" dialogs: Modrinth and CurseForge,
+//! over `bora_engine::resources`. CurseForge modpacks are resolved first;
+//! their blocked files go through the blocked mods dialog
+//! (`FlameCreationTask::idResolverSucceeded`), then they are installed.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use bora_engine::packs::Place;
 use bora_engine::import::Request;
-use bora_engine::resources::{Catalog, Created, Imported, Item, Kind, Project, Update, Version};
+use bora_engine::blocked::HashType;
+use bora_engine::flame::{Answers, Plan, Request as FlameRequest};
+use bora_engine::resources::{Catalog, Created, Imported, Item, Kind, Project, Provider, Update, Version};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel, Weak};
 
 use crate::accounts::block_on;
@@ -28,6 +32,7 @@ struct State {
     /// Id of the installed modpack version.
     current: String,
     updates: Vec<Update>,
+    provider: Provider,
 }
 
 impl State {
@@ -55,10 +60,10 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
     work: impl FnOnce(Catalog, Report) -> F + Send + 'static,
     done: impl FnOnce(&MainWindow, &mut State, T) + Send + 'static,
 ) {
-    let (session, place, instance) = {
+    let (session, place, instance, provider) = {
         let s = state.lock().unwrap();
         let Some(place) = s.place.clone() else { return };
-        (s.session, place, s.instance.clone())
+        (s.session, place, s.instance.clone(), s.provider)
     };
     ui.set_download_busy(true);
     ui.set_download_message("".into());
@@ -77,7 +82,7 @@ fn run<T: Send + 'static, F: Future<Output = anyhow::Result<T>>>(
     });
     let kind = place.kind;
     std::thread::spawn(move || {
-        let result = block_on(async { work(Catalog::open(Some(&data), &instance, &place)?, report).await });
+        let result = block_on(async { work(Catalog::open_with(Some(&data), &instance, &place, provider)?, report).await });
         let _ = weak.upgrade_in_event_loop(move |ui| {
             // Even a failed installation may have added files.
             ui.invoke_mod_action(crate::ModAction::Refresh);
@@ -218,6 +223,7 @@ fn setup_updates(ui: &MainWindow, data: &Path, state: &Shared, packs: packs::Sha
 
 fn show_empty(ui: &MainWindow, state: &Shared, place: Place, instance: String, updating: bool) {
     begin(state, place, instance);
+    ui.set_download_provider(0);
     select(ui, &mut state.lock().unwrap(), None, Vec::new());
     ui.set_download_projects(ModelRc::default());
     ui.set_download_can_load_more(false);
@@ -234,13 +240,84 @@ fn open_pack_update(ui: &MainWindow, state: &Shared, data: &Path, instance: Sele
     ui.set_download_title(format!("Update the modpack of {}", instance.name).into());
     show_empty(ui, state, Kind::Modpack.into(), instance.id, true);
     run(ui, state, data, |c, _| async move { c.managed_pack().await }, |ui, s, (project, versions, current)| {
+        s.provider = project.provider;
         s.current = current;
         s.projects = vec![project];
         select(ui, s, Some(0), versions);
         show(ui, s, 0);
         ui.set_download_message(
-            "Your worlds and the mods you added are kept. The pack's settings replace yours; the replaced files are kept in the instance's mrpack/previous folder.".into(),
+            format!(
+                "Your worlds and the mods you added are kept. The pack's settings replace yours; the replaced files are kept in the instance's {}/previous folder.",
+                if s.provider == Provider::Flame { "flame" } else { "mrpack" }
+            )
+            .into(),
         );
+    });
+}
+
+/// What to do with a resolved CurseForge pack.
+enum Finish {
+    Create(FlameRequest),
+    Update,
+}
+
+/// `idResolverSucceeded` onwards: the blocked files (`BlockedModsDialog`,
+/// sha1), then the instance is created or updated. Optional files are
+/// installed disabled (D-049b). `import` = the import dialog asked.
+fn flame_finish(ui: &MainWindow, state: &Shared, data: &Path, plan: Plan, finish: Finish, import: bool) {
+    let blocked = plan.blocked_mods(&[]);
+    let go = {
+        let (weak, state, data) = (ui.as_weak(), state.clone(), data.to_owned());
+        move |plan: Plan, blocked| {
+            let Some(ui) = weak.upgrade() else { return };
+            let answers = Answers { blocked, ..Answers::default() };
+            let name = plan.manifest.name.clone();
+            match finish {
+                Finish::Create(request) => {
+                    let work = move |c: Catalog, report: Report| async move {
+                        report(format!("Installing {name}…"));
+                        let pack = c.finish_flame(plan, &request, answers, &|done, total| report(format!("{name}: {done} of {total} files"))).await?;
+                        let text = created(&pack);
+                        report(text.clone());
+                        Ok(text)
+                    };
+                    run(&ui, &state, &data, work, move |ui, _, text| {
+                        if import {
+                            ui.set_show_import(false);
+                        }
+                        ui.set_download_message(text.into());
+                    });
+                }
+                Finish::Update => {
+                    let version = plan.manifest.version.clone();
+                    let work = move |c: Catalog, report: Report| async move {
+                        report(format!("Updating {name}…"));
+                        c.update_flame(plan, answers, &|done, total| report(format!("{name}: {done} of {total} files"))).await?;
+                        let text = format!("Updated {name} to {version}");
+                        report(text.clone());
+                        Ok(text)
+                    };
+                    run(&ui, &state, &data, work, |ui, s, text| {
+                        select(ui, s, Some(0), Vec::new());
+                        ui.set_download_message(text.into());
+                    });
+                }
+            }
+        }
+    };
+    if blocked.is_empty() {
+        return go(plan, Vec::new());
+    }
+    ui.set_download_message("Waiting for the blocked files…".into());
+    let text = "The following files are not available for download in third party launchers.\nYou will need to manually download them and add them to the instance.";
+    let weak = ui.as_weak();
+    crate::blocked::open(data, "Blocked mods found", text, blocked, HashType::Sha1, move |answer| match answer {
+        Some(mods) => go(plan, mods),
+        None => {
+            if let Some(ui) = weak.upgrade() {
+                ui.set_download_message("Cancelled.".into());
+            }
+        }
     });
 }
 
@@ -319,6 +396,10 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
             // Import can only be clicked once the user agreed to the list.
             approved: ui.get_import_untrusted().iter().map(Into::into).collect(),
         };
+        // A CurseForge pack from a file is named after the file, as the others.
+        let suggested = bora_engine::import::source(&request.source).map(|s| bora_engine::import::suggested_name(&s)).unwrap_or_default();
+        let name = if request.name.trim().is_empty() { suggested } else { request.name.trim().to_owned() };
+        let flame_request = FlameRequest { name, icon: String::new(), group: request.group.clone() };
         let work = move |c: Catalog, report: Report| async move {
             report("Importing…".into());
             let done = c
@@ -327,12 +408,15 @@ fn setup_import(ui: &MainWindow, data: &Path, state: &Shared) {
             report(match &done {
                 Imported::Created(pack) => created(pack),
                 Imported::Untrusted(_) => "The modpack was not imported yet: it needs your confirmation".into(),
+                Imported::CurseForge(_) => "Resolved the CurseForge modpack".into(),
             });
             Ok(done)
         };
-        run(&ui, &shared, &dir, work, |ui, _, done| match done {
+        let (shared2, dir2) = (shared.clone(), dir.clone());
+        run(&ui, &shared, &dir, work, move |ui, _, done| match done {
             Imported::Created(_) => ui.set_show_import(false),
             Imported::Untrusted(files) => set_untrusted(ui, files),
+            Imported::CurseForge(plan) => flame_finish(ui, &shared2, &dir2, *plan, Finish::Create(flame_request), true),
         });
     });
 }
@@ -369,6 +453,15 @@ pub fn setup(ui: &MainWindow, data: &Path, packs: packs::Shared, selected_instan
         let Some(ui) = weak.upgrade() else { return };
         ui.set_download_title("Create an instance from a modpack".into());
         open(&ui, &shared, &dir, Kind::Modpack.into(), String::new());
+    });
+
+    let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
+    ui.on_download_provider_changed(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        shared.lock().unwrap().provider = if ui.get_download_provider() == 1 { Provider::Flame } else { Provider::Modrinth };
+        select(&ui, &mut shared.lock().unwrap(), None, Vec::new());
+        ui.set_download_projects(ModelRc::default());
+        search(&ui, &shared, &dir, String::new());
     });
 
     let (weak, shared, dir) = (ui.as_weak(), state.clone(), data.to_owned());
@@ -413,6 +506,19 @@ pub fn setup(ui: &MainWindow, data: &Path, packs: packs::Shared, selected_instan
             (s.kind(), s.selected.and_then(|p| s.projects.get(p)).cloned().zip(s.versions.get(i as usize).cloned()))
         };
         let Some((project, version)) = chosen else { return };
+        if kind == Some(Kind::Modpack) && project.provider == Provider::Flame {
+            let updating = ui.get_download_updating();
+            let work = move |c: Catalog, report: Report| async move {
+                report(format!("Downloading {}…", project.name));
+                c.prepare_flame(&project, &version).await
+            };
+            let (shared2, dir2) = (shared.clone(), dir.clone());
+            run(&ui, &shared, &dir, work, move |ui, _, plan| {
+                let finish = if updating { Finish::Update } else { Finish::Create(FlameRequest::default()) };
+                flame_finish(ui, &shared2, &dir2, plan, finish, false);
+            });
+            return;
+        }
         if kind == Some(Kind::Modpack) && ui.get_download_updating() {
             let work = move |c: Catalog, report: Report| async move {
                 report(format!("Downloading {}…", project.name));

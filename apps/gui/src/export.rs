@@ -4,7 +4,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
-use bora_engine::export::{self, PackOptions};
+use bora_engine::export::{self, FlameOptions, PackOptions};
 use slint::ComponentHandle;
 
 use crate::accounts::block_on;
@@ -12,6 +12,7 @@ use crate::downloads::Selected;
 use crate::{ExportState, MainWindow};
 
 const MODRINTH: i32 = 1;
+const CURSEFORGE: i32 = 2;
 
 /// The new extension for the path, when it still has the other one.
 fn with_extension(path: &str, modrinth: bool) -> String {
@@ -44,6 +45,11 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         state.set_version(options.version.into());
         state.set_summary(options.summary.into());
         state.set_optional_files(options.optional_files);
+        if let Ok(flame) = export::flame_defaults(Some(&dir), &instance.id) {
+            state.set_author(flame.author.into());
+            state.set_recommend_ram(flame.recommend_ram);
+            state.set_recommended_ram(flame.recommended_ram.to_string().into());
+        }
         state.set_path(export::suggested_file(&name, false).to_string_lossy().as_ref().into());
         state.set_show(true);
         *shared.borrow_mut() = instance.id;
@@ -64,7 +70,11 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
             let state = ui.global::<ExportState>();
             let path = PathBuf::from(state.get_path().as_str());
             let mut dialog = rfd::AsyncFileDialog::new().set_title(state.get_title().as_str());
-            dialog = if state.get_format() == MODRINTH { dialog.add_filter("Modrinth pack", &["mrpack", "zip"]) } else { dialog.add_filter("Zip", &["zip"]) };
+            dialog = match state.get_format() {
+                MODRINTH => dialog.add_filter("Modrinth pack", &["mrpack", "zip"]),
+                CURSEFORGE => dialog.add_filter("CurseForge pack", &["zip"]),
+                _ => dialog.add_filter("Zip", &["zip"]),
+            };
             if let Some(parent) = path.parent().filter(|p| p.is_dir()) {
                 dialog = dialog.set_directory(parent);
             }
@@ -85,7 +95,12 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
         let state = ui.global::<ExportState>();
         let id = current.borrow().clone();
         let output = PathBuf::from(state.get_path().trim());
-        let modrinth = state.get_format() == MODRINTH;
+        let format = state.get_format();
+        let flame = FlameOptions {
+            author: state.get_author().to_string(),
+            recommend_ram: state.get_recommend_ram(),
+            recommended_ram: state.get_recommended_ram().trim().parse().unwrap_or(0),
+        };
         let options = PackOptions {
             name: state.get_name().trim().to_owned(),
             version: state.get_version().trim().to_owned(),
@@ -102,10 +117,10 @@ pub fn setup(ui: &MainWindow, data: &Path, selected: impl Fn() -> Option<Selecte
                     let _ = progress_ui.upgrade_in_event_loop(move |ui| ui.global::<ExportState>().set_message(format!("Exporting… {done} of {total} files").into()));
                 }
             };
-            let result = if modrinth {
-                block_on(export::modrinth_pack(Some(&dir), &id, &options, &output, &mut report))
-            } else {
-                export::instance_zip(Some(&dir), &id, &output, &mut report).map(|()| output)
+            let result = match format {
+                MODRINTH => block_on(export::modrinth_pack(Some(&dir), &id, &options, &output, &mut report)),
+                CURSEFORGE => block_on(export::curseforge_pack(Some(&dir), &id, &options, &flame, &output, &mut report)),
+                _ => export::instance_zip(Some(&dir), &id, &output, &mut report).map(|()| output),
             };
             let _ = tx.send(result);
         });
