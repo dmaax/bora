@@ -67,7 +67,8 @@ fn oracle_dynamic_defaults() -> DynamicDefaults {
 #[test]
 fn reload_reproduces_prisms_post_launch_instance_cfg() {
     let scenarios = scenarios();
-    assert_eq!(scenarios.len(), 21, "oracle scenario fixtures changed");
+    // 21 launch scenarios + demo-mode (M63, GUI-driven: the demo questions answered).
+    assert_eq!(scenarios.len(), 22, "oracle scenario fixtures changed");
 
     for scenario in scenarios {
         let name = scenario.file_name().unwrap().to_string_lossy().to_string();

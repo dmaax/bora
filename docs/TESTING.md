@@ -88,6 +88,14 @@ tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
   * `fakejava` must report a Java major listed in the components'
     `compatibleJavaMajors` (scenario file `java-version`), otherwise
     `VerifyJavaInstall` fails and Prism blocks on an error dialog.
+- Scenario files besides `data/`: `instance-id`, `prism-args` (CLI arguments, one per
+  line), `java-version`, `host-files`, `mock-args` (one line of extra `mock-mcauth`
+  arguments, e.g. `--no-ownership`) and `drive.sh`. With a `drive.sh` the run uses the
+  `oracle-gui` image: Prism runs on Xvfb (xcb) and the script answers its dialogs with
+  `gui-lib.sh`'s helpers while the launch goes on; the capture is the same. Used by
+  `demo-mode` (M63: setup wizard → Escape, "Play demo?" → Play Demo, "Player name" →
+  Return), so `tests/fixtures/prism-12/` has 22 scenarios. `ORACLE_DIR` points at the
+  oracle folder (worktrees).
 - Run everything with `tests/parity/run-all.sh [scenario…]` (refreshes fixtures).
 - Comparators must treat launch-script `traits` lines as a set (Prism keeps them in a
   `QSet`, whose iteration order changes between runs).

@@ -1,0 +1,7 @@
+{"formatVersion":3,"accounts":[{"type":"MSA","active":true,
+ "msa-client-id":"c36a9fb6-4f2a-41ff-90bd-ae7cc92031eb",
+ "msa":{"iat":1700000000,"exp":1700086400,"token":"stale","refresh_token":"mock-refresh"},
+ "profile":{"id":"deadbeefdeadbeefdeadbeefdeadbeef","name":"NoGame",
+   "skin":{"id":"mock-skin","url":"https://textures.minecraft.net/texture/1a4af718455d4aab528e7a61f86fa25e6a369d1768dcb13f7df319a713eb810b","variant":"CLASSIC"},
+   "capes":[]},
+ "entitlement":{"ownsMinecraft":false,"canPlayMinecraft":false}}]}

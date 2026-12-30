@@ -113,6 +113,13 @@ fn launches_match_prism() {
         let arg = |flag: &str| args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone());
         let session = match (arg("--profile").as_deref(), arg("--offline")) {
             (Some("Steve"), _) => AuthSession::for_account("offline", "0", "5627dd98e6be3c21b8a8e92344183641", "Steve", LaunchMode::Normal),
+            // demo-mode: the account does not own the game; "Play Demo", name "Player"
+            // (LaunchController::login: a new AuthSession + MakeDemo, user type empty).
+            (Some("NoGame"), _) => {
+                let mut s = AuthSession::default();
+                s.make_demo("Player", &bora_launch::session::offline_uuid("Player"));
+                s
+            }
             (_, Some(offline_name)) => {
                 let mut s = AuthSession::for_account("msa", "mock-minecraft-access-token", "c0ffee00c0ffee00c0ffee00c0ffee00", "MockPlayer", LaunchMode::Offline);
                 s.make_offline(&offline_name);
