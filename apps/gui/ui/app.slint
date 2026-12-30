@@ -46,6 +46,8 @@ export { FolderEntry, MenusState, ShortcutState }
 import { SetupWizard, SetupWizardState, WizardPage } from "setup-wizard.slint";
 export { SetupWizardState, WizardPage }
 import { LaunchMenuButton, LifecycleState, ProfilerItem, QuestionButtons, QuestionDialog } from "lifecycle.slint";
+import { AccountsDialog, AccountsState, AccountRow, SkinRow, TextQuestionDialog } from "accounts.slint";
+export { AccountsState, AccountRow, SkinRow }
 export { LifecycleState, ProfilerItem, QuestionButtons }
 
 export struct InstanceRow {
@@ -355,6 +357,7 @@ export component MainWindow inherits Window {
             MenuItem { title: @tr("MainWindow" => "Add Instanc&e..."); activated => { root.open-create(true); } }
             MenuSeparator { }
             MenuItem { title: @tr("MainWindow" => "&Launch"); enabled: root.has-instance && !root.busy && (!root.plays-offline || root.offline-name != ""); activated => { root.launch-selected(); } }
+            MenuItem { title: @tr("MinecraftInstance" => "Launch &Demo"); enabled: root.has-instance && !root.busy; activated => { AccountsState.demo-next = true; root.launch-selected(); } }
             MenuItem { title: @tr("MainWindow" => "&Kill"); enabled: root.busy; activated => { MenusState.kill(); } }
             MenuSeparator { }
             MenuItem { title: @tr("MainWindow" => "&Edit..."); enabled: root.has-instance; activated => { root.current-tab = 6; } }
@@ -905,97 +908,17 @@ export component MainWindow inherits Window {
     // ---- setup wizard (src/setup_wizard.rs), below the accounts dialog it opens ----
     if SetupWizardState.shown: SetupWizard { }
 
-    // ---- accounts dialog ----
-    if root.show-accounts: Rectangle {
-        background: #000000aa;
-        TouchArea { }
-        Rectangle {
-            width: 440px;
-            height: 340px;
-            background: Theme.window;
-            border-width: 1px;
-            border-color: Theme.border;
-            VerticalLayout {
-                padding: 14px;
-                spacing: 8px;
-                Text {
-                    text: "Accounts";
-                    color: Theme.text;
-                    font-weight: 800;
-                    font-size: 15px;
-                }
-                if root.login-code == "": ListView {
-                    vertical-stretch: 1;
-                    for name in root.accounts: HorizontalLayout {
-                        height: 36px;
-                        Text {
-                            text: name;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                            overflow: elide;
-                            horizontal-stretch: 1;
-                        }
-                        Button {
-                            text: "Log out";
-                            enabled: !root.account-busy;
-                            clicked => { root.logout(name); }
-                        }
-                    }
-                }
-                if root.login-code != "": VerticalLayout {
-                    vertical-stretch: 1;
-                    alignment: center;
-                    spacing: 10px;
-                    Text {
-                        text: "Open " + root.login-url + " and enter this code:";
-                        color: Theme.muted;
-                        wrap: word-wrap;
-                        horizontal-alignment: center;
-                    }
-                    code := TextInput {
-                        text: root.login-code;
-                        read-only: true;
-                        color: Theme.text;
-                        font-size: 28px;
-                        font-weight: 800;
-                        horizontal-alignment: center;
-                    }
-                    HorizontalLayout {
-                        alignment: center;
-                        spacing: 8px;
-                        Button {
-                            text: "Copy code";
-                            clicked => { code.select-all(); code.copy(); }
-                        }
-                        Button {
-                            text: "Open page";
-                            clicked => { Platform.open-url(root.login-url); }
-                        }
-                    }
-                }
-                if root.account-error != "": Text {
-                    text: root.account-error;
-                    color: Theme.error;
-                    wrap: word-wrap;
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    Button {
-                        text: root.login-code != "" ? "Waiting for sign-in…" : root.account-busy ? "Please wait…" : "Add Microsoft account";
-                        enabled: !root.account-busy;
-                        clicked => { root.login(); }
-                        horizontal-stretch: 1;
-                    }
-                    Button {
-                        text: root.login-code != "" ? "Cancel" : "Close";
-                        clicked => {
-                            root.cancel-login();
-                            root.show-accounts = false;
-                        }
-                    }
-                }
-            }
-        }
+    // ---- accounts dialog (accounts.slint, src/accounts.rs) ----
+    if root.show-accounts: AccountsDialog {
+        busy: root.account-busy;
+        error: root.account-error;
+        login-url: root.login-url;
+        login-code: root.login-code;
+        login => { root.login(); }
+        cancel-login => { root.cancel-login(); }
+        logout(id) => { root.logout(id); }
+        close => { root.show-accounts = false; }
+        open-url(url) => { Platform.open-url(url); }
     }
 
     if root.show-download: DownloadDialog {
@@ -1210,4 +1133,5 @@ export component MainWindow inherits Window {
     }
     // Over everything, the status bar included.
     if LifecycleState.question-shown: QuestionDialog { }
+    if AccountsState.text-shown: TextQuestionDialog { }
 }

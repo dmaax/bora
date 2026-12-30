@@ -27,6 +27,8 @@ export global LifecycleState {
     in property <[ProfilerItem]> profilers;
     callback open-launch-menu();
     callback pick-profiler(int);
+    // `populateLaunchMenu`'s "Launch &Demo" (src/accounts.rs)
+    callback launch-demo();
 }
 
 export component QuestionDialog inherits Rectangle {
@@ -111,6 +113,20 @@ export component LaunchMenuButton inherits Rectangle {
             border-color: Theme.border;
             VerticalLayout {
                 padding: 4px;
+                demo := TouchArea {
+                    height: 26px;
+                    clicked => { LifecycleState.launch-demo(); }
+                    Rectangle {
+                        background: demo.has-hover ? Theme.highlight : transparent;
+                        Text {
+                            x: 8px;
+                            text: @tr("MinecraftInstance" => "Launch &Demo");
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            height: 100%;
+                        }
+                    }
+                }
                 Text {
                     text: @tr("MinecraftInstance" => "Profilers");
                     color: Theme.muted;

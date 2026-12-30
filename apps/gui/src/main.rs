@@ -60,6 +60,7 @@ enum PumpMsg {
     Crashed(String),
     /// A message box of the launch.
     Ask(bora_engine::Question, tokio::sync::oneshot::Sender<bora_engine::Answer>),
+    AskText(bora_engine::TextQuestion, tokio::sync::oneshot::Sender<Option<String>>),
     /// CloseAfterLaunch: hide the main window, show it again.
     Close,
     Show,
@@ -175,6 +176,7 @@ fn main() -> anyhow::Result<()> {
                     PumpMsg::Done { id, result } => done.push((id, result)),
                     PumpMsg::Crashed(id) => lifecycle::crashed(&life, &id),
                     PumpMsg::Ask(question, reply) => lifecycle::ask_for_launch(&ui, &life, question, reply),
+                    PumpMsg::AskText(question, reply) => accounts::ask_text(&ui, question, reply),
                     PumpMsg::Close => lifecycle::close_windows(&ui, &life),
                     PumpMsg::Show => lifecycle::show_window(&ui, &life),
                     PumpMsg::Quit => lifecycle::quit(),
@@ -518,7 +520,9 @@ fn main() -> anyhow::Result<()> {
                 let result = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
                     bora_engine::account::remember(opts.dir.as_deref(), &opts.player).await?;
                     // The chosen account is the default now; an instance may override it.
-                    if matches!(opts.player, bora_engine::Player::Account(_)) || bora_engine::settings::account(opts.dir.as_deref(), &opts.instance)?.is_some() {
+                    if matches!(opts.player, bora_engine::Player::Account(_))
+                        || (opts.player != bora_engine::Player::Demo && bora_engine::settings::account(opts.dir.as_deref(), &opts.instance)?.is_some())
+                    {
                         opts.player = bora_engine::Player::Account(None);
                     }
                     bora_engine::launch(opts, sink).await
@@ -636,6 +640,11 @@ impl bora_engine::EventSink for ChannelSink {
     fn ask(&self, question: bora_engine::Question) -> tokio::sync::oneshot::Receiver<bora_engine::Answer> {
         let (tx, rx) = tokio::sync::oneshot::channel();
         self.send(PumpMsg::Ask(question, tx));
+        rx
+    }
+    fn ask_text(&self, question: bora_engine::TextQuestion) -> tokio::sync::oneshot::Receiver<Option<String>> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(PumpMsg::AskText(question, tx));
         rx
     }
     fn close_windows(&self, _instance: &str) {

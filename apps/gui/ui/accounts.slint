@@ -1,0 +1,437 @@
+import { Theme } from "theme.slint";
+import { Button, CheckBox, ComboBox, LineEdit, ListView } from "std-widgets.slint";
+
+// One row of the accounts dialog (`AccountList`'s columns: name, type, status).
+export struct AccountRow {
+    id: string,
+    label: string,
+    // "Microsoft" / "Offline"
+    kind: string,
+    is-default: bool,
+    has-profile: bool,
+    // `ownsMinecraft`: without it the account only plays the demo
+    owns: bool,
+    offline: bool,
+}
+
+export struct SkinRow {
+    name: string,
+    preview: image,
+    in-use: bool,
+}
+
+// The accounts dialog (`AccountListPage`), profile setup (`ProfileSetupDialog`),
+// skin manager (`SkinManageDialog`) and the launch's name question
+// (`ChooseOfflineNameDialog`, `ProfileSetupDialog` at launch). Set and read by
+// `src/accounts.rs`.
+export global AccountsState {
+    in property <[AccountRow]> rows;
+    in-out property <string> offline-name;
+    callback set-default(/* id, "" = no default */ string);
+    callback add-offline(string);
+    callback setup-profile(string);
+    callback manage-skins(string);
+    // "Launch Demo" was chosen: the next launch is a demo one.
+    in-out property <bool> demo-next: false;
+
+    // profile setup
+    in-out property <bool> profile-shown: false;
+    in-out property <string> profile-name;
+    in property <string> profile-message;
+    in property <bool> profile-available;
+    in property <bool> profile-busy;
+    callback profile-edited(string);
+    callback profile-accept();
+
+    // skins
+    in-out property <bool> skins-shown: false;
+    in property <string> skins-title;
+    in property <[SkinRow]> skins;
+    in-out property <int> skin-index: -1;
+    in property <image> skin-preview;
+    in-out property <bool> skin-slim;
+    // "No Cape", then the account's capes
+    in property <[string]> capes;
+    in-out property <int> cape-index;
+    in property <image> cape-preview;
+    in-out property <string> skin-import;
+    in property <bool> skins-busy;
+    in property <string> skins-message;
+    callback skin-selected(int);
+    callback skin-model-changed();
+    callback cape-changed(int);
+    callback skin-browse();
+    callback skin-import-path(string);
+    callback skin-delete(int);
+    callback skin-open-folder();
+    callback skins-accept();
+    callback skin-reset();
+
+    // a launch asks for a name
+    in-out property <bool> text-shown: false;
+    in property <string> text-title;
+    in property <string> text-message;
+    in-out property <string> text-value;
+    callback text-answer(/* ok */ bool);
+}
+
+component Title inherits Text {
+    color: Theme.text;
+    font-weight: 800;
+    font-size: 15px;
+    overflow: elide;
+}
+
+component Overlay inherits Rectangle {
+    in property <length> box-width: 480px;
+    in property <length> box-height: 0px;
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, root.box-width);
+        height: root.box-height > 0 ? min(root.height - 40px, root.box-height) : min(root.height - 40px, inner.preferred-height);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        inner := VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            @children
+        }
+    }
+}
+
+export component TextQuestionDialog inherits Overlay {
+    box-width: 440px;
+    Title { text: AccountsState.text-title; }
+    Text {
+        text: AccountsState.text-message;
+        color: Theme.text;
+        wrap: word-wrap;
+    }
+    field := LineEdit {
+        text <=> AccountsState.text-value;
+        accepted => { if AccountsState.text-value != "" { AccountsState.text-answer(true); } }
+        init => { self.focus(); }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button {
+            text: "OK";
+            primary: true;
+            enabled: AccountsState.text-value != "";
+            clicked => { AccountsState.text-answer(true); }
+        }
+        Button {
+            text: "Cancel";
+            clicked => { AccountsState.text-answer(false); }
+        }
+    }
+}
+
+component ProfileSetupDialog inherits Overlay {
+    box-width: 440px;
+    Title { text: "Profile setup"; }
+    Text {
+        text: "Choose your Minecraft name (3 to 16 letters, digits or _). It can be changed later on minecraft.net.";
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+    LineEdit {
+        text <=> AccountsState.profile-name;
+        enabled: !AccountsState.profile-busy;
+        edited(t) => { AccountsState.profile-edited(t); }
+    }
+    Text {
+        text: AccountsState.profile-available ? "✔ This name is available." : AccountsState.profile-message;
+        color: AccountsState.profile-available ? Theme.good : Theme.error;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button {
+            text: AccountsState.profile-busy ? "Please wait…" : "OK";
+            primary: true;
+            enabled: AccountsState.profile-available && !AccountsState.profile-busy;
+            clicked => { AccountsState.profile-accept(); }
+        }
+        Button {
+            text: "Cancel";
+            enabled: !AccountsState.profile-busy;
+            clicked => { AccountsState.profile-shown = false; }
+        }
+    }
+}
+
+component SkinsDialog inherits Overlay {
+    box-width: 760px;
+    box-height: 560px;
+    Title { text: AccountsState.skins-title; }
+    HorizontalLayout {
+        spacing: 10px;
+        vertical-stretch: 1;
+        // the preview (SkinOpenGLWindow's fallback: the 2D preview)
+        VerticalLayout {
+            width: 220px;
+            spacing: 6px;
+            alignment: start;
+            Rectangle {
+                background: Theme.base;
+                height: 220px;
+                Image {
+                    source: AccountsState.skin-preview;
+                    width: 216px;
+                    height: 216px;
+                    image-fit: contain;
+                    image-rendering: pixelated;
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                CheckBox {
+                    text: "Slim arms (Alex)";
+                    checked <=> AccountsState.skin-slim;
+                    enabled: AccountsState.skin-index >= 0;
+                    toggled => { AccountsState.skin-model-changed(); }
+                }
+            }
+            Text { text: "Cape"; color: Theme.muted; }
+            ComboBox {
+                model: AccountsState.capes;
+                current-index <=> AccountsState.cape-index;
+                selected => { AccountsState.cape-changed(self.current-index); }
+            }
+            Rectangle {
+                height: 80px;
+                Image {
+                    source: AccountsState.cape-preview;
+                    height: 80px;
+                    image-fit: contain;
+                    image-rendering: pixelated;
+                }
+            }
+        }
+        VerticalLayout {
+            spacing: 6px;
+            horizontal-stretch: 1;
+            ListView {
+                vertical-stretch: 1;
+                for s[i] in AccountsState.skins: Rectangle {
+                    height: 48px;
+                    background: i == AccountsState.skin-index ? Theme.highlight : transparent;
+                    TouchArea { clicked => { AccountsState.skin-index = i; AccountsState.skin-selected(i); } }
+                    HorizontalLayout {
+                        padding: 4px;
+                        spacing: 8px;
+                        Image { source: s.preview; width: 40px; height: 40px; image-fit: contain; image-rendering: pixelated; }
+                        Text {
+                            text: s.name + (s.in-use ? "  (in use)" : "");
+                            color: i == AccountsState.skin-index ? Theme.highlighted-text : Theme.text;
+                            vertical-alignment: center;
+                            overflow: elide;
+                            horizontal-stretch: 1;
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    text <=> AccountsState.skin-import;
+                    placeholder-text: "Skin file (PNG) or URL";
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Import";
+                    enabled: AccountsState.skin-import != "" && !AccountsState.skins-busy;
+                    clicked => { AccountsState.skin-import-path(AccountsState.skin-import); }
+                }
+                Button {
+                    text: "Browse…";
+                    enabled: !AccountsState.skins-busy;
+                    clicked => { AccountsState.skin-browse(); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Button {
+                    text: "Delete";
+                    enabled: AccountsState.skin-index >= 0 && !AccountsState.skins-busy;
+                    clicked => { AccountsState.skin-delete(AccountsState.skin-index); }
+                }
+                Button {
+                    text: "Open Folder";
+                    clicked => { AccountsState.skin-open-folder(); }
+                }
+                Button {
+                    text: "Reset Skin";
+                    enabled: !AccountsState.skins-busy;
+                    clicked => { AccountsState.skin-reset(); }
+                }
+            }
+        }
+    }
+    if AccountsState.skins-message != "": Text {
+        text: AccountsState.skins-message;
+        color: Theme.error;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        alignment: end;
+        Button {
+            text: AccountsState.skins-busy ? "Please wait…" : "OK";
+            primary: true;
+            enabled: AccountsState.skin-index >= 0 && !AccountsState.skins-busy;
+            clicked => { AccountsState.skins-accept(); }
+        }
+        Button {
+            text: "Cancel";
+            enabled: !AccountsState.skins-busy;
+            clicked => { AccountsState.skins-shown = false; }
+        }
+    }
+}
+
+// The accounts dialog; login state comes from the main window's properties.
+export component AccountsDialog inherits Rectangle {
+    in property <bool> busy;
+    in property <string> error;
+    in property <string> login-url;
+    in property <string> login-code;
+    callback login();
+    callback cancel-login();
+    callback logout(string);
+    callback close();
+    callback open-url(string);
+
+    background: #000000aa;
+    TouchArea { }
+    Rectangle {
+        width: min(root.width - 40px, 600px);
+        height: min(root.height - 40px, 440px);
+        background: Theme.window;
+        border-width: 1px;
+        border-color: Theme.border;
+        VerticalLayout {
+            padding: 14px;
+            spacing: 8px;
+            Title { text: "Accounts"; }
+            if root.login-code == "": ListView {
+                vertical-stretch: 1;
+                for a in AccountsState.rows: HorizontalLayout {
+                    height: 36px;
+                    spacing: 6px;
+                    Text {
+                        text: (a.is-default ? "★ " : "") + a.label;
+                        color: a.has-profile ? Theme.text : Theme.muted;
+                        vertical-alignment: center;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: a.kind + (!a.offline && a.has-profile && !a.owns ? " · demo only" : "");
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                        width: 140px;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                    width: 290px;
+                    spacing: 6px;
+                    alignment: end;
+                    if !a.has-profile: Button {
+                        text: "Set up profile";
+                        enabled: !root.busy;
+                        clicked => { AccountsState.setup-profile(a.id); }
+                    }
+                    if a.has-profile && !a.offline: Button {
+                        text: "Skins…";
+                        enabled: !root.busy;
+                        clicked => { AccountsState.manage-skins(a.id); }
+                    }
+                    Button {
+                        text: a.is-default ? "No default" : "Use as default";
+                        enabled: !root.busy && (a.has-profile || a.is-default);
+                        clicked => { AccountsState.set-default(a.is-default ? "" : a.id); }
+                    }
+                    Button {
+                        text: "Remove";
+                        enabled: !root.busy;
+                        clicked => { root.logout(a.id); }
+                    }
+                    }
+                }
+            }
+            if root.login-code != "": VerticalLayout {
+                vertical-stretch: 1;
+                alignment: center;
+                spacing: 10px;
+                Text {
+                    text: "Open " + root.login-url + " and enter this code:";
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
+                code := TextInput {
+                    text: root.login-code;
+                    read-only: true;
+                    color: Theme.text;
+                    font-size: 28px;
+                    font-weight: 800;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Button {
+                        text: "Copy code";
+                        clicked => { code.select-all(); code.copy(); }
+                    }
+                    Button {
+                        text: "Open page";
+                        clicked => { root.open-url(root.login-url); }
+                    }
+                }
+            }
+            if root.error != "": Text {
+                text: root.error;
+                color: Theme.error;
+                wrap: word-wrap;
+            }
+            if root.login-code == "": HorizontalLayout {
+                spacing: 6px;
+                LineEdit {
+                    text <=> AccountsState.offline-name;
+                    placeholder-text: "Offline player name";
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: "Add Offline";
+                    enabled: !root.busy && AccountsState.offline-name != "";
+                    clicked => { AccountsState.add-offline(AccountsState.offline-name); }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Button {
+                    text: root.login-code != "" ? "Waiting for sign-in…" : root.busy ? "Please wait…" : "Add Microsoft account";
+                    enabled: !root.busy;
+                    clicked => { root.login(); }
+                    horizontal-stretch: 1;
+                }
+                Button {
+                    text: root.login-code != "" ? "Cancel" : "Close";
+                    clicked => {
+                        root.cancel-login();
+                        root.close();
+                    }
+                }
+            }
+        }
+    }
+    if AccountsState.profile-shown: ProfileSetupDialog { }
+    if AccountsState.skins-shown: SkinsDialog { }
+}
