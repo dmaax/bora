@@ -140,3 +140,23 @@ async fn offline_player_is_no_demo() {
     let s = session(dir.path(), &Memory::default(), Player::Offline("Steve".into()), "", &w).await.unwrap();
     assert_eq!((s.launch_mode, s.session.as_str()), (LaunchMode::Normal, "token:0:5627dd98e6be3c21b8a8e92344183641"));
 }
+
+/// AUTH-06 + AUTH-08 against the oracle: scenario `instance-account` (Prism's
+/// accounts.json with MockPlayer as the default and the offline Steve, the
+/// instance's `InstanceAccountId` = Steve, no `--profile`). Imported here, the
+/// same account plays with the session line Prism wrote.
+#[tokio::test]
+async fn instance_account_matches_prism() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/prism-12/instance-account");
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(fixture.join("before/accounts.json"), dir.path().join("accounts.json")).unwrap();
+    let cfg = std::fs::read_to_string(fixture.join("before/instances/inst/instance.cfg")).unwrap();
+    let id = cfg.lines().find_map(|l| l.strip_prefix("InstanceAccountId=")).unwrap();
+    let s = session(dir.path(), &Memory::default(), Player::Account(None), id, &Window::default()).await.unwrap();
+
+    let launch: serde_json::Value = serde_json::from_slice(&std::fs::read(fixture.join("launch.json")).unwrap()).unwrap();
+    let script = launch["launches"][0]["stdin"].as_str().unwrap();
+    assert!(script.lines().any(|l| l == format!("userName {}", s.player_name)), "{script}");
+    assert!(script.lines().any(|l| l == format!("sessionId {}", s.session)), "{script}");
+    assert_eq!(s.launch_mode, LaunchMode::Normal);
+}

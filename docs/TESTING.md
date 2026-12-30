@@ -94,7 +94,8 @@ tests/parity/run-prism.sh tests/parity/scenarios/<name> tests/parity/out/<name>
   `oracle-gui` image: Prism runs on Xvfb (xcb) and the script answers its dialogs with
   `gui-lib.sh`'s helpers while the launch goes on; the capture is the same. Used by
   `demo-mode` (M63: setup wizard → Escape, "Play demo?" → Play Demo, "Player name" →
-  Return), so `tests/fixtures/prism-12/` has 22 scenarios. `ORACLE_DIR` points at the
+  Return). M63 also added `instance-account` (no `--profile`: the instance's
+  `InstanceAccountId` chooses the account), so `tests/fixtures/prism-12/` has 23 scenarios. `ORACLE_DIR` points at the
   oracle folder (worktrees).
 - Run everything with `tests/parity/run-all.sh [scenario…]` (refreshes fixtures).
 - Comparators must treat launch-script `traits` lines as a set (Prism keeps them in a
