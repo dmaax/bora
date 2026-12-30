@@ -1,7 +1,8 @@
 //! Our account list: `bora-accounts.json`, in Prism's accounts.json v3 schema. The
 //! only secret kept is the Microsoft refresh token, in the OS keychain; the file
 //! holds `{"keyring": "<entry id>"}` in its place (D-008, D-016).
-//! Prism's own `accounts.json` is never written.
+//! Prism's own `accounts.json` is never written: while ours does not exist yet,
+//! its accounts are imported from it (AUTH-06, D-050).
 
 use std::path::{Path, PathBuf};
 
@@ -10,6 +11,8 @@ use serde_json::{Value, json};
 use crate::data::{Account, AccountType, Token};
 
 pub const FILE_NAME: &str = "bora-accounts.json";
+/// Prism's account list (`AccountList`, `accounts.json` formatVersion 3).
+pub const PRISM_FILE_NAME: &str = "accounts.json";
 const SERVICE: &str = "bora"; // product name, D-012
 
 #[derive(Debug, thiserror::Error)]
@@ -30,6 +33,7 @@ pub trait SecretStore {
 }
 
 /// Keychain Services, Windows Credential Manager or the Secret Service.
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Keychain;
 
 /// The Secret Service client blocks on its own executor, which must not happen on
@@ -84,7 +88,10 @@ impl<S: SecretStore> AccountStore<S> {
         let mut s = AccountStore { path: data_dir.join(FILE_NAME), secrets, items: Vec::new(), default: None };
         let bytes = match std::fs::read(&s.path) {
             Ok(b) => b,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(s),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                s.import_prism(&data_dir.join(PRISM_FILE_NAME))?;
+                return Ok(s);
+            }
             Err(e) => return Err(e.into()),
         };
         let root: Value = serde_json::from_slice(&bytes).map_err(|_| StoreError::Invalid)?;
@@ -103,6 +110,41 @@ impl<S: SecretStore> AccountStore<S> {
             s.items.push(Item { account, key });
         }
         Ok(s)
+    }
+
+    /// Port of `AccountList::loadV3` for Prism's own file: accounts that do not
+    /// load and repeated profiles are skipped, `active` is the default. Nothing is
+    /// written here; the list becomes ours with the next change. Prism's tokens
+    /// are not taken over (D-050): its Microsoft accounts belong to Prism's client
+    /// ID (D-007), so they ask for a new login on their next refresh, and an
+    /// offline account has none that matters.
+    fn import_prism(&mut self, path: &Path) -> Result<(), StoreError> {
+        let bytes = match std::fs::read(path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e.into()),
+        };
+        // AccountList::load: another format version is not read (Prism renames it away).
+        let Ok(root) = serde_json::from_slice::<Value>(&bytes) else { return Ok(()) };
+        if root.get("formatVersion").and_then(Value::as_i64) != Some(3) {
+            return Ok(());
+        }
+        for v in root.get("accounts").and_then(Value::as_array).into_iter().flatten() {
+            let Some(mut account) = Account::from_v3(v) else { continue };
+            if account.has_profile() && self.find(&account.profile.id).is_some() {
+                continue;
+            }
+            if account.kind == AccountType::Msa {
+                for t in [&mut account.msa, &mut account.user, &mut account.xsts, &mut account.minecraft] {
+                    *t = Token::default();
+                }
+            }
+            if v.get("active").and_then(Value::as_bool) == Some(true) {
+                self.default = Some(self.items.len());
+            }
+            self.items.push(Item { account, key: new_key()? });
+        }
+        Ok(())
     }
 
     /// Fails when secrets cannot be stored; checked before asking the user to log in.
@@ -128,12 +170,23 @@ impl<S: SecretStore> AccountStore<S> {
         self.save()
     }
 
-    /// By profile name (ignoring case) or profile id.
+    /// By profile name (ignoring case), profile id or [`Self::id`].
     pub fn find(&self, name_or_id: &str) -> Option<usize> {
         if name_or_id.is_empty() {
             return None;
         }
-        self.accounts().position(|a| a.profile.id == name_or_id || a.profile.name.eq_ignore_ascii_case(name_or_id))
+        let by_profile = self.accounts().position(|a| a.profile.id == name_or_id || a.profile.name.eq_ignore_ascii_case(name_or_id));
+        by_profile.or_else(|| (0..self.items.len()).find(|&i| self.id(i) == name_or_id))
+    }
+
+    /// A stable name for the account, also without a profile: the keychain entry
+    /// of a Microsoft account (kept in the file), the profile id of an offline one.
+    pub fn id(&self, index: usize) -> String {
+        let item = &self.items[index];
+        match item.account.kind {
+            AccountType::Msa => item.key.clone(),
+            AccountType::Offline => item.account.profile.id.clone(),
+        }
     }
 
     /// The account with its refresh token.
@@ -146,17 +199,18 @@ impl<S: SecretStore> AccountStore<S> {
         Ok(account)
     }
 
-    /// Adds the account, replacing one with the same profile. The first becomes the default.
-    pub fn add(&mut self, account: Account) -> Result<(), StoreError> {
+    /// Adds the account, replacing one with the same profile; returns its index.
+    /// The first becomes the default.
+    pub fn add(&mut self, account: Account) -> Result<usize, StoreError> {
         match self.find(&account.profile.id) {
-            Some(i) => self.update(i, &account),
+            Some(i) => self.update(i, &account).map(|()| i),
             None => {
                 let key = new_key()?;
                 let index = self.items.len();
                 let default = self.default;
                 self.items.push(Item { account: Account::default(), key });
                 self.default.get_or_insert(index);
-                self.update(index, &account).inspect_err(|_| {
+                self.update(index, &account).map(|()| index).inspect_err(|_| {
                     self.items.truncate(index);
                     self.default = default;
                 })

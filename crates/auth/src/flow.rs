@@ -45,6 +45,7 @@ pub struct DeviceCode {
     pub expires_in: Duration,
 }
 
+#[derive(Clone)]
 pub struct AuthFlow {
     pub client: Client,
     pub client_id: String,
