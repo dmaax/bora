@@ -139,8 +139,8 @@ meta) except where noted.
 | ID | Feature | Prism source | Parity test | Status |
 |---|---|---|---|---|
 | PLT-01 | Modrinth API v2: search (facets, sort, loaders, versions, categories), project/versions, hashes lookup, dependencies, rate-limit headers, optional token `ModrinthToken` | `modplatform/modrinth/ModrinthAPI.cpp` | contract | P |
-| PLT-02 | CurseForge API v1: search, files, fingerprints, game versions/categories; API key **must be supplied by user/build config, never Prism's** (`FlameKeyOverride`) | `modplatform/flame/FlameAPI.cpp` | contract | NI |
-| PLT-03 | CurseForge blocked-mod handling (third-party download disabled → manual download dialog, `FallbackMRBlockedMods` Modrinth fallback by hash) | `ui/dialogs/BlockedModsDialog.cpp` | contract | NI |
+| PLT-02 | CurseForge API v1: search, files, fingerprints, game versions/categories; API key **must be supplied by user/build config, never Prism's** (`FlameKeyOverride`) | `modplatform/flame/FlameAPI.cpp` | contract | IU |
+| PLT-03 | CurseForge blocked-mod handling (third-party download disabled → manual download dialog, `FallbackMRBlockedMods` Modrinth fallback by hash) | `ui/dialogs/BlockedModsDialog.cpp` | contract | IU |
 | PLT-04 | Resource download dialog for mods, resource packs, texture packs, shader packs, data packs (multi-select queue, version choice, dependency prompt) | `ui/dialogs/ResourceDownloadDialog.cpp`, `ui/pages/modplatform/*` | e2e (UI) | P |
 | PLT-05 | Untrusted/unknown-host download warning | `ui/dialogs/UntrustedModsDialog.cpp` | unit | NI |
 | PLT-06 | Provider choice dialog when a mod exists on both platforms | `ui/dialogs/ChooseProviderDialog.cpp` | e2e (UI) | NI |
@@ -153,9 +153,9 @@ meta) except where noted.
 | PACK-02 | Modrinth modpack browser (search, versions, changelog) | `ui/pages/modplatform/modrinth/*` | | contract | P |
 | PACK-03 | Modrinth modpack update (managed pack; keep user files; `SkipModpackUpdatePrompt`) | `ui/pages/instance/ManagedPackPage.cpp` | C! | oracle | P |
 | PACK-04 | Modrinth export (`.mrpack`, optional files, summary/author/version, `ExportOptionalFiles`) | `modplatform/modrinth/ModrinthPackExportTask.cpp` | C! | oracle (archive + index JSON) | IU |
-| PACK-05 | CurseForge zip install (`manifest.json`, file resolving via API, overrides, loader mapping, optional mods dialog) | `modplatform/flame/FlameInstanceCreationTask.cpp`, `FileResolvingTask.cpp` | C! | oracle | NI |
-| PACK-06 | CurseForge browser & update | `ui/pages/modplatform/flame/*` | C! | contract | NI |
-| PACK-07 | CurseForge export (`manifest.json`, `modlist.html`, `ExportRecommendedRAM`) | `modplatform/flame/FlamePackExportTask.cpp` | C! | oracle | NI |
+| PACK-05 | CurseForge zip install (`manifest.json`, file resolving via API, overrides, loader mapping, optional mods dialog) | `modplatform/flame/FlameInstanceCreationTask.cpp`, `FileResolvingTask.cpp` | C! | oracle | IU |
+| PACK-06 | CurseForge browser & update | `ui/pages/modplatform/flame/*` | C! | contract | IU |
+| PACK-07 | CurseForge export (`manifest.json`, `modlist.html`, `ExportRecommendedRAM`) | `modplatform/flame/FlamePackExportTask.cpp` | C! | oracle | IU |
 | PACK-08 | Technic: platform API browse, Solder packs, single-zip packs, `bin/modpack.jar` → Forge processing | `modplatform/technic/*` | C! | contract + fixture | IU |
 | PACK-09 | ATLauncher: pack index, manifest install (mods, loaders, configs, optional mods, share codes, `ATLShareCode`) | `modplatform/atlauncher/*` | C! | contract | IU |
 | PACK-10 | FTB (modern API) packs | `modplatform/ftb/*` (+ `ui/pages/modplatform/ftb`) | | contract | P |
@@ -174,12 +174,12 @@ meta) except where noted.
 | AUTH-03 | Xbox Live user token → XSTS (Minecraft relying party) | `XboxUserStep.cpp`, `XboxAuthorizationStep.cpp` | | contract | IT |
 | AUTH-04 | Minecraft Services login (`login_with_xbox`), entitlements, profile, skins/capes | `LauncherLoginStep.cpp`, `EntitlementsStep.cpp`, `MinecraftProfileStep.cpp`, `GetSkinStep.cpp` | | contract | IU |
 | AUTH-05 | Token refresh & expiry handling, account states (online/offline/expired/gone/errored) | `AuthFlow.cpp`, `MinecraftAccount.cpp` | | unit | IU |
-| AUTH-06 | `accounts.json` formatVersion 3 read (MSA + Offline; `msa`, `utoken`, `xrp-mc`, `ygg`, `profile`, `entitlement`, `active`) — **import only**; secrets moved to OS keychain | `minecraft/auth/AccountData.cpp`, `AccountList.cpp` | C! | fixture | P |
+| AUTH-06 | `accounts.json` formatVersion 3 read (MSA + Offline; `msa`, `utoken`, `xrp-mc`, `ygg`, `profile`, `entitlement`, `active`) — **import only**; secrets moved to OS keychain | `minecraft/auth/AccountData.cpp`, `AccountList.cpp` | C! | fixture | IT |
 | AUTH-07 | Offline accounts (`ChooseOfflineNameDialog`, `LastOfflinePlayerName`, offline UUID = `OfflinePlayer:<name>` MD5 v3) | `minecraft/auth/AccountData.cpp` | C! | unit vs Prism value | IT |
-| AUTH-08 | Multiple accounts, default account, per-instance account (`UseAccountForInstance`, `InstanceAccountId`), profile select dialog on launch | `ui/dialogs/ProfileSelectDialog.cpp` | C! | oracle | P |
-| AUTH-09 | Profile setup (create Minecraft name) | `ui/dialogs/ProfileSetupDialog.cpp` | | contract | NI |
-| AUTH-10 | Skin manager (upload, cape select, local skins dir `SkinsDir`, preview) | `minecraft/skins/*`, `ui/dialogs/skins/*` | | contract | NI |
-| AUTH-11 | Demo mode for accounts without ownership | `AuthSession`, `LaunchController.cpp` | | oracle argv (`--demo`) | NI |
+| AUTH-08 | Multiple accounts, default account, per-instance account (`UseAccountForInstance`, `InstanceAccountId`), profile select dialog on launch | `ui/dialogs/ProfileSelectDialog.cpp` | C! | oracle | IT |
+| AUTH-09 | Profile setup (create Minecraft name) | `ui/dialogs/ProfileSetupDialog.cpp` | | contract | IU |
+| AUTH-10 | Skin manager (upload, cape select, local skins dir `SkinsDir`, preview) | `minecraft/skins/*`, `ui/dialogs/skins/*` | | contract | IU |
+| AUTH-11 | Demo mode for accounts without ownership | `AuthSession`, `LaunchController.cpp` | | oracle argv (`--demo`) | IT |
 | AUTH-12 | MSA client ID: **own registered ID via build config or `MSAClientIDOverride`**; Prism's ID is never reused | `CMakeLists.txt:274` | | unit | IU |
 | AUTH-13 | Secret censoring in logs (tokens, UUID, name) | `launch/LaunchTask.cpp censorPrivateInfo` | | unit | IU |
 
@@ -303,9 +303,9 @@ Order reproduced from `MinecraftInstance::createLaunchTask` (`minecraft/Minecraf
 
 | ID | Feature | Status |
 |---|---|---|
-| PLAT-01 | Linux: AppImage, portable tar, Flatpak manifest, `.desktop` + MIME (`application/x-modrinth-modpack+zip`) + URL scheme handlers | NI |
-| PLAT-02 | Windows: installer + portable, `.lnk` shortcuts, URL protocol registration, file associations | NI |
-| PLAT-03 | macOS: `.app` bundle, notarization-ready, `Info.plist` URL schemes, sandbox bookmarks (`*DirBookmark` settings) | NI |
+| PLAT-01 | Linux: AppImage, portable tar, Flatpak manifest, `.desktop` + MIME (`application/x-modrinth-modpack+zip`) + URL scheme handlers | IU |
+| PLAT-02 | Windows: installer + portable, `.lnk` shortcuts, URL protocol registration, file associations | IU |
+| PLAT-03 | macOS: `.app` bundle, notarization-ready, `Info.plist` URL schemes, sandbox bookmarks (`*DirBookmark` settings) | P |
 | PLAT-04 | Single-instance enforcement & argument forwarding | IU |
 
 ---
@@ -322,9 +322,9 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 3. Components / version management (`mmc-pack.json`) | 15 | 8 | 4 | 2 | 1 |
 | 4. Mod loaders | 8 | 5 | 0 | 3 | 0 |
 | 5. Local resources (mods, packs, worlds) | 19 | 2 | 3 | 9 | 5 |
-| 6. Mod platforms (download dialogs) | 6 | 0 | 0 | 2 | 4 |
-| 7. Modpacks | 15 | 1 | 3 | 8 | 3 |
-| 8. Accounts & authentication | 13 | 2 | 5 | 2 | 4 |
+| 6. Mod platforms (download dialogs) | 6 | 0 | 2 | 2 | 2 |
+| 7. Modpacks | 15 | 1 | 6 | 8 | 0 |
+| 8. Accounts & authentication | 13 | 5 | 7 | 0 | 1 |
 | 9. Java management | 7 | 0 | 3 | 4 | 0 |
 | 10. Downloads & networking | 10 | 2 | 6 | 1 | 1 |
 | 11. Launch pipeline | 19 | 5 | 8 | 5 | 1 |
@@ -333,8 +333,8 @@ Generated with `python3 scripts/parity_status.py --markdown` (do not edit by han
 | 14. Main window & misc UX | 11 | 0 | 2 | 8 | 1 |
 | 15. Updates | 4 | 0 | 3 | 1 | 0 |
 | 16. Migration & compatibility | 6 | 0 | 4 | 1 | 1 |
-| 17. Platform integration & packaging | 4 | 0 | 1 | 0 | 3 |
-| **Total** | 186 | 34 | 57 | 69 | 26 |
+| 17. Platform integration & packaging | 4 | 0 | 3 | 1 | 0 |
+| **Total** | 186 | 37 | 66 | 68 | 15 |
 <!-- parity-status:end -->
 
 Gaps found while reading Prism source that are **not** in GOAL.md but are in Prism

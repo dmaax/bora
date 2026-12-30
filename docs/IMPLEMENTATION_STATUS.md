@@ -13,7 +13,7 @@ IT/IU/P/NI). This file tracks milestones, modules, tests and known gaps.
 | 2 Architecture | **Mostly done** | Workspace, `ARCHITECTURE.md`, `DECISIONS.md`. UI toolkit pending spike S-UI-1 (D-004). |
 | 3 Core | **~35%** | Done: config/INI, instance formats, meta + resolution, launch builder + runtime, net, game files, post-launch state materialisation (M1–M10). Missing: Java management, mods/resources, mod platforms, modpacks, console/logs, updater, migration. |
 | 4 UI | **Started** | D-004 accepted: Slint. `api` + `engine` crates, GUI (`bora`) main window (instance list, launch, live console) — M15. |
-| 5 Compatibility | **Ongoing** | Oracle harness with 21 scenarios; E2E with a real game (vanilla 1.21.4). |
+| 5 Compatibility | **Ongoing** | Oracle harness with 23 launch scenarios (+ GUI-driven ones); E2E with a real game (vanilla 1.21.4). |
 | 6 Production | Not started | |
 | 7 Audit | Not started | |
 
@@ -1066,13 +1066,25 @@ are UI pieces on top).
 - Owner decisions before a real release: where releases are published (`BORA_UPDATE_URL`) and the
   minisign public key (`BORA_UPDATE_PUBKEY`); without them the updater stays off / refuses installs.
 
+##
+
+## M62 —
+- Status IU, not IT: the API fixtures are hand-written from Prism's parsing code; only the murmur2
+  vectors are Prism output (`tests/fixtures/prism-src/Murmur2`).
+
+## M63 — Accounts (2026-12-30)
+- Evidence: oracle scenarios `demo-mode` and `instance-account` (real Prism 12.0.0), the Prism-written
+  `accounts.json` import test, mock-mcauth `auth_flow`, GUI check in Docker. AUTH-09/10 stay IU (real
+  services need our own client ID, D-007).
+
 ## Next steps (in order)
 
 1. Grow the GUI and evidence: an ATLauncher oracle with a TLS mock, oracle scenarios for
    EnsureAvailableMemory and CloseAfterLaunch, more `@tr` texts, Lock Toolbars and the rest of the
    menus.
-2. Packaging (PLAT-01..03): AppImage/portable/Windows builds with release asset names that match the
-   updater's rules, `manifest.txt`, signed with the owner's minisign key.
+2. Release infrastructure: the owner's minisign key, where releases are published
+   (`BORA_UPDATE_URL`), code-signing certificates; CI that runs `packaging/release.sh` and
+   `packaging/test.sh`; the bora-engine tests that fail under Wine (CRLF, paths, rename).
 3. `meta`: index client + OneSix/Mojang version parsing using Prism's
    `tests/testdata/MetaComponentParse`, `Libraries`, `MojangVersionFormat` fixtures.
 4. Accounts: import of Prism's offline accounts, skins.

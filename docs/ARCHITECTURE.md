@@ -70,6 +70,9 @@ apps/
 java/
   launcher-part/  In-JVM entry point (`org.prismlauncher.EntryPoint`-compatible protocol);
                   see DECISIONS D-005.
+packaging/        Release builds in Docker (AppImage, portable tar/zip, NSIS installer, Flatpak
+                  manifest, macOS bundle), minisign signing; templates from Prism's program_info.
+tools/            Test doubles: fakejava, mock-mcauth, mock-curseforge.
 tests/
   parity/         Oracle harness (runs Prism 12.0.0 headless vs us), fixtures.
 docs/

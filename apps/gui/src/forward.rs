@@ -142,11 +142,9 @@ pub fn open_url(ui: &MainWindow, life: &lifecycle::Shared, url: &str) {
             });
         }
         Action::ModrinthPack(id) => crate::downloads::open_modpacks_with(ui, &format!("#{id}")),
-        Action::CurseForge { addon, file } => {
-            // FlameAPI::getFile, then the import dialog with the file's download URL
-            let text = format!("This build of Bora cannot install from CurseForge yet (project {addon}, file {file}).");
-            lifecycle::message(ui, life, "Error", &text, Buttons::Ok, |_| {});
-        }
+        // FlameAPI::getFile, then the import dialog: the engine's import
+        // resolves `curseforge://install` links (import.rs, M62).
+        Action::CurseForge { addon, file } => import(ui, &format!("curseforge://install?addonId={addon}&fileId={file}")),
         Action::Error(text) => lifecycle::message(ui, life, "Error", &text, Buttons::Ok, |_| {}),
         Action::Ignore(why) => eprintln!("Ignoring {url}: {why}"),
     }
