@@ -35,12 +35,16 @@ async fn run(command: Command) -> anyhow::Result<i32> {
     match command {
         Command::Launch(opts) => return bora_engine::run_launch(opts).await,
         Command::Login(dir) => {
-            let name = account::login(dir.as_deref(), |c| println!("Open {} and enter the code {}", c.url, c.code)).await?;
-            println!("Logged in as {name}");
+            let account = account::login(dir.as_deref(), |c| println!("Open {} and enter the code {}", c.url, c.code)).await?;
+            match account.has_profile {
+                true => println!("Logged in as {}", account.name),
+                false => println!("Logged in. This account has no Minecraft profile yet: set it up in the launcher, or launch to choose a name."),
+            }
         }
         Command::Accounts(dir) => {
-            for (name, default) in account::accounts(dir.as_deref())? {
-                println!("{name}{}", if default { " (default)" } else { "" });
+            for a in account::list(dir.as_deref())? {
+                let kind = if a.offline { " [offline]" } else if !a.owns_minecraft { " [demo only]" } else { "" };
+                println!("{}{kind}{}", a.label(), if a.default { " (default)" } else { "" });
             }
         }
         Command::Logout(dir, name) => account::logout(dir.as_deref(), &name).await?,

@@ -937,8 +937,11 @@ dependencies = [
 name = "bora-mock-mcauth"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "base64 0.22.1",
+ "bora-api",
  "bora-auth",
+ "bora-config",
  "bora-engine",
  "bora-launch",
  "rcgen",

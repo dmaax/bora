@@ -238,3 +238,171 @@ async fn launch_needs_a_valid_session_and_the_game() {
     assert!(e.to_string().contains("Log in again"), "{e}");
     assert_eq!(store.unlock(1).unwrap().msa.refresh_token, "");
 }
+
+/// Answers questions with Yes and name questions from a list; records them.
+#[derive(Default)]
+struct Window {
+    names: std::sync::Mutex<Vec<String>>,
+    asked: std::sync::Mutex<Vec<String>>,
+}
+
+impl bora_engine::EventSink for Window {
+    fn launcher_line(&self, _: String) {}
+    fn game_line(&self, _: &str, _: bora_api::LogLine) {}
+    fn crashed(&self, _: &str) {}
+    fn ask(&self, q: bora_engine::Question) -> tokio::sync::oneshot::Receiver<bora_engine::Answer> {
+        self.asked.lock().unwrap().push(format!("{}: {}", q.title, q.text));
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = tx.send(bora_engine::Answer { yes: true, checked: false });
+        rx
+    }
+    fn ask_text(&self, q: bora_engine::TextQuestion) -> tokio::sync::oneshot::Receiver<Option<String>> {
+        self.asked.lock().unwrap().push(format!("{}: {}", q.title, q.message));
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let mut names = self.names.lock().unwrap();
+        let _ = tx.send((!names.is_empty()).then(|| names.remove(0)));
+        rx
+    }
+}
+
+fn global(dir: &Path) -> bora_config::GlobalSettings {
+    let defaults = bora_config::DynamicDefaults { console_font: String::new(), console_font_size: 11, max_mem_alloc: 4096, downloads_dir: String::new(), auto_java: false, jvisualvm_path: String::new() };
+    bora_config::GlobalSettings::new(bora_config::SettingsFile::load(&dir.join("prismlauncher.cfg"), bora_config::Flavor::Unix).unwrap(), defaults)
+}
+
+async fn decide(mock: &Mock, secrets: &Memory, w: &Window) -> anyhow::Result<bora_launch::AuthSession> {
+    let flow = mock.flow.clone();
+    let flow = move |_: &bora_config::GlobalSettings| -> anyhow::Result<Option<AuthFlow>> { Ok(Some(flow.clone())) };
+    let mut g = global(mock.dir.path());
+    bora_engine::account::decide_session(&bora_engine::Player::Account(None), "", false, mock.dir.path(), &mut g, &flow, secrets.clone(), w, "inst").await
+}
+
+/// AUTH-11: `decideLaunchMode` makes an account that does not own the game a
+/// demo without refreshing it; the session is `MakeDemo`'s.
+#[tokio::test]
+async fn account_without_the_game_plays_the_demo() {
+    let mock = Mock::start(&["--no-ownership"]);
+    let secrets = Memory::default();
+    let mut store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    store.add(mock.flow.login(|_| {}).await.unwrap()).unwrap();
+    assert!(!store.accounts().next().unwrap().owns_minecraft());
+    let before = mock.requests().len();
+    let w = Window { names: std::sync::Mutex::new(vec!["Visitor".into()]), ..Window::default() };
+    let s = decide(&mock, &secrets, &w).await.unwrap();
+    assert_eq!((s.launch_mode, s.player_name.as_str(), s.user_type.as_str(), s.session.as_str()), (LaunchMode::Demo, "Visitor", "", "-"));
+    assert_eq!(
+        *w.asked.lock().unwrap(),
+        [
+            "Play demo?: This account does not own Minecraft.\nYou need to purchase the game first to play the full version.\n\nDo you want to play the demo?",
+            "Player name: Choose your demo mode player name",
+        ]
+    );
+    assert_eq!(mock.requests().len(), before, "no refresh for an account without the game");
+}
+
+/// AUTH-09: name check and profile creation as `ProfileSetupDialog` sends them,
+/// the mock answering in the shapes its parser reads.
+#[tokio::test]
+async fn profile_setup() {
+    let mock = Mock::start(&["--no-profile"]);
+    let secrets = Memory::default();
+    let mut store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    let index = store.add(mock.flow.login(|_| {}).await.unwrap()).unwrap();
+    assert!(!store.accounts().next().unwrap().has_profile());
+    let id = store.id(index);
+    let mut online = bora_engine::account::Online::with_flow(mock.dir.path(), &id, mock.flow.clone(), secrets.clone()).await.unwrap();
+
+    use bora_engine::account::NameStatus;
+    assert_eq!(online.name_status("ab").await, NameStatus::Error("Name is too short - must be between 3 and 16 characters long.".into()));
+    assert_eq!(online.name_status("mockplayer").await, NameStatus::Exists("Minecraft profile with name mockplayer already exists.".into()));
+    assert_eq!(online.name_status("NotAllowedName").await, NameStatus::Exists("The name NotAllowedName is not allowed.".into()));
+    assert_eq!(online.name_status("Fresh_Name").await, NameStatus::Available);
+    let e = online.create_profile("MockPlayer").await.unwrap_err();
+    assert_eq!(e.to_string(), "The server responded with the following error:\n\nHTTP Status: 403\nPath: /minecraft/profile\nError: FORBIDDEN\nMessage: Cannot create profile\n");
+    online.create_profile("Fresh_Name").await.unwrap();
+    assert_eq!(online.account().profile.name, "Fresh_Name");
+    // stored, and found by its new name
+    let store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    assert_eq!(store.find("fresh_name"), Some(index));
+
+    let requests = mock.requests();
+    let check = requests.iter().find(|r| r["path"] == "/minecraft/profile/name/Fresh_Name/available").unwrap();
+    let create = requests.iter().rfind(|r| r["method"] == "POST" && r["path"] == "/minecraft/profile").unwrap();
+    let headers = |r: &Value| normalize(r.clone())["headers"].clone();
+    let expected = json!([["accept", "application/json"], ["authorization", "Bearer mock-minecraft-access-token"], ["content-type", "application/json"]]);
+    assert_eq!((check["method"].as_str(), headers(check)), (Some("GET"), expected.clone()));
+    assert_eq!((create["body"].as_str(), headers(create)), (Some(r#"{"profileName":"Fresh_Name"}"#), expected));
+}
+
+/// ProfileSetupDialog at launch: an online account without a profile asks for
+/// a name until one can be created, then plays with it.
+#[tokio::test]
+async fn launch_sets_up_the_profile() {
+    let mock = Mock::start(&["--no-profile"]);
+    let secrets = Memory::default();
+    let mut store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    store.add(mock.flow.login(|_| {}).await.unwrap()).unwrap();
+    let w = Window { names: std::sync::Mutex::new(vec!["MockPlayer".into(), "Fresh".into()]), ..Window::default() };
+    let s = decide(&mock, &secrets, &w).await.unwrap();
+    assert_eq!((s.player_name.as_str(), s.launch_mode), ("Fresh", LaunchMode::Normal));
+    let asked = w.asked.lock().unwrap().clone();
+    assert_eq!(asked.len(), 2);
+    assert_eq!(asked[1], "Profile setup: Minecraft profile with name MockPlayer already exists.");
+
+    // Cancelled: no launch.
+    let mock = Mock::start(&["--no-profile"]);
+    let mut store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    store.add(mock.flow.login(|_| {}).await.unwrap()).unwrap();
+    let e = decide(&mock, &secrets, &Window::default()).await.unwrap_err();
+    assert_eq!(e.to_string(), "The profile setup was cancelled.");
+}
+
+/// AUTH-10: `SkinManageDialog::accept` (upload, then the cape when it changed,
+/// then a refresh), hiding the cape and resetting the skin.
+#[tokio::test]
+async fn skins_and_capes() {
+    let mock = Mock::start(&["--cape", "migrator:Migrator", "--cape", "pan:Pan"]);
+    let secrets = Memory::default();
+    let mut store = AccountStore::open(mock.dir.path(), secrets.clone()).unwrap();
+    let index = store.add(mock.flow.login(|_| {}).await.unwrap()).unwrap();
+    let id = store.id(index);
+    let mut online = bora_engine::account::Online::with_flow(mock.dir.path(), &id, mock.flow.clone(), secrets.clone()).await.unwrap();
+    let capes: Vec<(&str, &str)> = online.account().profile.capes.values().map(|c| (c.id.as_str(), c.alias.as_str())).collect();
+    assert_eq!(capes, [("migrator", "Migrator"), ("pan", "Pan")]);
+
+    // The local skins folder starts with the account's skin (SkinList::update).
+    let skins_dir = mock.dir.path().join("skins");
+    let list = bora_engine::skins::SkinList::load(&skins_dir, online.account()).unwrap();
+    assert_eq!(list.skins.iter().map(|s| s.name()).collect::<Vec<_>>(), ["MockPlayer"]);
+    let capes = online.capes(&skins_dir).await;
+    assert!(capes.iter().all(|c| c.2.is_some()), "cape images downloaded: {capes:?}");
+
+    let skin = mock.dir.path().join("skin.png");
+    let before = mock.requests().len();
+    online.upload_skin(&skin, "SLIM", "migrator").await.unwrap();
+    assert_eq!((online.account().profile.skin.variant.as_str(), online.account().profile.current_cape.as_str()), ("SLIM", "migrator"));
+    assert!(online.account().profile.skin.url.contains("mock-upload"));
+    let new: Vec<Value> = mock.requests()[before..].to_vec();
+    let upload = &new[0];
+    assert_eq!((upload["method"].as_str(), upload["path"].as_str()), (Some("POST"), Some("/minecraft/profile/skins")));
+    let content_type = upload["headers"].as_array().unwrap().iter().find(|h| h[0].as_str().unwrap().eq_ignore_ascii_case("content-type")).unwrap()[1].as_str().unwrap().to_owned();
+    assert!(content_type.starts_with("multipart/form-data; boundary="), "{content_type}");
+    let body = upload["body"].as_str().unwrap();
+    assert!(body.contains("name=\"file\"; filename=\"skin.png\"") && body.contains("name=\"variant\"\r\n\r\nSLIM\r\n"), "{body}");
+    assert_eq!((new[1]["method"].as_str(), new[1]["path"].as_str(), new[1]["body"].as_str()), (Some("PUT"), Some("/minecraft/profile/capes/active"), Some(r#"{"capeId":"migrator"}"#)));
+    assert_eq!(new[2]["path"], "/consumers/oauth2/v2.0/token", "then the account is refreshed");
+
+    // The same cape again: no cape request.
+    let before = mock.requests().len();
+    online.upload_skin(&skin, "CLASSIC", "migrator").await.unwrap();
+    assert!(mock.requests()[before..].iter().all(|r| r["path"] != "/minecraft/profile/capes/active"));
+
+    online.set_cape("").await.unwrap();
+    assert_eq!(online.account().profile.current_cape, "");
+    online.reset_skin().await.unwrap();
+    assert_eq!((online.account().profile.skin.id.as_str(), online.account().profile.skin.variant.as_str()), ("mock-skin", "CLASSIC"));
+    let methods: Vec<(String, String)> = mock.requests().iter().filter(|r| r["method"] == "DELETE").map(|r| (r["method"].as_str().unwrap().into(), r["path"].as_str().unwrap().into())).collect();
+    assert_eq!(methods, [("DELETE".into(), "/minecraft/profile/capes/active".into()), ("DELETE".into(), "/minecraft/profile/skins/active".into())]);
+    // The stored account follows.
+    assert_eq!(AccountStore::open(mock.dir.path(), secrets).unwrap().accounts().next().unwrap().profile.skin.id, "mock-skin");
+}

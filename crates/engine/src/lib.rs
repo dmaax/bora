@@ -61,6 +61,7 @@ pub mod translations;
 pub mod technic;
 pub mod atlauncher;
 pub mod shortcuts;
+pub mod skins;
 pub mod worlds;
 
 const NAME: &str = "Bora"; // product name, D-012
@@ -108,6 +109,17 @@ pub struct Question {
     pub checkbox: Option<String>,
 }
 
+/// A dialog that asks for a name (`ChooseOfflineNameDialog` for the demo's
+/// player, `ProfileSetupDialog` at launch).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TextQuestion {
+    pub instance: String,
+    pub title: String,
+    pub message: String,
+    /// What the text field starts with.
+    pub text: String,
+}
+
 /// What was answered: Yes (or the only button), and the check box.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Answer {
@@ -129,6 +141,13 @@ pub trait EventSink: Send + Sync {
         let _ = tx.send(Answer { yes: true, checked: false });
         rx
     }
+    /// A name to enter; `None` = cancelled. Without a window (the CLI) the
+    /// answer is the text it starts with (D-046a).
+    fn ask_text(&self, question: TextQuestion) -> tokio::sync::oneshot::Receiver<Option<String>> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = tx.send(Some(question.text).filter(|t| !t.is_empty()));
+        rx
+    }
     /// `CloseAfterLaunch`: the game logged "Setting user" (`APPLICATION->closeAllWindows()`).
     fn close_windows(&self, _instance: &str) {}
     /// `CloseAfterLaunch`: the game exited (`APPLICATION->showMainWindow()`).
@@ -142,6 +161,7 @@ impl EventSink for std::sync::Arc<dyn EventSink> {
     fn game_line(&self, instance: &str, line: bora_api::LogLine) { (**self).game_line(instance, line) }
     fn crashed(&self, instance: &str) { (**self).crashed(instance) }
     fn ask(&self, question: Question) -> tokio::sync::oneshot::Receiver<Answer> { (**self).ask(question) }
+    fn ask_text(&self, question: TextQuestion) -> tokio::sync::oneshot::Receiver<Option<String>> { (**self).ask_text(question) }
     fn close_windows(&self, instance: &str) { (**self).close_windows(instance) }
     fn show_main_window(&self, instance: &str) { (**self).show_main_window(instance) }
     fn quit(&self, instance: &str) { (**self).quit(instance) }
@@ -404,9 +424,14 @@ async fn launch_steps(opts: LaunchOptions, sink: std::sync::Arc<dyn EventSink>, 
     }
     // LaunchController::login
     let instance_account = inst.get("InstanceAccountId", &global)?.to_qstring();
-    let session = account::session(&opts.player, &instance_account, opts.net_offline, &data, &global).await?;
+    let session = account::session(&opts.player, &instance_account, opts.net_offline, &data, &mut global, &*sink, &opts.instance).await?;
     let sink: Arc<dyn EventSink> = Arc::new(Censored { inner: sink, filter: session.censor_filter() });
-    sink.launcher_line(format!("Launched instance in {} mode", if session.launch_mode == LaunchMode::Normal { "online" } else { "offline" }));
+    let mode = match session.launch_mode {
+        LaunchMode::Normal => "online",
+        LaunchMode::Offline => "offline",
+        LaunchMode::Demo => "demo",
+    };
+    sink.launcher_line(format!("Launched instance in {mode} mode"));
     // LaunchController::launchInstance → BaseInstance::reloadSettings: every
     // registered setting is re-set to its resolved value before the launch
     // task is created, materialising inherited globals and defaults into
