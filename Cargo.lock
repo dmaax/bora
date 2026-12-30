@@ -918,6 +918,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "bora-mock-curseforge"
+version = "0.1.0"
+dependencies = [
+ "bora-config",
+ "bora-engine",
+ "bora-instance",
+ "bora-modplatform",
+ "bora-net",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "zip",
+]
+
+[[package]]
 name = "bora-mock-mcauth"
 version = "0.1.0"
 dependencies = [

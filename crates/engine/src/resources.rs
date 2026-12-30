@@ -1,4 +1,5 @@
-//! Finding and installing mods and resource packs for an instance, and modpacks.
+//! Finding and installing mods and resource packs for an instance, and
+//! modpacks, from Modrinth or CurseForge (`ResourceDownloadDialog`'s pages).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -8,13 +9,17 @@ use bora_modplatform::modrinth;
 
 use crate::packs::Place;
 pub use bora_modplatform::mrpack::{Created, Import, Imported};
-pub use bora_modplatform::{Check, Item, Kind, Project, Update, Version};
+pub use bora_modplatform::{Check, Item, Kind, Project, Provider, Update, Version};
+use bora_modplatform::flame::Flame;
 use bora_modplatform::{Modrinth, Plan, Target};
 
 pub struct Catalog {
     data: PathBuf,
     instance: String,
     api: Modrinth,
+    /// Without a key, only what needs no request works.
+    flame: Flame,
+    provider: Provider,
     target: Target,
     metadata: bool,
     dependencies: bool,
@@ -33,8 +38,13 @@ async fn texture_pack_versions(data: &Path) -> Vec<String> {
 }
 
 impl Catalog {
-    /// For modpacks, `instance` is the one to update, or empty.
+    /// For modpacks, `instance` is the one to update, or empty. Modrinth.
     pub fn open(dir: Option<&Path>, instance: &str, place: &Place) -> Result<Catalog> {
+        Self::open_with(dir, instance, place, Provider::Modrinth)
+    }
+
+    /// [`Catalog::open`] for searching and installing from `provider`.
+    pub fn open_with(dir: Option<&Path>, instance: &str, place: &Place, provider: Provider) -> Result<Catalog> {
         let kind = place.kind;
         let data = crate::open_data(dir)?;
         let target = if kind == Kind::Modpack {
@@ -47,6 +57,8 @@ impl Catalog {
         let flag = |id: &str| data.global.get(id).map(|v| v.to_bool());
         let release_types: Vec<String> = serde_json::from_str(&data.global.get("ModUpdateReleaseTypes")?.to_qstring()).unwrap_or_default();
         Ok(Catalog {
+            flame: crate::flame::api(&data)?,
+            provider,
             release_types: release_types.iter().map(|t| t.to_lowercase()).filter(|t| ["release", "beta", "alpha"].contains(&t.as_str())).collect(),
             api: Modrinth { job, base: modrinth::API.into(), token: data.global.get("ModrinthToken")?.to_qstring() },
             target,
@@ -80,13 +92,53 @@ impl Catalog {
         }
     }
 
+    /// The CurseForge API, or the "no key" error (`Application::SupportsFlame`).
+    pub fn flame(&self) -> Result<&Flame> {
+        Ok(Some(&self.flame).filter(|f| f.has_key()).ok_or(bora_modplatform::Error::NoFlameKey)?)
+    }
+
+    /// The one version CurseForge filters by (it takes no list); texture
+    /// packs are for the instance's version (`FlameTexturePackModel`).
+    fn flame_minecraft(&self) -> &str {
+        match self.target.kind {
+            Kind::ShaderPack => "",
+            _ => &self.target.minecraft,
+        }
+    }
+
     pub async fn search(&self, query: &str, offset: usize) -> Result<Vec<Project>> {
+        if self.provider == Provider::Flame {
+            // The first of `getSortingMethods`, as the pages start with.
+            let sort = bora_modplatform::flame::SORTING[0].0;
+            return Ok(self.flame()?.search(self.target.kind, query, self.flame_minecraft(), &self.target.loaders, offset, sort).await?);
+        }
         Ok(self.api.search_any(self.target.kind, query, &self.minecraft().await, &self.target.loaders, offset).await?)
     }
 
     /// Versions that fit the instance, newest first.
     pub async fn versions(&self, project: &str) -> Result<Vec<Version>> {
+        if self.provider == Provider::Flame {
+            return Ok(self.flame()?.versions(self.target.kind, project, self.flame_minecraft(), &self.target.loaders).await?);
+        }
         Ok(self.api.versions_any(self.target.kind, project, &self.minecraft().await, &self.target.loaders).await?)
+    }
+
+    /// CurseForge's modpack: downloaded and resolved, to be finished with
+    /// [`Catalog::finish_flame`] once the dialogs are answered.
+    pub async fn prepare_flame(&self, project: &Project, version: &Version) -> Result<crate::flame::Plan> {
+        crate::flame::Client::open(Some(&self.data))?.prepare(project, version).await
+    }
+
+    /// Installs a resolved CurseForge pack (from the page or a file).
+    pub async fn finish_flame(&self, plan: crate::flame::Plan, request: &crate::flame::Request, mut answers: crate::flame::Answers, progress: &dyn Fn(usize, usize)) -> Result<Created> {
+        answers.metadata = self.metadata;
+        crate::flame::Client::open(Some(&self.data))?.install(plan, request, &answers, progress).await
+    }
+
+    /// Updates the instance to a resolved version of its CurseForge pack.
+    pub async fn update_flame(&self, plan: crate::flame::Plan, mut answers: crate::flame::Answers, progress: &dyn Fn(usize, usize)) -> Result<()> {
+        answers.metadata = self.metadata;
+        crate::flame::Client::open(Some(&self.data))?.update(&self.instance, plan, &answers, progress).await
     }
 
     /// Creates an instance from a modpack. `progress` gets finished and total files.
@@ -109,9 +161,14 @@ impl Catalog {
         crate::find_instance(&self.data, &crate::open_data(Some(&self.data))?.global, &self.instance)
     }
 
-    /// The instance's modpack, its versions (newest first) and the installed one's id.
+    /// The instance's modpack, its versions (newest first) and the installed
+    /// one's id; a CurseForge pack's project says so in `provider`.
     pub async fn managed_pack(&self) -> Result<(Project, Vec<Version>, String)> {
-        let pack = bora_instance::managed::read(&self.instance_root()?)?.filter(|p| p.kind == "modrinth").context("the instance does not come from a Modrinth modpack")?;
+        let pack = bora_instance::managed::read(&self.instance_root()?)?;
+        if pack.as_ref().is_some_and(|p| p.kind == "flame") {
+            return crate::flame::Client::open(Some(&self.data))?.managed_pack(&self.instance).await;
+        }
+        let pack = pack.filter(|p| p.kind == "modrinth").context("the instance does not come from a Modrinth or CurseForge modpack")?;
         Ok((self.api.project(&pack.id).await?, self.versions(&pack.id).await?, pack.version_id))
     }
 
@@ -125,14 +182,17 @@ impl Catalog {
         if !self.metadata {
             bail!("Updates are unavailable when metadata is disabled!");
         }
-        Ok(self.target.check(&self.api, &self.release_types).await?)
+        Ok(self.target.check_with(&self.api, self.flame().ok(), &self.release_types).await?)
     }
 
     /// Installs the items and their missing dependencies; returns what was installed.
     pub async fn install(&self, items: Vec<Item>) -> Result<Vec<String>> {
         let mut plan = Plan::default();
         for item in items {
-            let one = self.target.plan(&self.api, item.project, item.version, self.dependencies).await?;
+            let one = match item.project.provider {
+                Provider::Flame => self.target.plan(self.flame()?, item.project, item.version, self.dependencies).await?,
+                Provider::Modrinth => self.target.plan(&self.api, item.project, item.version, self.dependencies).await?,
+            };
             for item in one.items {
                 if !plan.items.iter().any(|i| i.project.id == item.project.id) {
                     plan.items.push(item);

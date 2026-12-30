@@ -1,0 +1,18 @@
+{
+  "minecraft": {
+    "version": "1.20.1",
+    "modLoaders": [{"id": "forge-47.2.0", "primary": true}],
+    "recommendedRam": 4096
+  },
+  "manifestType": "minecraftModpack",
+  "manifestVersion": 1,
+  "name": "Example Pack",
+  "version": "1.0.0",
+  "author": "Alice",
+  "files": [
+    {"projectID": 1001, "fileID": 2001, "required": true},
+    {"projectID": 1003, "fileID": 2201, "required": true},
+    {"projectID": 1004, "fileID": 2301, "required": false}
+  ],
+  "overrides": "overrides"
+}

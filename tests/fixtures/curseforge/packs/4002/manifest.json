@@ -1,0 +1,20 @@
+{
+  "minecraft": {
+    "version": "1.20.1",
+    "modLoaders": [{"id": "forge-47.2.20", "primary": true}],
+    "recommendedRam": 4096
+  },
+  "manifestType": "minecraftModpack",
+  "manifestVersion": 1,
+  "name": "Example Pack",
+  "version": "1.1.0",
+  "author": "Alice",
+  "files": [
+    {"projectID": 1001, "fileID": 2002, "required": true},
+    {"projectID": 1003, "fileID": 2201, "required": true},
+    {"projectID": 1002, "fileID": 2101, "required": true},
+    {"projectID": 1005, "fileID": 2401, "required": true},
+    {"projectID": 1004, "fileID": 2301, "required": false}
+  ],
+  "overrides": "overrides"
+}

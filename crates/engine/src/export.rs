@@ -1,6 +1,7 @@
-//! Exporting an instance: as a Prism zip (`ui/dialogs/ExportInstanceDialog.cpp`)
-//! or as a Modrinth pack (`ui/dialogs/ExportPackDialog.cpp`,
-//! `modplatform/modrinth/ModrinthPackExportTask.cpp`).
+//! Exporting an instance: as a Prism zip (`ui/dialogs/ExportInstanceDialog.cpp`),
+//! as a Modrinth pack (`ui/dialogs/ExportPackDialog.cpp`,
+//! `modplatform/modrinth/ModrinthPackExportTask.cpp`) or as a CurseForge
+//! pack (`modplatform/flame/FlamePackExportTask.cpp`).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -19,6 +20,16 @@ pub struct PackOptions {
     pub version: String,
     pub summary: String,
     pub optional_files: bool,
+}
+
+/// The CurseForge dialog's extra fields (`ExportAuthor`, `ExportRecommendedRAM`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlameOptions {
+    pub author: String,
+    /// The box is checked; `ExportRecommendedRAM` is reset when it is not.
+    pub recommend_ram: bool,
+    /// MiB
+    pub recommended_ram: i64,
 }
 
 struct Found {
@@ -56,6 +67,15 @@ pub fn pack_defaults(dir: Option<&Path>, id: &str) -> Result<(PackOptions, Strin
         optional_files: found.settings.get("ExportOptionalFiles", &found.data.global)?.to_bool(),
     };
     Ok((options, found.text("name")?))
+}
+
+/// `ExportPackDialog` for CurseForge: the author, and the memory to
+/// recommend: the one saved, else `MaxMemAlloc` up to 12 GiB, unchecked.
+pub fn flame_defaults(dir: Option<&Path>, id: &str) -> Result<FlameOptions> {
+    let found = find(dir, id)?;
+    let saved = found.settings.get("ExportRecommendedRAM", &found.data.global)?.to_int();
+    let recommended_ram = if saved > 0 { saved } else { found.settings.get("MaxMemAlloc", &found.data.global)?.to_int().min(1024 * 12) };
+    Ok(FlameOptions { author: found.text("ExportAuthor")?, recommend_ram: saved > 0, recommended_ram })
 }
 
 /// Where the save dialog starts: the home folder, named after the instance
@@ -145,6 +165,47 @@ pub async fn modrinth_pack(dir: Option<&Path>, id: &str, options: &PackOptions, 
     let indexed = !global.get("ModMetadataDisabled")?.to_bool();
     let options = packexport::Options { name, version: options.version.clone(), summary: options.summary.clone(), optional_files: options.optional_files };
     packexport::export(&api, &options, &game, &pack, &filter, indexed, &output, progress).await?;
+    Ok(output)
+}
+
+/// `ExportPackDialog::done` for CurseForge: remembers the fields, then
+/// exports. Returns the file written: `.zip` is added when missing.
+pub async fn curseforge_pack(dir: Option<&Path>, id: &str, options: &PackOptions, flame: &FlameOptions, output: &Path, progress: &mut dyn FnMut(usize, usize)) -> Result<PathBuf> {
+    let mut found = find(dir, id)?;
+    let global = &mut found.data.global;
+    found.settings.set("ExportName", options.name.as_str(), global)?;
+    found.settings.set("ExportVersion", options.version.as_str(), global)?;
+    found.settings.set("ExportOptionalFiles", options.optional_files, global)?;
+    found.settings.set("ExportAuthor", flame.author.as_str(), global)?;
+    if flame.recommend_ram {
+        found.settings.set("ExportRecommendedRAM", flame.recommended_ram, global)?;
+    } else {
+        found.settings.reset("ExportRecommendedRAM", global)?;
+    }
+    ensure!(!options.version.is_empty(), "the pack needs a version");
+    let name = if options.name.is_empty() { found.text("name")? } else { options.name.clone() };
+    let mut output = output.to_owned();
+    if !output.to_string_lossy().ends_with(".zip") {
+        output = PathBuf::from(format!("{}.zip", output.to_string_lossy()));
+    }
+    let game = crate::game_root(&found.root);
+    let mut folders: Vec<PathBuf> = ["mods", "coremods", "nilmods", "resourcepacks", "texturepacks", "shaderpacks"].iter().map(|f| game.join(f)).collect();
+    if found.settings.get("GlobalDataPacksEnabled", &found.data.global)?.to_bool() {
+        folders.push(Place::from(Kind::DataPack).folder(&found.root, &found.data.global)?);
+    }
+    let filter = packexport::filter(&found.root, &game, &folders);
+    filter.save().context("saving .packignore")?;
+    let pack = bora_instance::pack::PackProfileFile::parse(&std::fs::read(found.root.join("mmc-pack.json")).context("reading mmc-pack.json")?)?;
+    let api = crate::flame::api(&found.data)?;
+    let indexed = !found.data.global.get("ModMetadataDisabled")?.to_bool();
+    let options = bora_modplatform::flame::export::Options {
+        name,
+        version: options.version.clone(),
+        author: flame.author.clone(),
+        optional_files: options.optional_files,
+        recommended_ram: if flame.recommend_ram { flame.recommended_ram } else { 0 },
+    };
+    bora_modplatform::flame::export::export(&api, &options, &game, &pack, &filter, indexed, &output, progress).await?;
     Ok(output)
 }
 

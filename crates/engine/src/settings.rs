@@ -129,6 +129,9 @@ const LAUNCHER_ROWS: &[(Kind, &str, &str)] = &[
     (Kind::Group, "", "Services (empty = default)"),
     (Kind::Text, "MSAClientIDOverride", "Microsoft client ID"),
     (Kind::Secret, "ModrinthToken", "Modrinth token"),
+    // APIPage.ui `flameKey`: there is no default key (D-049).
+    (Kind::Secret, "FlameKeyOverride", "CurseForge API key"),
+    (Kind::Check, "FallbackMRBlockedMods", "Enable fallback to Modrinth for blocked mods"),
     (Kind::Text, "TechnicClientID", "Technic client ID"),
     (Kind::Text, "UserAgentOverride", "User agent"),
     (Kind::Url, "MetaURLOverride", "Metadata server"),

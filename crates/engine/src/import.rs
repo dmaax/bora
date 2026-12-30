@@ -5,8 +5,9 @@
 //!
 //! Prism/MultiMC instances are imported here (`bora_instance::import`);
 //! Modrinth packs go to `bora_modplatform::mrpack`, Technic packs to
-//! `bora_modplatform::technic` (`processTechnic`). CurseForge packs need an API
-//! key we do not have (D-007): they are recognised and refused.
+//! `bora_modplatform::technic` (`processTechnic`), CurseForge packs to
+//! `bora_modplatform::flame::pack` (`processFlame`), which needs an API key
+//! (D-049): without one they are refused, saying so.
 
 use std::path::{Path, PathBuf};
 
@@ -35,6 +36,8 @@ pub enum Source {
     Archive(PathBuf),
     Folder(PathBuf),
     Url(url::Url),
+    /// `curseforge://install?addonId=…&fileId=…`
+    CurseForge { project: String, file: String },
 }
 
 /// `Application::normalizeImportUrl` and `ImportPage::updateState`: an
@@ -58,7 +61,14 @@ pub fn source(input: &str) -> Result<Source> {
                 None => Ok(Source::Url(url)),
             }
         }
-        "curseforge" => bail!("CurseForge links cannot be imported: they need a CurseForge API key, which this launcher does not have"),
+        "curseforge" => {
+            // format of url curseforge://install?addonId=IDHERE&fileId=IDHERE
+            let value = |key: &str| url.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned()).filter(|v| !v.is_empty());
+            match (value("addonId"), value("fileId")) {
+                (Some(project), Some(file)) => Ok(Source::CurseForge { project, file }),
+                _ => bail!("Invalid curseforge link: {input}"),
+            }
+        }
         other => bail!("{other}: links are not supported"),
     }
 }
@@ -99,6 +109,7 @@ pub fn suggested_name(source: &Source) -> String {
         Source::Archive(path) => base_name(&file(path)),
         Source::Folder(path) => file(path),
         Source::Url(url) => base_name(&decode(url.path_segments().and_then(|mut s| s.next_back()).unwrap_or_default())),
+        Source::CurseForge { .. } => String::new(),
     }
 }
 
@@ -122,6 +133,7 @@ pub async fn import(api: &Modrinth, dir: &Path, metadata: bool, request: &Reques
     // Holds the download until the import is done.
     let mut _downloaded = None;
     let local = match source {
+        Source::CurseForge { project, file } => return curseforge_link(&data.path, &project, &file).await,
         Source::Archive(path) => Local::Archive(path),
         Source::Folder(path) => Local::Folder(path),
         Source::Url(url) => {
@@ -147,7 +159,16 @@ pub async fn import(api: &Modrinth, dir: &Path, metadata: bool, request: &Reques
             let request = Import { archive, name, group: group.map(str::to_owned), approved: request.approved.clone() };
             Ok(bora_modplatform::mrpack::import(api, &data.path, &request, metadata, progress).await?)
         }
-        PackType::Flame => bail!("This is a CurseForge modpack. It cannot be imported yet: that needs a CurseForge API key, which this launcher does not have."),
+        PackType::Flame => {
+            let Local::Archive(archive) = local else { bail!("A CurseForge modpack is imported from its .zip file, not from a folder") };
+            let client = crate::flame::Client::open(Some(&data.path))?;
+            let plan = client.prepare_file(&archive).await?;
+            // `promptForUntrustedMods`
+            if plan.untrusted.iter().any(|f| !request.approved.contains(f)) {
+                return Ok(Imported::Untrusted(plan.untrusted.clone()));
+            }
+            Ok(Imported::CurseForge(Box::new(plan)))
+        }
         PackType::Technic => {
             // `processTechnic`: the icon chosen in the dialog, `default` here.
             let request = bora_modplatform::technic::Request { name, icon: "default".into(), group: group.map(str::to_owned) };
@@ -155,6 +176,21 @@ pub async fn import(api: &Modrinth, dir: &Path, metadata: bool, request: &Reques
             Ok(Imported::Created(created))
         }
     }
+}
+
+/// `ImportPage::updateState` for a `curseforge://` link: the file must be a
+/// modpack (`.zip`) that third-party launchers may download.
+async fn curseforge_link(data: &Path, project: &str, file: &str) -> Result<Imported> {
+    let client = crate::flame::Client::open(Some(data))?;
+    let version = client.api().file(project, file).await?;
+    if !version.file_name.ends_with(".zip") {
+        bail!("{} is not a modpack", version.file_name);
+    }
+    if version.url.is_empty() {
+        bail!("The modpack {} is blocked for third-parties! Please download it manually.", version.file_name);
+    }
+    let project = client.api().project(project).await?;
+    Ok(Imported::CurseForge(Box::new(client.prepare(&project, &version).await?)))
 }
 
 #[cfg(test)]
@@ -179,7 +215,8 @@ mod tests {
         assert_eq!(url.as_str(), "https://www.mediafire.com/file/abc/pack.zip/file");
         assert!(source("").is_err());
         assert!(source("/does/not/exist.zip").is_err());
-        assert!(source("curseforge://install?addonId=1&fileId=2").is_err());
+        assert_eq!(source("curseforge://install?addonId=1&fileId=2").unwrap(), Source::CurseForge { project: "1".into(), file: "2".into() });
+        assert!(source("curseforge://install?addonId=1").is_err());
     }
 
     fn zip(path: &Path, entries: &[(&str, &str)]) {
@@ -265,7 +302,8 @@ mod tests {
         };
         let flame = tmp.path().join("cf.zip");
         zip(&flame, &[("manifest.json", "{}"), ("overrides/options.txt", "")]);
-        assert!(run(&flame).await.unwrap_err().to_string().contains("CurseForge"));
+        // CurseForge packs go to `processFlame`, which reads the manifest.
+        assert!(run(&flame).await.unwrap_err().to_string().contains("Could not understand pack manifest"));
         // A Technic pack whose Minecraft version only the platform knows.
         let technic = tmp.path().join("t.zip");
         zip(&technic, &[("bin/modpack.jar", "")]);

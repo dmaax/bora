@@ -1,0 +1,22 @@
+[
+  {"id": 2001, "gameId": 432, "modId": 1001, "isAvailable": true, "displayName": "Example Mod 1.0.0", "fileName": "example-mod-1.0.0.jar", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 100, "downloadUrl": "{base}/download/2001",
+   "gameVersions": ["1.20.1", "Forge", "Client", "Server"], "dependencies": [], "isServerPack": false},
+  {"id": 2002, "gameId": 432, "modId": 1001, "isAvailable": true, "displayName": "Example Mod 1.1.0", "fileName": "example-mod-1.1.0.jar", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-03-01T00:00:00Z", "downloadCount": 50, "downloadUrl": "{base}/download/2002",
+   "gameVersions": ["1.20.1", "Forge"], "dependencies": [{"modId": 1003, "relationType": 3}, {"modId": 1004, "relationType": 2}], "isServerPack": false},
+  {"id": 2003, "gameId": 432, "modId": 1001, "isAvailable": true, "displayName": "Example Mod 1.1.0 (Fabric)", "fileName": "example-mod-fabric-1.1.0.jar", "releaseType": 2, "fileStatus": 4, "fileDate": "2024-03-02T00:00:00Z", "downloadCount": 5, "downloadUrl": "{base}/download/2003",
+   "gameVersions": ["1.20.1", "Fabric"], "dependencies": [], "isServerPack": false},
+  {"id": 2101, "gameId": 432, "modId": 1002, "isAvailable": true, "displayName": "Blocked Mod 2.0", "fileName": "blocked-mod-2.0.jar", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 10, "downloadUrl": null,
+   "gameVersions": ["1.20.1", "Forge"], "dependencies": [], "isServerPack": false},
+  {"id": 2201, "gameId": 432, "modId": 1003, "isAvailable": true, "displayName": "Library Mod 3.0", "fileName": "library-mod-3.0.jar", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 1000, "downloadUrl": "{base}/download/2201",
+   "gameVersions": ["1.20.1", "Forge"], "dependencies": [], "isServerPack": false},
+  {"id": 2301, "gameId": 432, "modId": 1004, "isAvailable": true, "displayName": "Pretty Textures 1.20", "fileName": "pretty-textures-1.20.zip", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 70, "downloadUrl": "{base}/download/2301",
+   "gameVersions": ["1.20.1"], "dependencies": [], "isServerPack": false},
+  {"id": 2401, "gameId": 432, "modId": 1005, "isAvailable": true, "displayName": "Fallback Mod 1.0", "fileName": "fallback-mod-1.0.jar", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 3, "downloadUrl": null,
+   "gameVersions": ["1.20.1", "Forge"], "dependencies": [], "isServerPack": false},
+  {"id": 4001, "gameId": 432, "modId": 3001, "isAvailable": true, "displayName": "Example Pack 1.0.0", "fileName": "Example Pack-1.0.0.zip", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 1000, "downloadUrl": "{base}/download/4001",
+   "gameVersions": ["1.20.1"], "dependencies": [], "isServerPack": false},
+  {"id": 4002, "gameId": 432, "modId": 3001, "isAvailable": true, "displayName": "Example Pack 1.1.0", "fileName": "Example Pack-1.1.0.zip", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-03-01T00:00:00Z", "downloadCount": 500, "downloadUrl": "{base}/download/4002",
+   "gameVersions": ["1.20.1"], "dependencies": [], "isServerPack": false},
+  {"id": 4101, "gameId": 432, "modId": 3002, "isAvailable": true, "displayName": "Locked Pack 1.0", "fileName": "Locked Pack-1.0.zip", "releaseType": 1, "fileStatus": 4, "fileDate": "2024-01-01T00:00:00Z", "downloadCount": 1, "downloadUrl": null,
+   "gameVersions": ["1.20.1"], "dependencies": [], "isServerPack": false}
+]

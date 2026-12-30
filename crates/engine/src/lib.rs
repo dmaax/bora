@@ -38,6 +38,7 @@ pub mod logs;
 pub mod components;
 pub mod create;
 pub mod export;
+pub mod flame;
 pub mod folders;
 pub mod ftb;
 pub mod groups;

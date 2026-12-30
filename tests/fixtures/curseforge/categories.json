@@ -1,0 +1,5 @@
+[
+  {"id": 423, "gameId": 432, "name": "Map and Information", "slug": "map-information", "url": "https://www.curseforge.com/minecraft/mc-mods/map-information", "iconUrl": "", "dateModified": "2023-01-01T00:00:00Z", "isClass": false, "classId": 6, "parentCategoryId": 6},
+  {"id": 421, "gameId": 432, "name": "API and Library", "slug": "library-api", "url": "https://www.curseforge.com/minecraft/mc-mods/library-api", "iconUrl": "", "dateModified": "2023-01-01T00:00:00Z", "isClass": false, "classId": 6, "parentCategoryId": 6},
+  {"id": 4475, "gameId": 432, "name": "Adventure and RPG", "slug": "adventure-and-rpg", "url": "https://www.curseforge.com/minecraft/modpacks/adventure-and-rpg", "iconUrl": "", "dateModified": "2023-01-01T00:00:00Z", "isClass": false, "classId": 4471, "parentCategoryId": 4471}
+]
