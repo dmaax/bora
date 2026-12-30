@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=@DISPLAY_NAME@
+Comment=Discover, manage, and play Minecraft instances
+Type=Application
+Terminal=false
+Exec=@BINARY_NAME@ %U
+StartupNotify=true
+Icon=@APP_ID@
+Categories=Game;ActionGame;AdventureGame;Simulation;PackageManager;
+Keywords=game;minecraft;mc;
+StartupWMClass=@BINARY_NAME@
+MimeType=application/zip;application/x-modrinth-modpack+zip;x-scheme-handler/curseforge;x-scheme-handler/modrinth;x-scheme-handler/@SCHEME@;

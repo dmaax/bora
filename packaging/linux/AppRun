@@ -1,0 +1,5 @@
+#!/bin/sh
+# AppImage entry point (Prism's AppImage uses sharun's AppRun; Bora's
+# binaries need no bundled libraries besides the system's graphics stack).
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/bora" "$@"

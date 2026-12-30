@@ -1,7 +1,10 @@
 #!/bin/bash
 # Runs inside the JDK container: /src = java/launcher, /javacheck = java/javacheck, /out = output dir.
+# JAVA_SRC, JAVACHECK_SRC and JARS_OUT name other folders (the Flatpak build, packaging/linux).
 set -euo pipefail
-cd /src
+out="${JARS_OUT:-/out}"
+javacheck="${JAVACHECK_SRC:-/javacheck}"
+cd "${JAVA_SRC:-/src}"
 SRC=(org/prismlauncher/EntryPoint.java org/prismlauncher/launcher/Launcher.java
   org/prismlauncher/launcher/impl/AbstractLauncher.java org/prismlauncher/launcher/impl/StandardLauncher.java
   org/prismlauncher/exception/ParameterNotFoundException.java org/prismlauncher/exception/ParseException.java
@@ -20,10 +23,10 @@ b=$(mktemp -d)
 mkdir -p "$b/main" "$b/legacy"
 javac -nowarn -encoding UTF-8 -source 7 -target 7 -d "$b/main" "${SRC[@]}"
 printf 'Main-Class: org.prismlauncher.EntryPoint\n' > "$b/manifest"
-jar cfm /out/NewLaunch.jar "$b/manifest" -C "$b/main" .
-javac -nowarn -encoding UTF-8 -source 7 -target 7 -cp /out/NewLaunch.jar -d "$b/legacy" "${LEGACY_SRC[@]}"
-jar cf /out/NewLaunchLegacy.jar -C "$b/legacy" .
+jar cfm "$out"/NewLaunch.jar "$b/manifest" -C "$b/main" .
+javac -nowarn -encoding UTF-8 -source 7 -target 7 -cp "$out"/NewLaunch.jar -d "$b/legacy" "${LEGACY_SRC[@]}"
+jar cf "$out"/NewLaunchLegacy.jar -C "$b/legacy" .
 mkdir -p "$b/check"
-javac -nowarn -encoding UTF-8 -source 7 -target 7 -d "$b/check" /javacheck/JavaCheck.java
+javac -nowarn -encoding UTF-8 -source 7 -target 7 -d "$b/check" "$javacheck"/JavaCheck.java
 printf 'Main-Class: JavaCheck\n' > "$b/check-manifest"
-jar cfm /out/JavaCheck.jar "$b/check-manifest" -C "$b/check" .
+jar cfm "$out"/JavaCheck.jar "$b/check-manifest" -C "$b/check" .

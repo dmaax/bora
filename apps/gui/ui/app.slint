@@ -69,6 +69,8 @@ export struct DetailRow {
 export component MainWindow inherits Window {
     // product name, D-012; SetupWizard::retranslate while the wizard covers the window
     title: SetupWizardState.shown ? @tr("SetupWizard" => "{} Quick Setup", "Bora") : "Bora";
+    // the application icon (packaging/icons, D-048)
+    icon: @image-url("../../../packaging/icons/bora_256.png");
     preferred-width: 1100px;
     preferred-height: 700px;
     min-width: 700px;

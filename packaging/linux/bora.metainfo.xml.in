@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- port of program_info/org.prismlauncher.PrismLauncher.metainfo.xml.in, with Bora's own texts and links -->
+<component type="desktop-application">
+  <id>@APP_ID@</id>
+  <name>@DISPLAY_NAME@</name>
+  <summary>@SUMMARY@</summary>
+  <developer id="@DEVELOPER_ID@">
+    <name>@AUTHORS@</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>@DISPLAY_NAME@ is a launcher for Minecraft that keeps many installations ("instances") apart, each with its own version, mod loader, mods and settings. It reads and writes the instance format of Prism Launcher and MultiMC, so existing instances can be opened or migrated.</p>
+    <p>Features:</p>
+    <ul>
+      <li>Install Fabric, Quilt, Forge and NeoForge</li>
+      <li>Install and update modpacks from Modrinth, Technic, ATLauncher and FTB</li>
+      <li>Install and update mods, resource packs and shader packs</li>
+      <li>Manage Java installations, worlds, servers and screenshots</li>
+      <li>See the game's log while it runs, and stop it when it hangs</li>
+    </ul>
+    <p>@DISPLAY_NAME@ is not Prism Launcher and is not an official Minecraft product.</p>
+  </description>
+  <releases>
+    <release version="@VERSION@" date="@DATE@"></release>
+  </releases>
+  <url type="homepage">@HOMEPAGE@</url>
+  <content_rating type="oars-1.1">
+    <content_attribute id="violence-fantasy">moderate</content_attribute>
+    <content_attribute id="social-chat">intense</content_attribute>
+  </content_rating>
+  <launchable type="desktop-id">@APP_ID@.desktop</launchable>
+  <provides>
+    <binary>@BINARY_NAME@</binary>
+    <mediatype>application/x-modrinth-modpack+zip</mediatype>
+  </provides>
+</component>

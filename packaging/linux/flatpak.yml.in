@@ -1,0 +1,65 @@
+# Flatpak manifest for Bora (PLAT-01). packaging/release.sh writes it as
+# dist/@APP_ID@.yml for the release's source archive. Prism's own manifest
+# lives on Flathub (org.prismlauncher.PrismLauncher); like it, this one
+# bundles OpenJDK 8/17/21 under /app/jdk, which the Java scan looks at
+# (JavaUtils.cpp: scanJavaDirs("/app/jdk"), crates/java/src/find.rs).
+#
+# Building needs the cargo sources listed for an offline build:
+#   flatpak-cargo-generator.py Cargo.lock -o cargo-sources.json
+#   flatpak-builder --user --install build-dir @APP_ID@.yml
+# The updater only checks for updates inside a Flatpak (FLATPAK_ID, D-047).
+id: @APP_ID@
+runtime: org.freedesktop.Platform
+runtime-version: '24.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.openjdk8
+  - org.freedesktop.Sdk.Extension.openjdk17
+  - org.freedesktop.Sdk.Extension.openjdk21
+command: @BINARY_NAME@
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=x11
+  - --socket=wayland
+  - --socket=pulseaudio
+  - --device=dri
+  # game controllers and the input of some mods
+  - --device=all
+  # the blocked mods dialog watches the downloads folder
+  - --filesystem=xdg-download:ro
+  # Prism/MultiMC data to migrate or open in place (MIG-01)
+  - --filesystem=~/.local/share/PrismLauncher
+  - --filesystem=~/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher:ro
+  - --talk-name=org.freedesktop.Notifications
+modules:
+  - name: openjdk
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/jdk
+      - /usr/lib/sdk/openjdk21/install.sh && mv /app/jre /app/jdk/21
+      - /usr/lib/sdk/openjdk17/install.sh && mv /app/jre /app/jdk/17
+      - /usr/lib/sdk/openjdk8/install.sh && mv /app/jre /app/jdk/8
+
+  - name: bora
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/openjdk8/bin
+      env:
+        CARGO_HOME: /run/build/bora/cargo
+    build-commands:
+      - cargo --offline fetch --manifest-path Cargo.toml
+      - cargo --offline build --release --locked -p bora-gui -p bora-cli -p bora-updater
+      - install -Dm755 target/release/bora target/release/bora-cli target/release/bora-updater -t /app/bin/
+      - mkdir -p /app/share/bora
+      - JAVA_SRC=java/launcher JAVACHECK_SRC=$PWD/java/javacheck JARS_OUT=/app/share/bora bash java/build-inside.sh
+      - install -Dm644 packaging/build/@APP_ID@.desktop -t /app/share/applications/
+      - install -Dm644 packaging/build/@APP_ID@.metainfo.xml -t /app/share/metainfo/
+      - install -Dm644 packaging/linux/bora.mime.xml /app/share/mime/packages/@APP_ID@.xml
+      - install -Dm644 packaging/icons/bora.svg /app/share/icons/hicolor/scalable/apps/@APP_ID@.svg
+      - install -Dm644 packaging/icons/bora_256.png /app/share/icons/hicolor/256x256/apps/@APP_ID@.png
+    sources:
+      - type: archive
+        path: Bora-@VERSION@.tar.gz
+      - cargo-sources.json

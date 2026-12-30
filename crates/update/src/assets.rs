@@ -182,4 +182,27 @@ mod tests {
         // the installed (non-portable) Linux build has no asset of its own
         assert!(names(&bora, &platform("Linux", false, false)).is_empty());
     }
+
+    /// The assets `packaging/release.sh` makes (D-048b): each installation
+    /// finds exactly its own.
+    #[test]
+    fn release_script_assets() {
+        let release: Vec<Asset> = [
+            "Bora-Linux-x86_64-0.2.0.AppImage",
+            "Bora-Linux-x86_64-portable-0.2.0.tar.gz",
+            "Bora-Windows-x86_64-Setup-0.2.0.exe",
+            "Bora-Windows-x86_64-portable-0.2.0.zip",
+            "Bora-0.2.0.tar.gz",
+        ]
+        .iter()
+        .flat_map(|n| [asset(n), asset(&format!("{n}.minisig"))])
+        .collect();
+        assert_eq!(names(&release, &platform("Linux", false, true)), ["Bora-Linux-x86_64-0.2.0.AppImage"]);
+        assert_eq!(names(&release, &platform("Linux", true, false)), ["Bora-Linux-x86_64-portable-0.2.0.tar.gz"]);
+        assert_eq!(names(&release, &platform("Windows", false, false)), ["Bora-Windows-x86_64-Setup-0.2.0.exe"]);
+        assert_eq!(names(&release, &platform("Windows", true, false)), ["Bora-Windows-x86_64-portable-0.2.0.zip"]);
+        // no arm64 builds yet, and nothing for macOS (the updater refuses it anyway)
+        assert!(names(&release, &Platform { arm64: true, ..platform("Linux", true, false) }).is_empty());
+        assert!(names(&release, &platform("macOS", false, false)).is_empty());
+    }
 }
